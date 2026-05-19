@@ -1,9 +1,29 @@
+"""
+Module: annotation_engine.py
+Description: Handles reading and writing of bounding box annotations.
+It specifically implements the YOLO annotation standard, where labels are saved
+in `.txt` files alongside the images using normalized coordinates:
+<class_id> <x_center> <y_center> <width> <height>
+"""
 import os
 
 def save_annotation(folder_path, image_filename, annotations):
     """
-    Saves annotations for an image in YOLO format.
-    annotations is a list of dicts: {'class_id': int, 'x_center': float, 'y_center': float, 'width': float, 'height': float}
+    Saves a list of bounding box annotations for a given image into a YOLO formatted .txt file.
+    The text file will be created in the same directory as the image.
+    
+    Args:
+        folder_path (str): The absolute path to the directory containing the image.
+        image_filename (str): The name of the image file (e.g., 'image.jpg').
+        annotations (list[dict]): A list of annotation dictionaries containing:
+            - class_id (int)
+            - x_center (float): Normalized (0-1)
+            - y_center (float): Normalized (0-1)
+            - width (float): Normalized (0-1)
+            - height (float): Normalized (0-1)
+            
+    Returns:
+        bool: True if saving was successful, False otherwise.
     """
     if not folder_path or not image_filename:
         return False
@@ -24,8 +44,15 @@ def save_annotation(folder_path, image_filename, annotations):
 
 def load_annotation(folder_path, image_filename):
     """
-    Loads annotations for an image in YOLO format.
-    Returns a list of dicts.
+    Loads YOLO formatted annotations from a .txt file corresponding to the given image.
+    
+    Args:
+        folder_path (str): The absolute path to the directory containing the image.
+        image_filename (str): The name of the image file (e.g., 'image.jpg').
+        
+    Returns:
+        list[dict]: A list of annotation dictionaries parsed from the file.
+                    Returns an empty list if the file does not exist or cannot be read.
     """
     if not folder_path or not image_filename:
         return []

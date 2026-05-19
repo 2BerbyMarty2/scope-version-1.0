@@ -177,14 +177,14 @@
     const annListEl = document.getElementById('annotations-list');
     const imageInfoEl = document.getElementById('image-info');
     
-    // Setup UI
+    // Setup UI and bind events
     function initUI() {
         if (!images || images.length === 0) {
             imageInfoEl.textContent = "No images found in folder.";
             return;
         }
 
-        // Render classes
+        // Render dynamic class buttons based on user settings
         settings.class_labels.forEach((lbl, idx) => {
             const btn = document.createElement('button');
             btn.className = `class-btn ${idx === selectedClassId ? 'active' : ''}`;
@@ -212,6 +212,7 @@
         loadImg(0);
     }
 
+    // Loads an image into the canvas layer by its array index
     async function loadImg(index) {
         if (index < 0 || index >= images.length) return;
         currentImageIndex = index;
@@ -222,7 +223,7 @@
         document.getElementById('btnPrev').disabled = index === 0;
         document.getElementById('btnNext').disabled = index === images.length - 1;
 
-        // Load image from API
+        // Load image from API using the secure image_serve endpoint
         imageLayer.src = `/api/image_serve/?f=${encodeURIComponent(filename)}`;
         imageLayer.onload = () => {
             imageLayer.style.display = 'block';
@@ -231,6 +232,7 @@
         };
     }
 
+    // Fetches existing annotations for the loaded image from the backend
     async function loadAnnotations(filename) {
         annotations = [];
         try {
@@ -246,6 +248,7 @@
         redraw();
     }
 
+    // Sends the current memory annotations array to the backend to be written to a .txt file
     async function saveAnnotations() {
         const filename = images[currentImageIndex];
         const btn = document.getElementById('btnSave');

@@ -1,3 +1,9 @@
+"""
+Module: json_settings.py
+Description: Handles the loading, saving, and updating of the application's configuration
+settings. Since S.C.O.P.E. is designed to be database-free for settings, all configuration
+is stored locally in a JSON file.
+"""
 import json
 import os
 from pathlib import Path
@@ -16,10 +22,22 @@ DEFAULT_SETTINGS = {
 }
 
 def _ensure_data_dir():
+    """
+    Helper function to ensure that the data directory exists.
+    If the directory does not exist, it creates the directory tree.
+    """
     if not DATA_DIR.exists():
         DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 def load_settings():
+    """
+    Loads settings from the JSON configuration file.
+    If the file does not exist, it falls back to DEFAULT_SETTINGS, saves them, and returns them.
+    Also ensures that all keys present in DEFAULT_SETTINGS are returned even if missing in the file.
+    
+    Returns:
+        dict: The loaded settings dictionary.
+    """
     _ensure_data_dir()
     if not SETTINGS_FILE.exists():
         save_settings(DEFAULT_SETTINGS)
@@ -37,6 +55,15 @@ def load_settings():
         return DEFAULT_SETTINGS
 
 def save_settings(settings):
+    """
+    Saves the provided settings dictionary to the JSON configuration file.
+    
+    Args:
+        settings (dict): The settings dictionary to save.
+        
+    Returns:
+        bool: True if save was successful, False otherwise.
+    """
     _ensure_data_dir()
     try:
         with open(SETTINGS_FILE, 'w') as f:
@@ -47,6 +74,16 @@ def save_settings(settings):
         return False
 
 def update_setting(key, value):
+    """
+    Updates a single setting key with a new value and saves the configuration.
+    
+    Args:
+        key (str): The configuration key to update.
+        value (any): The new value to set.
+        
+    Returns:
+        bool: True if update was successful, False otherwise.
+    """
     settings = load_settings()
     settings[key] = value
     return save_settings(settings)

@@ -1,3 +1,8 @@
+"""
+Module: urls.py (annotator app)
+Description: URL routing configuration for the annotator application.
+Maps specific URL paths to their corresponding view functions.
+"""
 from django.urls import path
 from . import views
 

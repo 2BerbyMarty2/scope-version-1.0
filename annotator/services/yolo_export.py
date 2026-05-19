@@ -1,3 +1,10 @@
+"""
+Module: yolo_export.py
+Description: Packages an annotated dataset into the official directory
+structure required by the YOLO machine learning framework.
+It isolates annotated images and their corresponding labels into an `export/` directory
+and generates a valid `data.yaml` configuration file.
+"""
 import os
 import shutil
 import yaml
@@ -7,11 +14,24 @@ from .image_loader import get_images_from_folder
 
 def export_yolo_dataset(folder_path):
     """
-    Exports the dataset to YOLO format.
-    Creates an 'export' subdirectory within the folder_path containing:
-    - images/
-    - labels/
-    - data.yaml
+    Exports the dataset into a strict YOLO format ready for model training.
+    
+    This function:
+    1. Creates an 'export' subdirectory within the provided `folder_path`.
+    2. Scans for images that have a corresponding `.txt` annotation file.
+    3. Copies the annotated images to `export/images/`.
+    4. Copies the corresponding labels to `export/labels/`.
+    5. Generates a `data.yaml` file containing the paths and class metadata.
+    
+    Args:
+        folder_path (str): The absolute path to the local directory containing raw images.
+        
+    Returns:
+        dict: A status dictionary containing:
+              - 'success' (bool): Whether the export succeeded.
+              - 'count' (int, optional): The number of images successfully exported.
+              - 'export_dir' (str, optional): The path to the export directory.
+              - 'error' (str, optional): Error message if the export failed.
     """
     if not folder_path or not os.path.isdir(folder_path):
         return {"success": False, "error": "Invalid folder path"}
