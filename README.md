@@ -1,101 +1,54 @@
-# S.C.O.P.E. (Smart Computer Object Processing Engine)
+# S.C.O.P.E. - Smart Custom Object Project Environment
 
-S.C.O.P.E. is a lightweight, local, Django-based prototype web application designed for image annotation to easily generate YOLO datasets. 
+S.C.O.P.E. is a lightweight, local, database-free web-based application designed to streamline the image annotation and object detection dataset preparation process. It offers a local workspace to import datasets, annotate objects manually, utilize pre-trained YOLO machine learning models for automated bounding box detection, and export data in YOLO-compliant formats.
 
-It provides an intuitive, high-performance HTML5 Canvas interface for drawing bounding boxes and managing classes visually. It is entirely database-free, utilizing a local JSON configuration system to store settings.
+## Key Features
 
----
+* Local Data Management: Operates entirely without an external database, utilizing the local filesystem and structured JSON files to store configuration data and annotation coordinates.
+* Interactive Web Annotator: A browser-based interface where users can manually draw bounding boxes, assign classes, and modify coordinates on loaded images.
+* YOLO-Powered Automated Detection: Integrates pre-trained Ultralytics YOLO models (such as YOLOv11 nano) to run local, automated inference on images, pre-populating suggested annotations to accelerate dataset building.
+* Flexible Dataset Exporting: Packages manual and automated annotations into the standardized YOLO text format accompanied by a properly mapped data configuration file.
+* Dynamic Class Configuration: Allows users to update project detection labels dynamically from the application settings panel.
 
-## 🚀 Features
+## Architecture and File Structure
 
-- **Local Image Loading**: Instantly load images from any absolute local directory path defined in Settings.
-- **HTML5 Canvas Drawing**: Draw and drag bounding boxes directly on top of your images.
-- **YOLO Labeling Standard**: Saves annotations in real-time as normalized coordinates (`class_id x_center y_center width height`) inside `.txt` files right next to your images.
-- **1-Click YOLO Export**: Automatically copies annotated images/labels into a clean structure and generates the required `data.yaml` configuration file for model training.
-- **No Database Setup Required**: Runs entirely locally via `settings.json` configuration.
-- **Sleek Premium Aesthetic**: Modern dark-mode theme tailored for prolonged annotation sessions to reduce eye strain.
+S.C.O.P.E. is built using Python on the Flask web framework, utilizing native HTML/CSS/JavaScript templates for the frontend interface.
 
----
+The application directory structure is organized as follows:
+* app.py: The main Flask server application handling all web routing and API endpoints.
+* models/: Directory housing local pre-trained AI models used for background inference tasks.
+* services/: Modular Python backend handlers split by utility:
+  * annotation_engine.py: Logic governing manual bounding box manipulation and storage coordinates.
+  * image_loader.py: Core filesystem utilities to scan and map local image paths.
+  * json_settings.py: Standard read/write services for settings.json.
+  * yolo_inference.py: Wrapper processing automated bounding box predictions through Ultralytics YOLO.
+  * yolo_export.py: Compiles filesystem data into text files optimized for training sets.
+* templates/: Directory holding front-end layout configurations (base, dashboard, annotator, settings).
+* data/: Holds local system configuration profiles, including settings.json.
 
-## 🛠️ Tech Stack
+## Prerequisites
 
-- **Backend**: Python 3, Django 6.0+
-- **Frontend**: Vanilla HTML5, CSS, and JavaScript (Canvas API)
-- **Serialization**: JSON (for project settings), YAML (for YOLO export)
+Ensure you have the following installed on your machine before deployment:
+* Python 3.10 or higher
+* pip (Python package installer)
 
----
+## Installation and Setup
 
-## 📁 Project Structure
+Follow these steps to configure your local development environment:
 
-```text
-scope/
-│
-├── annotator/                   # Main Django App
-│   ├── data/
-│   │   └── settings.json        # Dynamic project configuration
-│   ├── services/
-│   │   ├── json_settings.py     # Settings I/O service
-│   │   ├── image_loader.py      # Folder scanner and image fetcher
-│   │   ├── annotation_engine.py # YOLO annotation standard exporter
-│   │   └── yolo_export.py       # YOLO dataset packager & data.yaml writer
-│   ├── templates/annotator/
-│   │   ├── base.html            # Layout & Premium Dark styling
-│   │   ├── dashboard.html       # Overview and 1-click dataset exporter
-│   │   ├── settings.html        # Local directories & class config
-│   │   └── annotator.html       # Core drawing tool (Canvas UI)
-│   ├── urls.py                  # API endpoints and page routing
-│   └── views.py                 # UI controllers & JSON backend
-│
-├── scope_project/               # Django settings & routing
-├── manage.py                    # Django CLI
-├── .gitignore                   # Safe Git ignore configuration
-└── README.md                    # Project overview (this file)
-```
+1. Clone or download the repository to your machine.
+2. Open your terminal or command prompt and navigate to the project root folder.
+3. Install the required dependencies using requirements.txt:
+   pip install -r requirements.txt
 
----
+## Running the Application
 
-## ⚙️ Installation & Running
+To start the local deployment web server, run the primary execution script from the root directory:
 
-Follow these steps to run S.C.O.P.E. locally:
+python app.py
 
-### 1. Clone the repository & Navigate
-```bash
-git clone https://github.com/2BerbyMarty2/scope_version_1.0.git
-cd scope_version_1.0
-```
+Once executed, open your preferred web browser and navigate to the local hosting port:
 
-### 2. Set up a Virtual Environment
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
+http://127.0.0.1:5000/
 
-### 3. Install Dependencies
-```bash
-pip install django pyyaml
-```
-
-### 4. Apply Default Migrations
-*(Required for Django's core application layers to run without warnings)*
-```bash
-python manage.py migrate
-```
-
-### 5. Start the Server
-```bash
-python manage.py runserver
-```
-
-Now, navigate to **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)** in your web browser.
-
----
-
-## 🎯 How to Use
-
-1. Go to **Settings**.
-2. Input the **Absolute Path** of the local folder containing your raw images (e.g. `/Users/username/Desktop/images`).
-3. Set your class labels as a comma-separated list (e.g., `car, person, bicycle`) and save.
-4. Go to **Annotator** and draw your bounding boxes on the current image. Select the corresponding class from the left panel.
-5. Click **Save Annotations** (this generates `.txt` files directly alongside your images).
-6. Use **Next** and **Previous** to navigate.
-7. Return to the **Dashboard** and click **Export to YOLO Format** to package your ready dataset under an `/export` subdirectory with `data.yaml`.
+From the home dashboard, you will be able to configure your asset directory path and start the object recognition workflow.
