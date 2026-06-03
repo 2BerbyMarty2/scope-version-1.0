@@ -9,8 +9,8 @@ import os
 import shutil
 import yaml
 
-from .json_settings import load_settings
-from .image_loader import get_images_from_folder
+from services.json_settings import load_settings
+from services.image_loader import get_images_from_folder
 
 def export_yolo_dataset(folder_path):
     """
@@ -39,7 +39,13 @@ def export_yolo_dataset(folder_path):
     settings = load_settings()
     class_labels = settings.get("class_labels", [])
     
-    export_dir = os.path.join(folder_path, 'export')
+    # Check for custom user-configured export/save location
+    custom_location = settings.get("export_location", "").strip()
+    if custom_location:
+        export_dir = custom_location
+    else:
+        export_dir = os.path.join(folder_path, 'export')
+        
     images_dir = os.path.join(export_dir, 'images')
     labels_dir = os.path.join(export_dir, 'labels')
     

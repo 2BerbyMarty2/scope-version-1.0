@@ -1,9 +1,9 @@
-{% extends 'annotator/base.html' %}
+{% extends 'base.html' %}
 
 {% block content %}
-<div class="card" style="max-width: 800px; margin: 0 auto;">
+<div class="card" style="max-width: 700px; margin: 0 auto;">
     <h1>Configuration Settings</h1>
-    <p class="mb-4" style="color: var(--text-muted)">Configure your dataset paths and annotation classes here. Changes are saved automatically.</p>
+    <p class="mb-4" style="color: var(--text-muted); font-size: 0.9375rem;">Modify local storage directories and labels below. Changes are persisted dynamically.</p>
 
     <form id="settingsForm" onsubmit="event.preventDefault(); saveSettings();">
         <div class="form-group">
@@ -11,36 +11,46 @@
             <input type="text" id="selected_dataset_folder" class="form-control" 
                    value="{{ settings.selected_dataset_folder }}" 
                    placeholder="e.g., /Users/username/data/images" required>
-            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem;">
-                The folder should contain your image files (.jpg, .png).
+            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                Specify the target directory containing your training images (.jpg, .png).
+            </small>
+        </div>
+
+        <div class="form-group">
+            <label for="export_location">Absolute Path to Save/Export Location (Optional)</label>
+            <input type="text" id="export_location" class="form-control" 
+                   value="{{ settings.export_location }}" 
+                   placeholder="e.g., /Users/username/data/export">
+            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                Optional path to save packaged YOLO datasets. If left blank, datasets will save inside an <code>/export</code> subdirectory under your dataset folder.
             </small>
         </div>
 
         <div class="form-group">
             <label for="class_labels">Class Labels (comma-separated)</label>
             <input type="text" id="class_labels" class="form-control" 
-                   value="{{ settings.class_labels|join:',' }}" 
+                   value="{{ settings.class_labels|join(', ') }}" 
                    placeholder="e.g., car, person, dog" required>
-            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem;">
-                The classes you want to annotate. The order determines the class ID (0, 1, 2...).
+            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                Defines classes available during annotation. The sequence order maps to class IDs (0, 1, 2...).
             </small>
         </div>
 
-        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-            <div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;" class="mb-4">
+            <div class="form-group" style="margin-bottom: 0;">
                 <label for="image_size">Export Image Size (px)</label>
                 <input type="number" id="image_size" class="form-control" 
-                       value="{{ settings.image_size }}" required>
+                       value="{{ settings.image_size }}" min="32" max="4096" required>
             </div>
-            <div>
+            <div class="form-group" style="margin-bottom: 0;">
                 <label for="confidence_threshold">Confidence Threshold</label>
-                <input type="number" step="0.01" id="confidence_threshold" class="form-control" 
+                <input type="number" step="0.01" min="0" max="1" id="confidence_threshold" class="form-control" 
                        value="{{ settings.confidence_threshold }}" required>
             </div>
         </div>
 
-        <div class="mt-4">
-            <button type="submit" id="saveBtn" class="btn">Save Configuration</button>
+        <div style="margin-top: 2.5rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem; display: flex; justify-content: flex-end;">
+            <button type="submit" id="saveBtn" class="btn" style="min-width: 180px;">Save Configuration</button>
         </div>
     </form>
 </div>
@@ -50,10 +60,11 @@
 <script>
     async function saveSettings() {
         const btn = document.getElementById('saveBtn');
-        btn.textContent = 'Saving...';
+        btn.textContent = 'Saving Changes...';
         btn.disabled = true;
 
         const folder = document.getElementById('selected_dataset_folder').value.trim();
+        const exportLocation = document.getElementById('export_location').value.trim();
         const labelsStr = document.getElementById('class_labels').value;
         const labels = labelsStr.split(',').map(s => s.trim()).filter(s => s.length > 0);
         const imageSize = parseInt(document.getElementById('image_size').value);
@@ -61,6 +72,7 @@
 
         const payload = {
             selected_dataset_folder: folder,
+            export_location: exportLocation,
             class_labels: labels,
             image_size: imageSize,
             export_format: "YOLO",
@@ -78,7 +90,7 @@
             const data = await res.json();
             
             if (data.success) {
-                showToast('Settings saved successfully!');
+                showToast('Settings saved successfully');
             } else {
                 showToast('Failed to save settings: ' + data.error, true);
             }

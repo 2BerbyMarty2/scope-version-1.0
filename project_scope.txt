@@ -1,0 +1,33 @@
+========================================================================
+S.C.O.P.E. (Smart Computer Object Processing Engine) - Project Scope
+========================================================================
+
+1. Project Overview & Purpose
+-----------------------------
+S.C.O.P.E. is a lightweight, local, web-based image annotation prototype designed specifically to streamline the creation of YOLO format datasets. It eliminates the need for complex desktop installations by utilizing Django as a local server to read directories directly and serve them onto a robust HTML5 Canvas labeling UI.
+
+2. Scope of Features (Current Prototype)
+----------------------------------------
+- Directory Scanning: Reads arbitrary local directories provided by the user to dynamically fetch and display image lists.
+- Bounding Box Annotation: Users can draw, label, and delete object bounding boxes on a browser interface.
+- YOLO Compliant Output: Automatically converts canvas pixel coordinates to normalized center-x, center-y, width, and height coordinates (0.0 to 1.0 scale).
+- Database-free Architecture: Utilizes a JSON file (settings.json) to store configuration parameters locally.
+- Real-time Annotation Saving: Directly writes standard .txt labels alongside original source images.
+- YOLO Dataset Packaging (1-Click Export): Compiles annotated images and labels into standard YOLO training partitions accompanied by a dynamically generated 'data.yaml' configuration file.
+
+3. Architecture & Tech Stack
+----------------------------
+- Backend: Django Framework (Python 3.x)
+- Frontend: HTML5 Canvas, Vanilla Javascript, CSS
+- Storage: 
+  - Configurations: local JSON file (/annotator/data/settings.json)
+  - Data Files: local filesystem direct I/O
+  - Dataset Manifest: YAML format (PyYAML)
+
+4. Future Scope (Extensions)
+----------------------------
+- Multi-user authentication & project isolation.
+- Integration of a database model (SQLite/PostgreSQL) to store session states and analytics.
+- Automatic Pre-Labeling using a pre-trained YOLO model (confidence threshold integration).
+- Support for multiple annotation formats (COCO JSON, Pascal VOC XML).
+- In-browser model training triggers and visualization of loss metrics.

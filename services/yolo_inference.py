@@ -1,0 +1,90 @@
+"""
+Module: yolo_inference.py
+Description: Handles loading the YOLO model and running predictions
+to generate bounding boxes for active image files.
+"""
+import os
+from services.json_settings import load_settings
+
+# Cache the model instance globally to avoid loading it on every request
+_model_cache = {}
+
+def get_yolo_model():
+    """
+    Loads and caches the YOLO v11 model from the models directory.
+    """
+    # Lazy import to avoid loading issues if ultralytics is not fully installed yet
+    from ultralytics import YOLO
+    
+    model_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "YOLO-v11-nano-LeafDetection-v1.pt")
+    if model_path not in _model_cache:
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"YOLO model file not found at: {model_path}")
+        _model_cache[model_path] = YOLO(model_path)
+    return _model_cache[model_path]
+
+def get_model_classes():
+    """
+    Retrieves the class labels mapped inside the YOLO model.
+    Returns:
+        list[str]: Sorted list of class names according to class IDs.
+    """
+    try:
+        model = get_yolo_model()
+        # model.names is a dict: {0: 'class0', 1: 'class1', ...}
+        names_dict = model.names
+        # Sort by keys to get ordered list of class labels
+        sorted_keys = sorted(names_dict.keys())
+        return [names_dict[k] for k in sorted_keys]
+    except Exception as e:
+        print(f"Error loading model classes: {e}")
+        return []
+
+def detect_objects(image_path):
+    """
+    Runs YOLO inference on the image and returns a list of bounding boxes
+    in normalized format ready for the annotation engine.
+    
+    Args:
+        image_path (str): Absolute path to the image file.
+        
+    Returns:
+        list[dict]: A list of annotations:
+            - class_id (int)
+            - x_center (float)
+            - y_center (float)
+            - width (float)
+            - height (float)
+    """
+    if not image_path or not os.path.exists(image_path):
+        return []
+        
+    try:
+        model = get_yolo_model()
+        
+        # Load confidence threshold from settings or default to 0.25
+        settings = load_settings()
+        conf = settings.get("confidence_threshold", 0.25)
+        
+        # Run inference
+        results = model(image_path, conf=conf)
+        
+        annotations = []
+        for result in results:
+            boxes = result.boxes
+            for box in boxes:
+                # box.xywhn contains normalized center_x, center_y, width, height
+                xywhn = box.xywhn[0].tolist()
+                class_id = int(box.cls[0].item())
+                
+                annotations.append({
+                    'class_id': class_id,
+                    'x_center': float(xywhn[0]),
+                    'y_center': float(xywhn[1]),
+                    'width': float(xywhn[2]),
+                    'height': float(xywhn[3])
+                })
+        return annotations
+    except Exception as e:
+        print(f"Error running YOLO inference on {image_path}: {e}")
+        raise e

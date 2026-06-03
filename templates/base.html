@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S.C.O.P.E. - Smart Computer Object Processing Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #000000;          /* Pure black background */
+            --surface-color: #0c0c0c;     /* Extremely dark grey for panels */
+            --surface-accent: #171717;    /* Secondary hover/active backgrounds */
+            --primary-color: #ffffff;     /* Pure white for primary elements/actions */
+            --primary-hover: #e5e5e5;     /* Sleek light grey hover */
+            --text-main: #ffffff;         /* Pure white for high emphasis text */
+            --text-muted: #8e8e93;        /* Neutral slate-grey for descriptions */
+            --border-color: #222222;      /* Extremely subtle borders for dark aesthetics */
+            --border-hover: #444444;      /* Interactive border transitions */
+            --danger-color: #ff453a;      /* Crimson danger tone (high-visibility dark mode compatible) */
+            --success-color: #30d158;     /* Bright green for success states */
+            --transition-quick: 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, input, select, button, textarea, option {
+            font-family: 'Times New Roman', Times, Baskerville, Georgia, serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            background-color: var(--bg-color);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1.25rem 2.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: var(--primary-color);
+            text-transform: uppercase;
+        }
+
+        nav {
+            display: flex;
+            gap: 2rem;
+        }
+
+        nav a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.875rem;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            transition: color var(--transition-quick);
+            position: relative;
+            padding: 0.25rem 0;
+        }
+
+        nav a:hover, nav a.active {
+            color: var(--text-main);
+        }
+
+        nav a.active::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: var(--primary-color);
+            border-radius: 2px;
+        }
+
+        main {
+            flex: 1;
+            padding: 2.5rem;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .card {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            padding: 2.5rem;
+            transition: border-color var(--transition-quick);
+        }
+
+        .card:hover {
+            border-color: var(--border-hover);
+        }
+
+        h1, h2, h3 {
+            margin-bottom: 1rem;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border: 1px solid var(--primary-color);
+            padding: 0.625rem 1.25rem;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition-quick);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+            border-color: var(--primary-hover);
+        }
+
+        .btn-outline {
+            background-color: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+        }
+
+        .btn-outline:hover {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+            color: var(--bg-color);
+        }
+
+        .btn:disabled, .btn-outline:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            background-color: transparent;
+            border-color: var(--border-color);
+            color: var(--text-muted);
+        }
+
+        .form-group {
+            margin-bottom: 1.75rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.625rem;
+            color: var(--text-main);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-size: 0.9375rem;
+            transition: border-color var(--transition-quick), box-shadow var(--transition-quick);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        .form-control::placeholder {
+            color: var(--border-hover);
+        }
+
+        /* Helpers & Layout utilities */
+        .flex { display: flex; }
+        .justify-between { justify-content: space-between; }
+        .items-center { align-items: center; }
+        .gap-4 { gap: 1rem; }
+        .mt-4 { margin-top: 1rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--primary-color);
+            color: var(--bg-color);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            z-index: 1000;
+        }
+        .toast.show { 
+            opacity: 1; 
+            transform: translateY(0);
+        }
+        .toast.error { 
+            background: var(--danger-color); 
+            color: var(--text-main);
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header>
+        <div class="logo">S.C.O.P.E.</div>
+        <nav>
+            <a href="{{ url_for('dashboard') }}" id="nav-dashboard">Dashboard</a>
+            <a href="{{ url_for('annotator_view') }}" id="nav-annotator">Annotator</a>
+            <a href="{{ url_for('settings_view') }}" id="nav-settings">Settings</a>
+        </nav>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="toast" class="toast">Message</div>
+
+    <script>
+        // Setup active link state cleanly
+        const currentPath = window.location.pathname;
+        if (currentPath === '/' || currentPath === '') {
+            document.getElementById('nav-dashboard').classList.add('active');
+        } else if (currentPath.includes('/annotator')) {
+            document.getElementById('nav-annotator').classList.add('active');
+        } else if (currentPath.includes('/settings')) {
+            document.getElementById('nav-settings').classList.add('active');
+        }
+
+        function showToast(message, isError=false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            if (isError) {
+                toast.classList.add('error');
+            } else {
+                toast.classList.remove('error');
+            }
+            toast.classList.add('show');
+            setTimeout(() => { 
+                toast.classList.remove('show'); 
+            }, 3000);
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -8,13 +8,14 @@ import json
 import os
 from pathlib import Path
 
-# Base dir of the Django project
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = BASE_DIR / 'annotator' / 'data'
+# Base dir of the project (workspace root)
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / 'data'
 SETTINGS_FILE = DATA_DIR / 'settings.json'
 
 DEFAULT_SETTINGS = {
     "selected_dataset_folder": "",
+    "export_location": "",
     "class_labels": ["object"],
     "image_size": 640,
     "export_format": "YOLO",
@@ -39,6 +40,17 @@ def load_settings():
         dict: The loaded settings dictionary.
     """
     _ensure_data_dir()
+    
+    # Proactive migration: check if annotator/data/settings.json exists to preserve user's settings!
+    old_settings_file = BASE_DIR / 'annotator' / 'data' / 'settings.json'
+    if not SETTINGS_FILE.exists() and old_settings_file.exists():
+        try:
+            with open(old_settings_file, 'r') as f:
+                old_data = json.load(f)
+                save_settings(old_data)
+        except Exception as e:
+            print(f"Migration error reading old settings: {e}")
+
     if not SETTINGS_FILE.exists():
         save_settings(DEFAULT_SETTINGS)
         return DEFAULT_SETTINGS

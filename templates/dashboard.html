@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card">
+    <h1>Project Dashboard</h1>
+    <p class="mb-4" style="color: var(--text-muted); font-size: 0.9375rem;">Welcome to S.C.O.P.E. Manage your local image dataset configuration and package YOLO models.</p>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; margin-top: 2rem;">
+        
+        <!-- Status Box -->
+        <div style="background-color: var(--bg-color); padding: 2rem; border-radius: 6px; border: 1px solid var(--border-color); display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+                <h3 style="color: var(--text-main); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem;">Current Dataset</h3>
+                {% if settings.selected_dataset_folder %}
+                    <p style="font-family: monospace; font-size: 0.875rem; word-break: break-all; margin-bottom: 1.5rem; color: var(--text-muted);">{{ settings.selected_dataset_folder }}</p>
+                    <div style="background: var(--surface-color); padding: 1rem 1.5rem; border-radius: 4px; border: 1px solid var(--border-color); display: inline-flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;">
+                        <span style="font-size: 2rem; font-weight: 700; color: var(--primary-color); line-height: 1;">{{ image_count }}</span>
+                        <span style="color: var(--text-muted); font-size: 0.875rem; font-weight: 500;">Indexed Images</span>
+                    </div>
+                {% else %}
+                    <p style="color: var(--danger-color); font-size: 0.875rem; margin-bottom: 1.5rem; font-weight: 500;">No dataset folder configured.</p>
+                {% endif %}
+            </div>
+            
+            <div>
+                {% if settings.selected_dataset_folder %}
+                    <a href="{{ url_for('annotator_view') }}" class="btn" style="width: 100%;">Start Labeling</a>
+                {% else %}
+                    <a href="{{ url_for('settings_view') }}" class="btn" style="width: 100%;">Configure Settings</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Export Box -->
+        <div style="background-color: var(--bg-color); padding: 2rem; border-radius: 6px; border: 1px solid var(--border-color); display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+                <h3 style="color: var(--text-main); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem;">YOLO Dataset Packager</h3>
+                <p style="font-size: 0.875rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1.5rem;">
+                    Compiles and exports all annotated images and their corresponding label files into a neat, split directory structure accompanied by a dynamically created <code>data.yaml</code> configuration.
+                </p>
+            </div>
+            
+            <div>
+                <button id="btnExport" class="btn" style="width: 100%;" {% if not settings.selected_dataset_folder %}disabled{% endif %}>
+                    Export to YOLO Format
+                </button>
+                <div id="exportStatus" class="mt-4" style="display:none; font-size:0.8125rem; padding: 1rem; border-radius: 4px; line-height: 1.5; font-family: monospace; border: 1px solid var(--border-color);"></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('btnExport')?.addEventListener('click', async () => {
+        const btn = document.getElementById('btnExport');
+        const status = document.getElementById('exportStatus');
+        btn.disabled = true;
+        btn.textContent = 'Exporting Dataset...';
+        
+        status.style.display = 'none';
+        
+        try {
+            const res = await fetch('/api/export/', { method: 'POST' });
+            const data = await res.json();
+            
+            status.style.display = 'block';
+            if (data.success) {
+                status.style.borderColor = 'var(--success-color)';
+                status.style.color = 'var(--text-main)';
+                status.innerHTML = `<strong>EXPORT SUCCESS</strong><br>• Count: ${data.count} images<br>• Output: ${data.export_dir}`;
+                showToast('Dataset exported successfully');
+            } else {
+                status.style.borderColor = 'var(--danger-color)';
+                status.style.color = 'var(--danger-color)';
+                status.innerHTML = `<strong>EXPORT FAILED</strong><br>• Error: ${data.error}`;
+                showToast('Export failed', true);
+            }
+        } catch (err) {
+            console.error(err);
+            status.style.display = 'block';
+            status.style.borderColor = 'var(--danger-color)';
+            status.style.color = 'var(--danger-color)';
+            status.innerHTML = `<strong>NETWORK ERROR</strong><br>• Server unreachable.`;
+            showToast('Network error during export', true);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Export to YOLO Format';
+        }
+    });
+</script>
+{% endblock %}
