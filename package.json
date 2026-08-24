@@ -1,0 +1,26 @@
+{
+  "name": "scope",
+  "version": "1.0.0",
+  "description": "S.C.O.P.E. is a lightweight, local, database-free web-based application designed to streamline the image annotation and object detection dataset preparation process. It offers a local workspace to import datasets, annotate objects manually, utilize pre-trained YOLO machine learning models for automated bounding box detection, and export data in YOLO-compliant formats.",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/2BerbyMarty2/scope_version_1.0.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/2BerbyMarty2/scope_version_1.0/issues"
+  },
+  "homepage": "https://github.com/2BerbyMarty2/scope_version_1.0#readme",
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

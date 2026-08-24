@@ -5,14 +5,16 @@ Implements the web routes and JSON REST APIs to interact with the local filesyst
 """
 import os
 import json
-from flask import Flask, render_template, jsonify, request, send_file, abort
+import cv2
+from flask import Flask, render_template, jsonify, request, send_file, abort, Response
 
-from services import json_settings, image_loader, annotation_engine, yolo_export, yolo_inference
+from services import json_settings, image_loader, annotation_engine, yolo_export, yolo_inference, video_stream, yolo_training
 
 app = Flask(__name__)
 
-# Run in development debug mode for active prototyping
-app.config['DEBUG'] = True
+# Debug mode is opt-in via env var; the Werkzeug debugger allows arbitrary
+# code execution and must never be on if the server is reachable beyond localhost.
+app.config['DEBUG'] = os.environ.get('SCOPE_DEBUG', '').lower() in ('1', 'true', 'yes')
 
 @app.route('/')
 def dashboard():
@@ -38,6 +40,37 @@ def annotator_view():
                            settings=settings,
                            images=images,
                            folder_path=folder_path)
+
+@app.route('/train/')
+def train_view():
+    """
+    Renders the model training page: fine-tune the configured base model on
+    the current dataset and save the result under a new name/location.
+    """
+    settings = json_settings.load_settings()
+    return render_template('train.html', settings=settings, base_model_path=yolo_inference.MODEL_PATH)
+
+@app.route('/performance/')
+def performance_view():
+    """
+    Renders a gallery of dataset images with live YOLO predictions drawn on
+    them, for visually spot-checking model performance across images.
+    """
+    settings = json_settings.load_settings()
+    folder_path = settings.get("selected_dataset_folder", "")
+    images = image_loader.get_images_from_folder(folder_path) if folder_path else []
+    return render_template('performance.html', settings=settings, images=images)
+
+@app.route('/video/')
+def video_view():
+    """
+    Renders the video performance viewer: a live MJPEG feed of a local video
+    file with YOLO detections drawn on it, for visually assessing the model.
+    """
+    settings = json_settings.load_settings()
+    video_path = settings.get("selected_video_path", "")
+    video_info = video_stream.get_video_info(video_path) if video_path else None
+    return render_template('video.html', settings=settings, video_info=video_info)
 
 @app.route('/settings/')
 def settings_view():
@@ -199,6 +232,82 @@ def api_sync_model_classes():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
+@app.route('/api/train/', methods=['POST'])
+def api_train():
+    """
+    Starts a background fine-tuning run of the base model on the current
+    dataset, saving the result under a user-chosen name and location.
+    """
+    body = request.get_json()
+    if not body:
+        return jsonify({"success": False, "error": "Invalid request body"}), 400
+
+    new_model_name = body.get('new_model_name', '')
+    save_location = body.get('save_location', '')
+    try:
+        epochs = int(body.get('epochs', 20))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "Epochs must be a number"}), 400
+
+    if epochs < 1 or epochs > 1000:
+        return jsonify({"success": False, "error": "Epochs must be between 1 and 1000"}), 400
+
+    result = yolo_training.start_training(new_model_name, save_location, epochs=epochs)
+    status_code = 200 if result.get("success") else 400
+    return jsonify(result), status_code
+
+@app.route('/api/train_status/')
+def api_train_status():
+    """
+    Returns the current/last training job's progress and status.
+    """
+    return jsonify(yolo_training.get_status())
+
+@app.route('/api/annotated_image_serve/')
+def api_annotated_image_serve():
+    """
+    Runs YOLO inference on a dataset image and streams back a JPEG with the
+    predicted bounding boxes, labels, and confidence scores drawn on it.
+    """
+    filename = request.args.get('f')
+    if not filename:
+        return abort(404, description="Filename parameter 'f' is required")
+
+    settings = json_settings.load_settings()
+    folder = settings.get("selected_dataset_folder")
+
+    path = image_loader.get_image_path(folder, filename)
+    if not path:
+        return abort(404, description="Image file not found on disk")
+
+    try:
+        conf = settings.get("confidence_threshold", 0.25)
+        annotated = yolo_inference.annotate_image_file(path, conf=conf)
+        ok, buffer = cv2.imencode('.jpg', annotated)
+        if not ok:
+            return abort(500, description="Failed to encode annotated image")
+        return Response(buffer.tobytes(), mimetype='image/jpeg')
+    except Exception as e:
+        return abort(500, description=f"Error running inference on image: {e}")
+
+@app.route('/api/video_feed/')
+def api_video_feed():
+    """
+    Streams a local video file as MJPEG with live YOLO detections drawn on
+    each frame, so model performance can be visually reviewed in the browser.
+    """
+    settings = json_settings.load_settings()
+    video_path = settings.get("selected_video_path", "")
+
+    if not video_path or not video_stream.get_video_info(video_path):
+        return abort(404, description="No valid video configured. Set 'selected_video_path' in Settings.")
+
+    conf = settings.get("confidence_threshold", 0.25)
+    return Response(
+        video_stream.generate_annotated_stream(video_path, conf=conf),
+        mimetype='multipart/x-mixed-replace; boundary=frame'
+    )
+
 if __name__ == '__main__':
     # Start local development server on default port 5000
-    app.run(host='127.0.0.1', port=5000, debug=True)
+    app.run(host='127.0.0.1', port=5000, debug=app.config['DEBUG'])

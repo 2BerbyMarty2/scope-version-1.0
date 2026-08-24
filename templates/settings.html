@@ -5,7 +5,7 @@
     <h1>Configuration Settings</h1>
     <p class="mb-4" style="color: var(--text-muted); font-size: 0.9375rem;">Modify local storage directories and labels below. Changes are persisted dynamically.</p>
 
-    <form id="settingsForm" onsubmit="event.preventDefault(); saveSettings();">
+    <form id="settingsForm">
         <div class="form-group">
             <label for="selected_dataset_folder">Absolute Path to Dataset Folder</label>
             <input type="text" id="selected_dataset_folder" class="form-control" 
@@ -36,6 +36,16 @@
             </small>
         </div>
 
+        <div class="form-group">
+            <label for="selected_video_path">Absolute Path to Video File (Optional)</label>
+            <input type="text" id="selected_video_path" class="form-control"
+                   value="{{ settings.selected_video_path }}"
+                   placeholder="e.g., /Users/username/data/sample.mp4">
+            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                A local video file to visualize live YOLO detections against on the <code>Video</code> page.
+            </small>
+        </div>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;" class="mb-4">
             <div class="form-group" style="margin-bottom: 0;">
                 <label for="image_size">Export Image Size (px)</label>
@@ -57,50 +67,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    async function saveSettings() {
-        const btn = document.getElementById('saveBtn');
-        btn.textContent = 'Saving Changes...';
-        btn.disabled = true;
-
-        const folder = document.getElementById('selected_dataset_folder').value.trim();
-        const exportLocation = document.getElementById('export_location').value.trim();
-        const labelsStr = document.getElementById('class_labels').value;
-        const labels = labelsStr.split(',').map(s => s.trim()).filter(s => s.length > 0);
-        const imageSize = parseInt(document.getElementById('image_size').value);
-        const confThreshold = parseFloat(document.getElementById('confidence_threshold').value);
-
-        const payload = {
-            selected_dataset_folder: folder,
-            export_location: exportLocation,
-            class_labels: labels,
-            image_size: imageSize,
-            export_format: "YOLO",
-            confidence_threshold: confThreshold
-        };
-
-        try {
-            const res = await fetch('/api/settings/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            
-            if (data.success) {
-                showToast('Settings saved successfully');
-            } else {
-                showToast('Failed to save settings: ' + data.error, true);
-            }
-        } catch (e) {
-            console.error(e);
-            showToast('Network error while saving', true);
-        } finally {
-            btn.textContent = 'Save Configuration';
-            btn.disabled = false;
-        }
-    }
-</script>
+<script type="module" src="{{ url_for('static', filename='js/settings.js') }}"></script>
 {% endblock %}

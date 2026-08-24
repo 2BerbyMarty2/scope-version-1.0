@@ -19,7 +19,8 @@ DEFAULT_SETTINGS = {
     "class_labels": ["object"],
     "image_size": 640,
     "export_format": "YOLO",
-    "confidence_threshold": 0.5
+    "confidence_threshold": 0.5,
+    "selected_video_path": ""
 }
 
 def _ensure_data_dir():

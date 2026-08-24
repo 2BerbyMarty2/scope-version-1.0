@@ -151,3 +151,12 @@ Thumbs.db
 
 # S.C.O.P.E custom settings and data folder
 annotator/data/settings.json
+
+# Intermediate YOLO training run output (final weights are copied out by the app)
+runs/
+
+# Node tooling used only to compile static/ts/*.ts -> static/js/*.js (run `npm run build`).
+# Compiled .js output IS committed so the app runs without Node at runtime; only
+# the toolchain and debug source maps are ignored.
+node_modules/
+static/js/*.js.map

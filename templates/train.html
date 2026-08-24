@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card" style="max-width: 700px; margin: 0 auto;">
+    <h1>Train Model</h1>
+    <p class="mb-4" style="color: var(--text-muted); font-size: 0.9375rem;">
+        Fine-tunes the base model on your currently annotated dataset and saves the result as a new copy &mdash; the original model file is never modified.
+    </p>
+
+    <div class="alert alert-mono mb-4">
+        <div>Base model: <span style="color: var(--text-main);">{{ base_model_path.split('/')[-1] }}</span></div>
+        <div>Dataset folder: <span style="color: var(--text-main);">{{ settings.selected_dataset_folder or 'Not configured' }}</span></div>
+    </div>
+
+    {% if not settings.selected_dataset_folder %}
+        <div class="empty-state">
+            <p class="empty-state-danger">Configure a dataset folder with annotations before training.</p>
+            <a href="{{ url_for('settings_view') }}" class="btn">Configure Settings</a>
+        </div>
+    {% else %}
+        <form id="trainForm">
+            <div class="form-group">
+                <label for="new_model_name">New Model Name</label>
+                <input type="text" id="new_model_name" class="form-control"
+                       placeholder="e.g., LeafDetection-v2" required>
+                <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                    Saved as a <code>.pt</code> file. The currently loaded model is left untouched.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="save_location">Save Location</label>
+                <input type="text" id="save_location" class="form-control"
+                       value="{{ settings.selected_dataset_folder }}/models"
+                       placeholder="e.g., /Users/username/models" required>
+                <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                    Absolute directory to save the trained weights into. Created automatically if it doesn't exist.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="epochs">Epochs</label>
+                <input type="number" id="epochs" class="form-control" value="20" min="1" max="1000" required>
+                <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                    Training runs locally and may take a while on CPU. Higher counts take proportionally longer.
+                </small>
+            </div>
+
+            <div style="margin-top: 2.5rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                <button type="submit" id="btnTrain" class="btn" style="width: 100%;">Start Training</button>
+            </div>
+        </form>
+
+        <div id="trainStatus" class="alert alert-mono mt-4" style="display:none;"></div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/train.js') }}"></script>
+{% endblock %}

@@ -36,21 +36,44 @@ def get_images_from_folder(folder_path):
         
     return images
 
+def resolve_safe_path(folder_path, filename):
+    """
+    Resolves `filename` against `folder_path` and ensures the result stays
+    inside `folder_path`, rejecting any attempt to escape it (e.g. via '..'
+    segments or an absolute path).
+
+    Args:
+        folder_path (str): Absolute path to the local directory.
+        filename (str): Name of the file, as supplied by the client.
+
+    Returns:
+        str or None: The resolved absolute path if it is safely contained
+                     within folder_path, otherwise None.
+    """
+    if not folder_path or not filename:
+        return None
+
+    base = os.path.realpath(folder_path)
+    candidate = os.path.realpath(os.path.join(base, filename))
+
+    if os.path.commonpath([base, candidate]) != base:
+        return None
+
+    return candidate
+
 def get_image_path(folder_path, filename):
     """
     Resolves the absolute path to a specific image file within the dataset folder.
     Ensures the file actually exists before returning the path.
-    
+
     Args:
         folder_path (str): Absolute path to the local directory.
         filename (str): Name of the image file.
-        
+
     Returns:
         str or None: The absolute path to the file if it exists, otherwise None.
     """
-    if not folder_path or not filename:
-        return None
-    path = os.path.join(folder_path, filename)
-    if os.path.exists(path) and os.path.isfile(path):
+    path = resolve_safe_path(folder_path, filename)
+    if path and os.path.exists(path) and os.path.isfile(path):
         return path
     return None

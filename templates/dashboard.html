@@ -44,7 +44,7 @@
                 <button id="btnExport" class="btn" style="width: 100%;" {% if not settings.selected_dataset_folder %}disabled{% endif %}>
                     Export to YOLO Format
                 </button>
-                <div id="exportStatus" class="mt-4" style="display:none; font-size:0.8125rem; padding: 1rem; border-radius: 4px; line-height: 1.5; font-family: monospace; border: 1px solid var(--border-color);"></div>
+                <div id="exportStatus" class="alert alert-mono mt-4" style="display:none;"></div>
             </div>
         </div>
 
@@ -53,42 +53,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    document.getElementById('btnExport')?.addEventListener('click', async () => {
-        const btn = document.getElementById('btnExport');
-        const status = document.getElementById('exportStatus');
-        btn.disabled = true;
-        btn.textContent = 'Exporting Dataset...';
-        
-        status.style.display = 'none';
-        
-        try {
-            const res = await fetch('/api/export/', { method: 'POST' });
-            const data = await res.json();
-            
-            status.style.display = 'block';
-            if (data.success) {
-                status.style.borderColor = 'var(--success-color)';
-                status.style.color = 'var(--text-main)';
-                status.innerHTML = `<strong>EXPORT SUCCESS</strong><br>• Count: ${data.count} images<br>• Output: ${data.export_dir}`;
-                showToast('Dataset exported successfully');
-            } else {
-                status.style.borderColor = 'var(--danger-color)';
-                status.style.color = 'var(--danger-color)';
-                status.innerHTML = `<strong>EXPORT FAILED</strong><br>• Error: ${data.error}`;
-                showToast('Export failed', true);
-            }
-        } catch (err) {
-            console.error(err);
-            status.style.display = 'block';
-            status.style.borderColor = 'var(--danger-color)';
-            status.style.color = 'var(--danger-color)';
-            status.innerHTML = `<strong>NETWORK ERROR</strong><br>• Server unreachable.`;
-            showToast('Network error during export', true);
-        } finally {
-            btn.disabled = false;
-            btn.textContent = 'Export to YOLO Format';
-        }
-    });
-</script>
+<script type="module" src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}

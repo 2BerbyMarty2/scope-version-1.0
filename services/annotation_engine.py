@@ -7,6 +7,8 @@ in `.txt` files alongside the images using normalized coordinates:
 """
 import os
 
+from services.image_loader import resolve_safe_path
+
 def save_annotation(folder_path, image_filename, annotations):
     """
     Saves a list of bounding box annotations for a given image into a YOLO formatted .txt file.
@@ -27,12 +29,18 @@ def save_annotation(folder_path, image_filename, annotations):
     """
     if not folder_path or not image_filename:
         return False
-        
+
     base_name = os.path.splitext(image_filename)[0]
     txt_filename = f"{base_name}.txt"
-    txt_path = os.path.join(folder_path, txt_filename)
-    
+    txt_path = resolve_safe_path(folder_path, txt_filename)
+    if not txt_path:
+        return False
+
     try:
+        for ann in annotations:
+            if not _is_valid_annotation(ann):
+                raise ValueError(f"Invalid annotation: {ann}")
+
         with open(txt_path, 'w') as f:
             for ann in annotations:
                 line = f"{ann['class_id']} {ann['x_center']:.6f} {ann['y_center']:.6f} {ann['width']:.6f} {ann['height']:.6f}\n"
@@ -40,6 +48,21 @@ def save_annotation(folder_path, image_filename, annotations):
         return True
     except Exception as e:
         print(f"Error saving annotation {txt_path}: {e}")
+        return False
+
+def _is_valid_annotation(ann):
+    """
+    Validates that an annotation dict has an integer class_id and normalized
+    (0-1) float coordinates, matching the constraints of the YOLO label format.
+    """
+    try:
+        if int(ann['class_id']) < 0:
+            return False
+        for key in ('x_center', 'y_center', 'width', 'height'):
+            if not (0.0 <= float(ann[key]) <= 1.0):
+                return False
+        return True
+    except (KeyError, TypeError, ValueError):
         return False
 
 def load_annotation(folder_path, image_filename):
@@ -56,13 +79,13 @@ def load_annotation(folder_path, image_filename):
     """
     if not folder_path or not image_filename:
         return []
-        
+
     base_name = os.path.splitext(image_filename)[0]
     txt_filename = f"{base_name}.txt"
-    txt_path = os.path.join(folder_path, txt_filename)
-    
+    txt_path = resolve_safe_path(folder_path, txt_filename)
+
     annotations = []
-    if os.path.exists(txt_path):
+    if txt_path and os.path.exists(txt_path):
         try:
             with open(txt_path, 'r') as f:
                 for line in f:
