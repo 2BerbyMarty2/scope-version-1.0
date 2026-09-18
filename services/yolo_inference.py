@@ -3,13 +3,26 @@ Module: yolo_inference.py
 Description: Handles loading the YOLO model and running predictions
 to generate bounding boxes for active image files.
 """
+import glob
 import os
 from services.json_settings import load_settings
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "YOLO-v11-nano-LeafDetection-v1.pt")
+MODELS_DIR = os.path.dirname(MODEL_PATH)
 
 # Cache the model instance globally to avoid loading it on every request
 _model_cache = {}
+
+def list_available_models():
+    """
+    Lists every .pt weights file in the project's models directory, so the UI
+    can offer a choice of which trained model to run inference with.
+
+    Returns:
+        list[dict]: [{"name": "file.pt", "path": "/abs/path/file.pt"}, ...]
+    """
+    paths = sorted(glob.glob(os.path.join(MODELS_DIR, "*.pt")))
+    return [{"name": os.path.basename(p), "path": p} for p in paths]
 
 def get_yolo_model(model_path=None):
     """
@@ -46,14 +59,16 @@ def get_model_classes():
         print(f"Error loading model classes: {e}")
         return []
 
-def detect_objects(image_path):
+def detect_objects(image_path, model_path=None):
     """
     Runs YOLO inference on the image and returns a list of bounding boxes
     in normalized format ready for the annotation engine.
-    
+
     Args:
         image_path (str): Absolute path to the image file.
-        
+        model_path (str, optional): Weights to run. Defaults to the
+                                     project's configured model.
+
     Returns:
         list[dict]: A list of annotations:
             - class_id (int)
@@ -64,10 +79,10 @@ def detect_objects(image_path):
     """
     if not image_path or not os.path.exists(image_path):
         return []
-        
+
     try:
-        model = get_yolo_model()
-        
+        model = get_yolo_model(model_path)
+
         # Load confidence threshold from settings or default to 0.25
         settings = load_settings()
         conf = settings.get("confidence_threshold", 0.25)
@@ -95,7 +110,7 @@ def detect_objects(image_path):
         print(f"Error running YOLO inference on {image_path}: {e}")
         raise e
 
-def annotate_frame(frame, conf=None):
+def annotate_frame(frame, conf=None, model_path=None):
     """
     Runs YOLO inference on a single BGR frame (e.g. from a video) and returns
     a copy of the frame with predicted bounding boxes, class names, and
@@ -105,11 +120,13 @@ def annotate_frame(frame, conf=None):
         frame (numpy.ndarray): A BGR image frame (as read by OpenCV).
         conf (float, optional): Confidence threshold override. Falls back to
                                  the configured confidence_threshold setting.
+        model_path (str, optional): Weights to run. Defaults to the
+                                     project's configured model.
 
     Returns:
         numpy.ndarray: The annotated frame.
     """
-    model = get_yolo_model()
+    model = get_yolo_model(model_path)
 
     if conf is None:
         settings = load_settings()
@@ -119,7 +136,7 @@ def annotate_frame(frame, conf=None):
     # Ultralytics' own .plot() renders boxes/labels/confidence onto the frame
     return results[0].plot()
 
-def annotate_image_file(image_path, conf=None):
+def annotate_image_file(image_path, conf=None, model_path=None):
     """
     Runs YOLO inference on an image file and returns a BGR array of the image
     with predicted bounding boxes, class names, and confidence scores drawn on
@@ -129,11 +146,13 @@ def annotate_image_file(image_path, conf=None):
         image_path (str): Absolute path to the image file.
         conf (float, optional): Confidence threshold override. Falls back to
                                  the configured confidence_threshold setting.
+        model_path (str, optional): Weights to run. Defaults to the
+                                     project's configured model.
 
     Returns:
         numpy.ndarray: The annotated image.
     """
-    model = get_yolo_model()
+    model = get_yolo_model(model_path)
 
     if conf is None:
         settings = load_settings()

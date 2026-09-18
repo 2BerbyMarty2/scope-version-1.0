@@ -1,5 +1,87 @@
 {% extends 'base.html' %}
 
+{% block extra_css %}
+<style>
+    .path-input-row {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .path-input-row .form-control {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .browse-btn {
+        flex-shrink: 0;
+        background: var(--bg-color);
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        padding: 0 1rem;
+        border-radius: var(--radius);
+        cursor: pointer;
+        transition: all var(--transition-quick);
+    }
+
+    .browse-btn:hover:not(:disabled) {
+        border-color: var(--border-hover);
+        color: var(--text-main);
+    }
+
+    .browse-btn:disabled {
+        opacity: 0.5;
+        cursor: wait;
+    }
+
+    .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--surface-accent);
+        border: 1px solid var(--border-color);
+        color: var(--text-main);
+        font-size: 0.75rem;
+        font-family: 'SF Mono', Menlo, Consolas, monospace;
+        padding: 0.25rem 0.625rem;
+        border-radius: 999px;
+    }
+
+    .chip-danger {
+        border-color: var(--danger-color);
+        color: var(--danger-color);
+    }
+
+    .history-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8125rem;
+    }
+
+    .history-table th {
+        text-align: left;
+        color: var(--text-muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.6875rem;
+        letter-spacing: 0.5px;
+        padding: 0.5rem 0.75rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .history-table td {
+        padding: 0.625rem 0.75rem;
+        border-bottom: 1px solid var(--border-color);
+        vertical-align: top;
+    }
+
+    .history-table tr:last-child td {
+        border-bottom: none;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="card" style="max-width: 700px; margin: 0 auto;">
     <h1>Train Model</h1>
@@ -8,17 +90,32 @@
     </p>
 
     <div class="alert alert-mono mb-4">
-        <div>Base model: <span style="color: var(--text-main);">{{ base_model_path.split('/')[-1] }}</span></div>
-        <div>Dataset folder: <span style="color: var(--text-main);">{{ settings.selected_dataset_folder or 'Not configured' }}</span></div>
+        <div>Default base model: <span style="color: var(--text-main);">{{ base_model_path.split('/')[-1] }}</span></div>
+        <div>Default dataset folder: <span style="color: var(--text-main);">{{ project.selected_dataset_folder or 'Not set - pick one below or on the Annotate tab' }}</span></div>
     </div>
 
-    {% if not settings.selected_dataset_folder %}
-        <div class="empty-state">
-            <p class="empty-state-danger">Configure a dataset folder with annotations before training.</p>
-            <a href="{{ url_for('settings_view') }}" class="btn">Configure Settings</a>
+    <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-main); margin-bottom: 0.75rem;">Dataset Readiness</h3>
+        <div id="dataset-summary-counts" style="font-size: 0.875rem; margin-bottom: 0.75rem;">
+            {% set low = dataset_summary.total_images and dataset_summary.annotated_images < 10 %}
+            <span style="color: {{ 'var(--danger-color)' if low else 'var(--text-muted)' }}; font-weight: {{ '600' if low else '400' }};">
+                {{ dataset_summary.annotated_images }} of {{ dataset_summary.total_images }} images annotated
+                {% if low %}&mdash; fewer than 10 annotated images; training may fail or produce a poor model.{% endif %}
+            </span>
         </div>
-    {% else %}
-        <form id="trainForm">
+        <div id="dataset-summary-chips" style="display: flex; flex-wrap: wrap; gap: 6px;">
+            {% for label, count in dataset_summary.class_counts.items() %}
+            <span class="chip">{{ label }}: {{ count }}</span>
+            {% endfor %}
+            {% for label in project.class_labels %}
+            {% if label not in dataset_summary.class_counts %}
+            <span class="chip chip-danger" data-tooltip="No annotated examples for this class yet">{{ label }}: 0</span>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <form id="trainForm" style="border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
             <div class="form-group">
                 <label for="new_model_name">New Model Name</label>
                 <input type="text" id="new_model_name" class="form-control"
@@ -29,12 +126,43 @@
             </div>
 
             <div class="form-group">
-                <label for="save_location">Save Location</label>
-                <input type="text" id="save_location" class="form-control"
-                       value="{{ settings.selected_dataset_folder }}/models"
-                       placeholder="e.g., /Users/username/models" required>
+                <label for="dataset_folder">Dataset Folder</label>
+                <div class="path-input-row">
+                    <input type="text" id="dataset_folder" class="form-control"
+                           value="{{ project.selected_dataset_folder }}"
+                           placeholder="e.g., /Users/username/data/images" readonly required>
+                    <button type="button" class="browse-btn" data-browse="folder" data-target="dataset_folder">Browse&hellip;</button>
+                </div>
                 <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
-                    Absolute directory to save the trained weights into. Created automatically if it doesn't exist.
+                    Folder to train against for this run. Defaults to the dataset folder set on the Annotate tab, but can be changed here without affecting it.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="base_model">Base Model</label>
+                <select id="base_model" class="form-control">
+                    <option value="{{ base_model_path }}">{{ base_model_path.split('/')[-1] }} (default)</option>
+                    {% for model in available_models %}
+                    {% if model.path != base_model_path %}
+                    <option value="{{ model.path }}">{{ model.name }}</option>
+                    {% endif %}
+                    {% endfor %}
+                </select>
+                <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                    Weights to fine-tune from. Pick a previously trained model to continue improving it.
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label for="save_location">Save Location</label>
+                <div class="path-input-row">
+                    <input type="text" id="save_location" class="form-control"
+                           value="{{ default_models_dir }}"
+                           placeholder="e.g., /Users/username/models" readonly required>
+                    <button type="button" class="browse-btn" data-browse="folder" data-target="save_location">Browse&hellip;</button>
+                </div>
+                <small style="color: var(--text-muted); display: block; margin-top: 0.5rem; font-size: 0.75rem;">
+                    Absolute directory to save the trained weights into. Defaults to the project's model library so new models appear in the dropdowns above. Created automatically if it doesn't exist.
                 </small>
             </div>
 
@@ -46,16 +174,119 @@
                 </small>
             </div>
 
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;" class="mb-4">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="imgsz">Image Size</label>
+                    <select id="imgsz" class="form-control">
+                        <option value="320">320px</option>
+                        <option value="480">480px</option>
+                        <option value="640" selected>640px (default)</option>
+                        <option value="960">960px</option>
+                        <option value="1280">1280px</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="batch">Batch Size</label>
+                    <select id="batch" class="form-control">
+                        <option value="-1" selected>Auto (default)</option>
+                        <option value="4">4</option>
+                        <option value="8">8</option>
+                        <option value="16">16</option>
+                        <option value="32">32</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="device">Device</label>
+                    <select id="device" class="form-control">
+                        <option value="auto" selected>Auto (default)</option>
+                        <option value="cpu">CPU</option>
+                        <option value="gpu">GPU</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="optimizer">Optimizer</label>
+                    <select id="optimizer" class="form-control">
+                        <option value="auto" selected>Auto (default)</option>
+                        <option value="SGD">SGD</option>
+                        <option value="Adam">Adam</option>
+                        <option value="AdamW">AdamW</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="val_split">Validation Split</label>
+                    <select id="val_split" class="form-control">
+                        <option value="0">0% (no split - not recommended)</option>
+                        <option value="0.1">10%</option>
+                        <option value="0.2" selected>20% (default)</option>
+                        <option value="0.3">30%</option>
+                    </select>
+                </div>
+            </div>
+
             <div style="margin-top: 2.5rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
                 <button type="submit" id="btnTrain" class="btn" style="width: 100%;">Start Training</button>
             </div>
         </form>
 
         <div id="trainStatus" class="alert alert-mono mt-4" style="display:none;"></div>
+        <div id="trainChartWrap" style="display:none; margin-top: 1rem; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.75rem;">
+            <canvas id="trainChart" style="width:100%; height:200px; display:block;"></canvas>
+        </div>
+        <div id="trainReportImages" style="display:none; gap:1rem; margin-top:1rem; flex-wrap:wrap;"></div>
+</div>
+
+<div class="card" style="max-width: 900px; margin: 1.5rem auto 0;">
+    <h1 style="font-size: 1.25rem;">Training History</h1>
+    <p class="mb-4" style="color: var(--text-muted); font-size: 0.875rem;">Every past run, so you can compare results instead of starting from scratch each time.</p>
+
+    {% if not training_runs %}
+        <div class="empty-state">
+            <p>No training runs yet.</p>
+        </div>
+    {% else %}
+        <div style="overflow-x: auto;">
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Model</th>
+                        <th>Dataset</th>
+                        <th>Epochs</th>
+                        <th>Img Size</th>
+                        <th>Val Split</th>
+                        <th>mAP50</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for run in training_runs %}
+                    <tr>
+                        <td style="color: var(--text-muted); font-family: 'SF Mono', Menlo, Consolas, monospace; white-space: nowrap;">{{ run.timestamp }}</td>
+                        <td>{{ run.model_name }}</td>
+                        <td style="color: var(--text-muted); font-family: 'SF Mono', Menlo, Consolas, monospace; word-break: break-all;">{{ (run.dataset_folder or '-').rstrip('/').split('/')[-1] }}</td>
+                        <td style="font-family: 'SF Mono', Menlo, Consolas, monospace;">{{ run.epochs if run.epochs is not none else '-' }}</td>
+                        <td style="font-family: 'SF Mono', Menlo, Consolas, monospace;">{{ run.imgsz if run.imgsz is not none else '-' }}</td>
+                        <td style="font-family: 'SF Mono', Menlo, Consolas, monospace;">{{ '%.0f%%' % (run.val_split * 100) if run.val_split is not none else '-' }}</td>
+                        <td style="font-family: 'SF Mono', Menlo, Consolas, monospace;">{{ '%.3f' % run.metrics.get('mAP50') if run.metrics and run.metrics.get('mAP50') is not none else '-' }}</td>
+                        <td>
+                            {% if run.status == 'completed' %}
+                                <span style="color: var(--success-color); font-weight: 600;">Completed</span>
+                            {% else %}
+                                <span style="color: var(--danger-color); font-weight: 600; cursor: help;" data-tooltip="{{ run.message }}">Failed</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     {% endif %}
 </div>
 {% endblock %}
 
 {% block extra_js %}
+<script>
+    window.SCOPE_TRAIN_CLASS_LABELS = {{ project.class_labels | tojson | safe }};
+</script>
 <script type="module" src="{{ url_for('static', filename='js/train.js') }}"></script>
 {% endblock %}

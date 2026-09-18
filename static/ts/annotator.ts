@@ -1,4 +1,4 @@
-// Annotator page: canvas-based bounding box editor (draw, drag, resize, zoom/pan).
+// Annotator page: Konva-based bounding box editor (draw, drag, resize, zoom/pan).
 
 import { showToast } from './base.js';
 
@@ -29,6 +29,10 @@ interface AnnotatorData {
 declare global {
     // eslint-disable-next-line no-var
     var SCOPE_ANNOTATOR_DATA: AnnotatorData;
+    // eslint-disable-next-line no-var
+    var cv: any;
+    // eslint-disable-next-line no-var
+    var Konva: any;
 
     interface Window {
         selectAnnotationFromList: (idx: number) => void;
@@ -36,22 +40,6 @@ declare global {
         deleteAnnotation: (idx: number) => void;
     }
 }
-
-interface CurrentBox {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-}
-
-interface ResizeBounds {
-    x_min: number;
-    y_min: number;
-    x_max: number;
-    y_max: number;
-}
-
-type ResizeCorner = 'tl' | 'tr' | 'bl' | 'br';
 
 interface AnnotationsApiResponse {
     annotations?: Annotation[];
@@ -81,44 +69,41 @@ interface SettingsSaveResponse {
 const settings: AnnotatorSettings = SCOPE_ANNOTATOR_DATA.settings;
 const images: string[] = SCOPE_ANNOTATOR_DATA.images;
 const folderPath: string = SCOPE_ANNOTATOR_DATA.folderPath;
+const projectId: string = SCOPE_PROJECT_ID!;
 
 let currentImageIndex = 0;
 let selectedClassId = 0;
 
+// Which alternate rendering of the current image is displayed - annotations
+// are stored/drawn in native pixel space, independent of which view is shown,
+// so switching views never needs to touch the annotation overlay or data.
+// Every view other than 'original' is computed client-side with OpenCV.js
+// (see computeView/renderCurrentView) from the same original pixels -
+// there is no per-view server round-trip.
+type ImageView = 'original' | 'edges' | 'grayscale' | 'clahe' | 'brightness' | 'sharpen' | 'threshold' | 'sobel' | 'laplacian';
+let currentView: ImageView = 'original';
+
+// Flips true once OpenCV.js's WASM runtime finishes initializing. Any view
+// switch requested before that just no-ops until this fires.
+let cvReady = false;
+
 // Annotation state
 let annotations: Annotation[] = [];
 
-// Drawing state
-let isDrawing = false;
-let startX = 0;
-let startY = 0;
-let currentBox: CurrentBox | null = null;
-
-// Crosshair alignment lines positioning
-let mouseX = -1;
-let mouseY = -1;
-
-// Hover and Dragging box state
-let hoveredAnnotationIndex = -1;
-let isDraggingBox = false;
-let draggedAnnotationIndex = -1;
-let dragStartX = 0;
-let dragStartY = 0;
-let dragStartAnnX = 0;
-let dragStartAnnY = 0;
-
-// Selection state
+// Selection state - the Konva Transformer is attached to whichever rect
+// belongs to this index (see attachTransformerToIndex).
 let selectedAnnotationIndex = -1;
 
-// Resizing state
-let hoveredResizeCorner: ResizeCorner | null = null;
-let hoveredResizeIndex = -1;
-let isResizingBox = false;
-let resizingAnnotationIndex = -1;
-let resizingCorner: ResizeCorner | null = null;
-let resizingStartBounds: ResizeBounds | null = null;
+// New-box drawing state (mousedown-drag-mouseup on empty stage)
+let isDrawing = false;
+let drawStartX = 0;
+let drawStartY = 0;
 
-// Zoom and Pan states
+// Zoom and Pan state - purely a CSS transform on #zoom-wrapper (translate +
+// scale). Konva's own stage stays at 1:1 native-pixel scale always; its
+// pointer-position math already accounts for the CSS transform because it
+// reads the canvas's real rendered bounding rect, the same way the old
+// hand-rolled canvas math did.
 let zoomLevel = 1.0;
 let panX = 0;
 let panY = 0;
@@ -129,8 +114,12 @@ let panStartY = 0;
 let panStartOffsetX = 0;
 let panStartOffsetY = 0;
 
-// High-visibility neon colors for canvas boxes to ensure clarity of labeling
+// High-visibility neon colors for boxes to ensure clarity of labeling
 const colors = ['#30d158', '#0a84ff', '#ff453a', '#ffd60a', '#bf5af2', '#ff9f0a', '#64d2ff'];
+
+// Vertical gap (in stage px, before zoom compensation) between a box's top
+// edge and its class-label tag sitting above it.
+const LABEL_OFFSET = 14;
 
 function requireEl<T extends HTMLElement>(id: string): T {
     const el = document.getElementById(id);
@@ -140,11 +129,56 @@ function requireEl<T extends HTMLElement>(id: string): T {
     return el as T;
 }
 
-const canvas = requireEl<HTMLCanvasElement>('draw-canvas');
-const ctx = canvas.getContext('2d')!;
 const container = requireEl<HTMLDivElement>('canvas-container');
 const imageLayer = requireEl<HTMLImageElement>('image-layer');
+const viewCanvas = requireEl<HTMLCanvasElement>('view-canvas');
 const zoomWrapper = requireEl<HTMLDivElement>('zoom-wrapper');
+
+// OpenCV.js sets window.cv synchronously but its WASM runtime finishes
+// initializing asynchronously - anything that calls into cv (computeView)
+// must wait for this.
+if (typeof cv !== 'undefined') {
+    cv.onRuntimeInitialized = () => {
+        cvReady = true;
+        renderCurrentView();
+    };
+}
+
+// Konva stage - mounted once into #konva-stage (present in the HTML from the
+// start), resized to the image's native resolution on every image load.
+// Layer order (bottom to top): annotationsLayer (boxes+labels), drawLayer
+// (in-progress new-box rect), overlayLayer (the shared Transformer, so its
+// handles always render above every box), guidesLayer (crosshair, topmost).
+const stage = new Konva.Stage({ container: 'konva-stage', width: 1, height: 1 });
+const annotationsLayer = new Konva.Layer();
+const drawLayer = new Konva.Layer();
+const overlayLayer = new Konva.Layer();
+const guidesLayer = new Konva.Layer();
+stage.add(annotationsLayer);
+stage.add(drawLayer);
+stage.add(overlayLayer);
+stage.add(guidesLayer);
+
+const transformer = new Konva.Transformer({
+    enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+    rotateEnabled: false,
+    keepRatio: false,
+    borderStroke: '#ffffff',
+    borderDash: [2, 2],
+    anchorStroke: '#000000',
+    anchorFill: '#ffffff',
+    anchorCornerRadius: 2,
+    boundBoxFunc: (oldBox: any, newBox: any) => {
+        if (newBox.width < 5 || newBox.height < 5) return oldBox;
+        const imgW = imageLayer.naturalWidth;
+        const imgH = imageLayer.naturalHeight;
+        if (newBox.x < 0 || newBox.y < 0 || newBox.x + newBox.width > imgW || newBox.y + newBox.height > imgH) {
+            return oldBox;
+        }
+        return newBox;
+    },
+});
+overlayLayer.add(transformer);
 
 // DOM Elements
 const classListEl = requireEl<HTMLDivElement>('class-list');
@@ -175,17 +209,43 @@ function initUI(): void {
     requireEl<HTMLButtonElement>('btnZoomOut').onclick = () => zoom(-0.15);
     requireEl<HTMLButtonElement>('btnZoomReset').onclick = resetZoom;
 
-    // Canvas events
-    canvas.addEventListener('mousedown', startDrawing);
-    canvas.addEventListener('mousemove', onMouseMove);
-    canvas.addEventListener('mouseup', stopDrawing);
-    canvas.addEventListener('mouseleave', onMouseLeave);
+    // View-switcher tabs (Original + OpenCV.js-computed filters)
+    document.querySelectorAll<HTMLButtonElement>('#view-tabs .view-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view as ImageView));
+    });
+
+    // image-layer now always holds the original image - view switching no
+    // longer touches its src (see renderCurrentView) - so 'load' only ever
+    // fires for a real index change and always needs full stage/zoom setup.
+    imageLayer.addEventListener('load', () => {
+        onFullImageLoad();
+    });
+
+    imageLayer.addEventListener('error', () => {
+        showToast(`Failed to load image: ${images[currentImageIndex]}`, true);
+    });
+
+    // Stage events - drawing new boxes, spacebar panning, and the crosshair.
+    // Selection/dragging/resizing of existing boxes is handled per-shape in
+    // renderAnnotations() and the Transformer's own event listeners below -
+    // Konva does that hit-testing natively, no manual geometry needed here.
+    stage.on('mousedown', onStageMouseDown);
+    stage.on('mousemove', onStageMouseMove);
+    stage.on('mouseup', onStageMouseUp);
+    stage.on('mouseleave', onStageMouseLeave);
+
+    transformer.on('transform', onTransformerTransform);
+    transformer.on('transformend', onTransformerTransformEnd);
 
     window.addEventListener('resize', () => {
         resetZoom();
     });
 
-    // Keyboard space press tracking for panning
+    // Keyboard space press tracking for panning. While held, every shape's
+    // listening is turned off so a click-drag anywhere always pans instead
+    // of dragging/resizing/drawing a box - mirrors the old behavior where
+    // space always took priority over box interaction regardless of what
+    // was under the cursor.
     document.addEventListener('keydown', (e: KeyboardEvent) => {
         if (e.code === 'Space') {
             const active = document.activeElement;
@@ -194,7 +254,8 @@ function initUI(): void {
             }
             if (!isSpacePressed) {
                 isSpacePressed = true;
-                canvas.style.cursor = 'grab';
+                annotationsLayer.listening(false);
+                stage.container().style.cursor = 'grab';
             }
             e.preventDefault();
         }
@@ -204,7 +265,8 @@ function initUI(): void {
         if (e.code === 'Space') {
             isSpacePressed = false;
             isPanning = false;
-            canvas.style.cursor = hoveredResizeCorner ? (hoveredResizeCorner === 'tl' || hoveredResizeCorner === 'br' ? 'nwse-resize' : 'nesw-resize') : (hoveredAnnotationIndex !== -1 ? 'move' : 'crosshair');
+            annotationsLayer.listening(true);
+            stage.container().style.cursor = 'crosshair';
         }
     });
 
@@ -215,10 +277,11 @@ function initUI(): void {
             if (active && active.id === 'new-class-input') {
                 return; // Prevent key triggers when typing on on-the-fly class inputs
             }
+            // Backspace outside a text input is the browser's "navigate back"
+            // shortcut - without this the whole editor session would be lost.
+            e.preventDefault();
             if (selectedAnnotationIndex !== -1) {
                 window.deleteAnnotation(selectedAnnotationIndex);
-                selectedAnnotationIndex = -1;
-                hoveredAnnotationIndex = -1;
             }
         }
     });
@@ -237,6 +300,9 @@ function rebuildClassButtons(): void {
             selectedClassId = idx;
             document.querySelectorAll('.class-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
+            // Which boxes are draggable/listening depends on selectedClassId -
+            // rebuild so the new active class becomes interactive.
+            renderAnnotations();
         };
         classListEl.appendChild(btn);
     });
@@ -252,6 +318,25 @@ function handleAddClassClick(): void {
     }
 }
 
+// Saves a partial settings update without clobbering unrelated keys: reads
+// the project's current full record, merges the patch in, and writes it back -
+// the settings POST overwrites the whole record with whatever body it gets.
+async function patchSettings(patch: Record<string, unknown>): Promise<boolean> {
+    try {
+        const current = await (await fetch(`/api/project/${projectId}/settings/`)).json();
+        Object.assign(current, patch);
+        const res = await fetch(`/api/project/${projectId}/settings/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(current),
+        });
+        const data: SettingsSaveResponse = await res.json();
+        return !!data.success;
+    } catch (e) {
+        return false;
+    }
+}
+
 // Fires background AJAX to persist new categories dynamically in settings.json
 async function addClassOnTheFly(newLabelName: string): Promise<void> {
     if (!newLabelName) return;
@@ -262,39 +347,111 @@ async function addClassOnTheFly(newLabelName: string): Promise<void> {
 
     settings.class_labels.push(newLabelName);
 
-    const payload = {
-        selected_dataset_folder: folderPath,
-        class_labels: settings.class_labels,
-        image_size: settings.image_size,
-        export_format: 'YOLO',
-        confidence_threshold: settings.confidence_threshold,
-    };
-
-    try {
-        const res = await fetch('/api/settings/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-        });
-        const data: SettingsSaveResponse = await res.json();
-        if (data.success) {
-            showToast(`Added class "${newLabelName}"`);
-            rebuildClassButtons();
-            updateAnnotationsList(); // Redraw select lists to show new option
-        } else {
-            showToast('Failed to save class', true);
-            settings.class_labels.pop(); // Revert
-        }
-    } catch (e) {
-        showToast('Network error saving class', true);
+    const success = await patchSettings({ class_labels: settings.class_labels });
+    if (success) {
+        showToast(`Added class "${newLabelName}"`);
+        rebuildClassButtons();
+        updateAnnotationsList(); // Redraw select lists to show new option
+    } else {
+        showToast('Failed to save class', true);
         settings.class_labels.pop(); // Revert
     }
+}
+
+// Wires the "Class Labels (comma-separated)" editor: lets the user rewrite,
+// reorder, or remove labels in bulk, unlike the one-at-a-time Add Class row.
+function setupClassLabelsEditor(): void {
+    const btn = document.getElementById('btnSaveClassLabels') as HTMLButtonElement | null;
+    const input = document.getElementById('class-labels-input') as HTMLInputElement | null;
+    if (!btn || !input) return;
+
+    btn.addEventListener('click', async () => {
+        const labels = input.value.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
+        if (labels.length === 0) {
+            showToast('At least one class label is required', true);
+            return;
+        }
+
+        btn.disabled = true;
+        const success = await patchSettings({ class_labels: labels });
+        btn.disabled = false;
+
+        if (success) {
+            settings.class_labels = labels;
+            input.value = labels.join(', ');
+            rebuildClassButtons();
+            updateAnnotationsList();
+            showToast('Class labels updated');
+        } else {
+            showToast('Failed to save class labels', true);
+        }
+    });
+}
+
+// Wires Browse/Clear for the export-location path item - reuses the
+// pick-only endpoint and saves via patchSettings, updating the pill text in
+// place (no page reload needed - export location doesn't affect what's
+// currently loaded in the canvas).
+function setupExportLocationBrowser(): void {
+    const browseBtn = document.getElementById('btnBrowseExportLocation') as HTMLButtonElement | null;
+    const clearBtn = document.getElementById('btnClearExportLocation') as HTMLButtonElement | null;
+    const valueEl = document.getElementById('export-location-value') as HTMLSpanElement | null;
+    if (!browseBtn || !clearBtn || !valueEl) return;
+
+    function renderValue(path: string): void {
+        const display = path || (folderPath ? `${folderPath}/export` : 'No dataset folder configured');
+        valueEl!.textContent = display;
+        valueEl!.title = display;
+        valueEl!.classList.toggle('path-empty', !path);
+    }
+
+    async function save(path: string): Promise<void> {
+        const success = await patchSettings({ export_location: path });
+        if (success) {
+            settings.export_location = path;
+            renderValue(path);
+            showToast(path ? 'Export location updated' : 'Export location cleared');
+        } else {
+            showToast('Failed to save export location', true);
+        }
+    }
+
+    browseBtn.addEventListener('click', async () => {
+        browseBtn.disabled = true;
+        try {
+            const res = await fetch('/api/pick_folder/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ initial_dir: settings.export_location || folderPath || undefined }),
+            });
+            const data = await res.json();
+            if (data.success && data.path) {
+                await save(data.path);
+            } else if (!data.canceled) {
+                showToast(data.error || 'Could not open folder picker', true);
+            }
+        } catch (e) {
+            showToast('Network error opening folder picker', true);
+        } finally {
+            browseBtn.disabled = false;
+        }
+    });
+
+    clearBtn.addEventListener('click', () => save(''));
+}
+
+// Builds the image_serve URL for a filename - always the original file now;
+// alternate views are computed client-side from it (see computeView).
+function imageUrlFor(filename: string): string {
+    return `/api/image_serve/?f=${encodeURIComponent(filename)}`;
 }
 
 // Loads an image into the canvas layer by its array index
 async function loadImg(index: number): Promise<void> {
     if (index < 0 || index >= images.length) return;
     currentImageIndex = index;
+    // currentView is intentionally left as-is: the selected filter carries
+    // over to the next image instead of resetting.
 
     const filename = images[index];
     imageInfoEl.textContent = `[${index + 1} / ${images.length}]`;
@@ -302,41 +459,192 @@ async function loadImg(index: number): Promise<void> {
     requireEl<HTMLButtonElement>('btnPrev').disabled = index === 0;
     requireEl<HTMLButtonElement>('btnNext').disabled = index === images.length - 1;
 
-    // Load image from API
-    imageLayer.src = `/api/image_serve/?f=${encodeURIComponent(filename)}`;
-    imageLayer.onload = () => {
+    imageLayer.src = imageUrlFor(filename);
+}
+
+// Runs once per image load (on index change) - sets up stage/zoom geometry,
+// fetches annotations, and re-applies whichever view tab is selected.
+function onFullImageLoad(): void {
+    const filename = images[currentImageIndex];
+
+    // Render zoom wrapper and Konva stage at original high-resolution
+    const imgW = imageLayer.naturalWidth;
+    const imgH = imageLayer.naturalHeight;
+
+    zoomWrapper.style.width = `${imgW}px`;
+    zoomWrapper.style.height = `${imgH}px`;
+    stage.width(imgW);
+    stage.height(imgH);
+
+    // Deselect - the previous image's selection has no meaning here.
+    selectedAnnotationIndex = -1;
+    transformer.nodes([]);
+
+    // Reset and fit image layout completely on load
+    setTimeout(() => {
+        resetZoom();
+    }, 60);
+
+    loadAnnotations(filename);
+    renderCurrentView();
+
+    // Dynamic metadata panel rendering
+    const metaName = requireEl<HTMLElement>('meta-name');
+    metaName.textContent = filename;
+    metaName.title = filename;
+    requireEl<HTMLElement>('meta-index').textContent = `${currentImageIndex + 1} / ${images.length}`;
+    requireEl<HTMLElement>('meta-resolution').textContent = `${imgW} x ${imgH} px`;
+}
+
+// Swaps the displayed rendering of the current image without touching zoom,
+// pan, or annotation state.
+function switchView(view: ImageView): void {
+    if (!view || view === currentView) return;
+    currentView = view;
+    updateViewTabsUI();
+    renderCurrentView();
+}
+
+// Shows the plain original image, or computes the selected filter with
+// OpenCV.js onto view-canvas and shows that instead. Safe to call any time
+// (image not loaded yet, OpenCV not ready yet) - it just no-ops until both
+// are true, and gets called again from wherever that state changes.
+function renderCurrentView(): void {
+    if (currentView === 'original') {
+        viewCanvas.style.display = 'none';
         imageLayer.style.display = 'block';
+        return;
+    }
+    if (!cvReady || !imageLayer.complete || !imageLayer.naturalWidth) {
+        return;
+    }
 
-        // Render canvas and zoom wrapper at original high-resolution
-        const imgW = imageLayer.naturalWidth;
-        const imgH = imageLayer.naturalHeight;
+    const result = computeView(currentView);
+    cv.imshow(viewCanvas, result);
+    result.delete();
 
-        zoomWrapper.style.width = `${imgW}px`;
-        zoomWrapper.style.height = `${imgH}px`;
-        canvas.width = imgW;
-        canvas.height = imgH;
+    imageLayer.style.display = 'none';
+    viewCanvas.style.display = 'block';
+    updateAnnotationsList(); // pixel content changed - refresh crop thumbnails
+}
 
-        // Reset and fit image layout completely on load
-        setTimeout(() => {
-            resetZoom();
-        }, 60);
+// Computes one alternate rendering of the current image with OpenCV.js.
+// Reads pixels straight from imageLayer (always the original), so it never
+// compounds across repeated view switches. Every intermediate Mat is tracked
+// and deleted before returning - only the returned result is left for the
+// caller to delete after cv.imshow.
+function computeView(view: ImageView): any {
+    const src = cv.imread(imageLayer);
+    const mats: any[] = [src];
+    const track = (m: any): any => { mats.push(m); return m; };
 
-        loadAnnotations(filename);
+    let result: any;
+    switch (view) {
+        case 'grayscale': {
+            const gray = new cv.Mat();
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+            result = gray;
+            break;
+        }
+        case 'edges': {
+            const gray = track(new cv.Mat());
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+            const edges = new cv.Mat();
+            cv.Canny(gray, edges, 100, 200);
+            result = edges;
+            break;
+        }
+        case 'clahe': {
+            const rgb = track(new cv.Mat());
+            cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);
+            const lab = track(new cv.Mat());
+            cv.cvtColor(rgb, lab, cv.COLOR_RGB2Lab);
+            const planes = track(new cv.MatVector());
+            cv.split(lab, planes);
+            const l = track(planes.get(0));
+            const a = track(planes.get(1));
+            const b = track(planes.get(2));
+            const lEq = track(new cv.Mat());
+            const clahe = new cv.CLAHE(3.0, new cv.Size(8, 8));
+            clahe.apply(l, lEq);
+            clahe.delete();
+            const merged = track(new cv.MatVector());
+            merged.push_back(lEq);
+            merged.push_back(a);
+            merged.push_back(b);
+            const labEq = track(new cv.Mat());
+            cv.merge(merged, labEq);
+            const rgbOut = new cv.Mat();
+            cv.cvtColor(labEq, rgbOut, cv.COLOR_Lab2RGB);
+            result = rgbOut;
+            break;
+        }
+        case 'brightness': {
+            const bright = new cv.Mat();
+            cv.convertScaleAbs(src, bright, 1, 60);
+            result = bright;
+            break;
+        }
+        case 'sharpen': {
+            const kernel = track(cv.matFromArray(3, 3, cv.CV_32F, [0, -1, 0, -1, 5, -1, 0, -1, 0]));
+            const sharpened = new cv.Mat();
+            cv.filter2D(src, sharpened, cv.CV_8U, kernel);
+            result = sharpened;
+            break;
+        }
+        case 'threshold': {
+            const gray = track(new cv.Mat());
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+            const thresh = new cv.Mat();
+            cv.threshold(gray, thresh, 0, 255, cv.THRESH_BINARY | cv.THRESH_OTSU);
+            result = thresh;
+            break;
+        }
+        case 'sobel': {
+            const gray = track(new cv.Mat());
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+            const gradX = track(new cv.Mat());
+            const gradY = track(new cv.Mat());
+            cv.Sobel(gray, gradX, cv.CV_16S, 1, 0);
+            cv.Sobel(gray, gradY, cv.CV_16S, 0, 1);
+            const absX = track(new cv.Mat());
+            const absY = track(new cv.Mat());
+            cv.convertScaleAbs(gradX, absX);
+            cv.convertScaleAbs(gradY, absY);
+            const combined = new cv.Mat();
+            cv.addWeighted(absX, 0.5, absY, 0.5, 0, combined);
+            result = combined;
+            break;
+        }
+        case 'laplacian': {
+            const gray = track(new cv.Mat());
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+            const lap = track(new cv.Mat());
+            cv.Laplacian(gray, lap, cv.CV_16S);
+            const abs = new cv.Mat();
+            cv.convertScaleAbs(lap, abs);
+            result = abs;
+            break;
+        }
+        default:
+            result = src.clone();
+    }
 
-        // Dynamic metadata panel rendering
-        const metaName = requireEl<HTMLElement>('meta-name');
-        metaName.textContent = filename;
-        metaName.title = filename;
-        requireEl<HTMLElement>('meta-index').textContent = `${currentImageIndex + 1} / ${images.length}`;
-        requireEl<HTMLElement>('meta-resolution').textContent = `${imgW} x ${imgH} px`;
-    };
+    mats.forEach((m) => m.delete());
+    return result;
+}
+
+function updateViewTabsUI(): void {
+    document.querySelectorAll<HTMLButtonElement>('#view-tabs .view-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === currentView);
+    });
 }
 
 // Fetches existing annotations for the loaded image from the backend
 async function loadAnnotations(filename: string): Promise<void> {
     annotations = [];
     try {
-        const res = await fetch(`/api/annotations/?f=${encodeURIComponent(filename)}`);
+        const res = await fetch(`/api/project/${projectId}/annotations/?f=${encodeURIComponent(filename)}`);
         if (res.ok) {
             const data: AnnotationsApiResponse = await res.json();
             annotations = data.annotations || [];
@@ -345,11 +653,11 @@ async function loadAnnotations(filename: string): Promise<void> {
         console.error(e);
     }
     updateAnnotationsList();
-    redraw();
+    renderAnnotations();
 
     // Auto-annotate if no annotations are loaded and auto-annotate is checked
     if (annotations.length === 0 && requireEl<HTMLInputElement>('chkAutoAnnotateOnLoad').checked) {
-        runAutoDetect(filename);
+        await runAutoDetect(filename);
     }
 }
 
@@ -360,7 +668,7 @@ async function saveAnnotations(): Promise<void> {
     btn.textContent = 'Saving Annotations...';
     btn.disabled = true;
     try {
-        const res = await fetch(`/api/annotations/`, {
+        const res = await fetch(`/api/project/${projectId}/annotations/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ f: filename, annotations }),
@@ -379,380 +687,274 @@ async function saveAnnotations(): Promise<void> {
     }
 }
 
-function startDrawing(e: MouseEvent): void {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = rect.width / canvas.width;
-    const scaleY = rect.height / canvas.height;
-    startX = (e.clientX - rect.left) / scaleX;
-    startY = (e.clientY - rect.top) / scaleY;
+// --- Stage-level interaction: drawing new boxes + spacebar panning ---
+// Selecting/dragging/resizing *existing* boxes is handled entirely by Konva
+// itself (native dragging + the shared Transformer) via the per-shape event
+// listeners wired in renderAnnotations() - none of that hit-testing is done
+// here by hand anymore.
 
+function onStageMouseDown(e: any): void {
     if (isSpacePressed) {
-        // Enter space-drag Panning
         isPanning = true;
-        canvas.style.cursor = 'grabbing';
-        panStartX = e.clientX;
-        panStartY = e.clientY;
+        stage.container().style.cursor = 'grabbing';
+        panStartX = e.evt.clientX;
+        panStartY = e.evt.clientY;
         panStartOffsetX = panX;
         panStartOffsetY = panY;
         return;
     }
 
-    if (hoveredResizeCorner) {
-        // Enter resizing mode!
-        isResizingBox = true;
-        resizingAnnotationIndex = hoveredResizeIndex;
-        resizingCorner = hoveredResizeCorner;
-        selectedAnnotationIndex = resizingAnnotationIndex; // Active select
+    // Only start drawing a new box when the empty stage background was
+    // clicked - clicking an existing box is handled by that shape's own
+    // mousedown listener (set up in renderAnnotations), which also stops
+    // this event from being treated as "empty background" via cancelBubble.
+    if (e.target !== stage) return;
 
-        const ann = annotations[resizingAnnotationIndex];
-        const imgW = canvas.width;
-        const imgH = canvas.height;
-
-        const w = ann.width * imgW;
-        const h = ann.height * imgH;
-        const x = (ann.x_center * imgW) - (w / 2);
-        const y = (ann.y_center * imgH) - (h / 2);
-
-        resizingStartBounds = {
-            x_min: x,
-            y_min: y,
-            x_max: x + w,
-            y_max: y + h,
-        };
-    } else if (hoveredAnnotationIndex !== -1) {
-        // Enter dragging mode for existing box
-        isDraggingBox = true;
-        draggedAnnotationIndex = hoveredAnnotationIndex;
-        dragStartX = startX;
-        dragStartY = startY;
-        selectedAnnotationIndex = draggedAnnotationIndex; // Active select
-
-        const ann = annotations[draggedAnnotationIndex];
-        dragStartAnnX = ann.x_center * canvas.width;
-        dragStartAnnY = ann.y_center * canvas.height;
-    } else {
-        // Clicked outside any boxes: deselect active box
-        selectedAnnotationIndex = -1;
-
-        // Enter normal box drawing mode
-        isDrawing = true;
-        currentBox = { x: startX, y: startY, w: 0, h: 0 };
-    }
+    selectedAnnotationIndex = -1;
+    transformer.nodes([]);
+    overlayLayer.batchDraw();
     updateAnnotationsList();
-    redraw();
+
+    const pos = stage.getPointerPosition();
+    drawStartX = pos.x;
+    drawStartY = pos.y;
+    isDrawing = true;
+
+    const drawRect = new Konva.Rect({
+        x: drawStartX,
+        y: drawStartY,
+        width: 0,
+        height: 0,
+        stroke: colors[selectedClassId % colors.length],
+        strokeWidth: strokeWidthForZoom(),
+        fill: colors[selectedClassId % colors.length] + '22',
+        listening: false,
+        name: 'draw-rect',
+    });
+    drawLayer.add(drawRect);
+    drawLayer.batchDraw();
 }
 
-function onMouseMove(e: MouseEvent): void {
+function onStageMouseMove(e: any): void {
+    const pos = stage.getPointerPosition();
+    if (!pos) return;
+
+    updateCrosshair(pos.x, pos.y);
+
     if (isPanning) {
-        const dx = e.clientX - panStartX;
-        const dy = e.clientY - panStartY;
+        const dx = e.evt.clientX - panStartX;
+        const dy = e.evt.clientY - panStartY;
         panX = panStartOffsetX + dx;
         panY = panStartOffsetY + dy;
         updateZoomTransform();
         return;
     }
 
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = rect.width / canvas.width;
-    const scaleY = rect.height / canvas.height;
-    mouseX = (e.clientX - rect.left) / scaleX;
-    mouseY = (e.clientY - rect.top) / scaleY;
-
-    if (isResizingBox && resizingStartBounds) {
-        // Perform resizing computations based on active handle
-        const ann = annotations[resizingAnnotationIndex];
-        const imgW = canvas.width;
-        const imgH = canvas.height;
-
-        let x_min = resizingStartBounds.x_min;
-        let y_min = resizingStartBounds.y_min;
-        let x_max = resizingStartBounds.x_max;
-        let y_max = resizingStartBounds.y_max;
-
-        if (resizingCorner === 'tl') {
-            x_min = Math.max(0, Math.min(x_max - 5, mouseX));
-            y_min = Math.max(0, Math.min(y_max - 5, mouseY));
-        } else if (resizingCorner === 'tr') {
-            x_max = Math.max(x_min + 5, Math.min(imgW, mouseX));
-            y_min = Math.max(0, Math.min(y_max - 5, mouseY));
-        } else if (resizingCorner === 'bl') {
-            x_min = Math.max(0, Math.min(x_max - 5, mouseX));
-            y_max = Math.max(y_min + 5, Math.min(imgH, mouseY));
-        } else if (resizingCorner === 'br') {
-            x_max = Math.max(x_min + 5, Math.min(imgW, mouseX));
-            y_max = Math.max(y_min + 5, Math.min(imgH, mouseY));
-        }
-
-        const w = x_max - x_min;
-        const h = y_max - y_min;
-
-        ann.x_center = (x_min + w / 2) / imgW;
-        ann.y_center = (y_min + h / 2) / imgH;
-        ann.width = w / imgW;
-        ann.height = h / imgH;
-    } else if (isDraggingBox) {
-        // Reposition existing box center coordinates
-        const deltaX = mouseX - dragStartX;
-        const deltaY = mouseY - dragStartY;
-
-        const imgW = canvas.width;
-        const imgH = canvas.height;
-
-        const newCanvasCenterX = dragStartAnnX + deltaX;
-        const newCanvasCenterY = dragStartAnnY + deltaY;
-
-        const ann = annotations[draggedAnnotationIndex];
-        ann.x_center = newCanvasCenterX / imgW;
-        ann.y_center = newCanvasCenterY / imgH;
-
-        // Constrain box boundaries inside canvas edges
-        ann.x_center = Math.max(ann.width / 2, Math.min(1 - ann.width / 2, ann.x_center));
-        ann.y_center = Math.max(ann.height / 2, Math.min(1 - ann.height / 2, ann.y_center));
-    } else if (isDrawing && currentBox) {
-        // Update active drawing box dimensions
-        currentBox.w = mouseX - startX;
-        currentBox.h = mouseY - startY;
-    } else {
-        // If idle, check corner resizing handles first
-        let foundResizeCorner: ResizeCorner | null = null;
-        let foundResizeIndex = -1;
-
-        const imgW = canvas.width;
-        const imgH = canvas.height;
-        const handleRadius = 6 / zoomLevel;
-
-        // Check active selected box corners first, then check other visible active class boxes
-        const checkList: { idx: number; ann: Annotation }[] = [];
-        if (selectedAnnotationIndex !== -1) {
-            checkList.push({ idx: selectedAnnotationIndex, ann: annotations[selectedAnnotationIndex] });
-        }
-        annotations.forEach((ann, idx) => {
-            if (idx !== selectedAnnotationIndex && ann.class_id === selectedClassId) {
-                checkList.push({ idx, ann });
-            }
-        });
-
-        for (const item of checkList) {
-            const idx = item.idx;
-            const ann = item.ann;
-
-            const w = ann.width * imgW;
-            const h = ann.height * imgH;
-            const x = (ann.x_center * imgW) - (w / 2);
-            const y = (ann.y_center * imgH) - (h / 2);
-
-            const corners: Record<ResizeCorner, { x: number; y: number }> = {
-                tl: { x: x, y: y },
-                tr: { x: x + w, y: y },
-                bl: { x: x, y: y + h },
-                br: { x: x + w, y: y + h },
-            };
-
-            for (const key of Object.keys(corners) as ResizeCorner[]) {
-                const c = corners[key];
-                const dist = Math.sqrt((mouseX - c.x) ** 2 + (mouseY - c.y) ** 2);
-                if (dist <= handleRadius) {
-                    foundResizeCorner = key;
-                    foundResizeIndex = idx;
-                    break;
-                }
-            }
-            if (foundResizeCorner) break;
-        }
-
-        if (foundResizeCorner) {
-            hoveredResizeCorner = foundResizeCorner;
-            hoveredResizeIndex = foundResizeIndex;
-            hoveredAnnotationIndex = -1;
-
-            if (foundResizeCorner === 'tl' || foundResizeCorner === 'br') {
-                canvas.style.cursor = 'nwse-resize';
-            } else {
-                canvas.style.cursor = 'nesw-resize';
-            }
-        } else {
-            hoveredResizeCorner = null;
-            hoveredResizeIndex = -1;
-
-            // Defaults to standard hover select check
-            let foundHover = -1;
-            for (let i = annotations.length - 1; i >= 0; i--) {
-                const ann = annotations[i];
-                if (ann.class_id !== selectedClassId) {
-                    continue;
-                }
-
-                const w = ann.width * imgW;
-                const h = ann.height * imgH;
-                const x = (ann.x_center * imgW) - (w / 2);
-                const y = (ann.y_center * imgH) - (h / 2);
-
-                if (mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h) {
-                    foundHover = i;
-                    break;
-                }
-            }
-
-            hoveredAnnotationIndex = foundHover;
-            if (hoveredAnnotationIndex !== -1) {
-                canvas.style.cursor = isSpacePressed ? 'grab' : 'move';
-            } else {
-                canvas.style.cursor = isSpacePressed ? 'grab' : 'crosshair';
-            }
+    if (isDrawing) {
+        const drawRect = drawLayer.findOne('.draw-rect');
+        if (drawRect) {
+            drawRect.width(pos.x - drawStartX);
+            drawRect.height(pos.y - drawStartY);
+            drawLayer.batchDraw();
         }
     }
-    redraw();
 }
 
-function onMouseLeave(): void {
-    mouseX = -1;
-    mouseY = -1;
-    stopDrawing();
-}
-
-function stopDrawing(): void {
+function onStageMouseUp(): void {
     if (isPanning) {
         isPanning = false;
-        canvas.style.cursor = isSpacePressed ? 'grab' : 'crosshair';
+        stage.container().style.cursor = isSpacePressed ? 'grab' : 'crosshair';
         return;
     }
 
-    if (isResizingBox) {
-        isResizingBox = false;
-        resizingAnnotationIndex = -1;
-        resizingCorner = null;
-        updateAnnotationsList();
-        redraw();
-        return;
-    }
-
-    if (isDraggingBox) {
-        isDraggingBox = false;
-        draggedAnnotationIndex = -1;
-        updateAnnotationsList();
-        redraw();
-        return;
-    }
-
-    if (!isDrawing || !currentBox) return;
+    if (!isDrawing) return;
     isDrawing = false;
 
-    if (Math.abs(currentBox.w) > 5 && Math.abs(currentBox.h) > 5) {
-        let x = currentBox.x;
-        let y = currentBox.y;
-        let w = currentBox.w;
-        let h = currentBox.h;
+    const drawRect = drawLayer.findOne('.draw-rect');
+    drawLayer.destroyChildren();
+    drawLayer.batchDraw();
+    if (!drawRect) return;
 
-        if (w < 0) { x += w; w = Math.abs(w); }
-        if (h < 0) { y += h; h = Math.abs(h); }
+    let x = drawRect.x();
+    let y = drawRect.y();
+    let w = drawRect.width();
+    let h = drawRect.height();
 
-        const imgW = canvas.width;
-        const imgH = canvas.height;
+    if (w < 0) { x += w; w = Math.abs(w); }
+    if (h < 0) { y += h; h = Math.abs(h); }
 
-        const x_center = (x + w / 2) / imgW;
-        const y_center = (y + h / 2) / imgH;
-        const norm_w = w / imgW;
-        const norm_h = h / imgH;
+    if (w <= 5 || h <= 5) return; // Too small - treat as an accidental click, not a box.
 
-        const newIndex = annotations.push({
-            class_id: selectedClassId,
-            x_center, y_center, width: norm_w, height: norm_h,
-        }) - 1;
+    const imgW = imageLayer.naturalWidth;
+    const imgH = imageLayer.naturalHeight;
 
-        selectedAnnotationIndex = newIndex; // Auto-select newly created box
-        updateAnnotationsList();
-    }
-    currentBox = null;
-    redraw();
+    const newIndex = annotations.push({
+        class_id: selectedClassId,
+        x_center: (x + w / 2) / imgW,
+        y_center: (y + h / 2) / imgH,
+        width: w / imgW,
+        height: h / imgH,
+    }) - 1;
+
+    selectedAnnotationIndex = newIndex; // Auto-select newly created box
+    renderAnnotations();
+    updateAnnotationsList();
 }
 
-function redraw(): void {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+function onStageMouseLeave(): void {
+    guidesLayer.destroyChildren();
+    guidesLayer.batchDraw();
+    onStageMouseUp(); // Finish any in-progress draw/pan gracefully.
+}
 
-    const imgW = canvas.width;
-    const imgH = canvas.height;
+function updateCrosshair(x: number, y: number): void {
+    guidesLayer.destroyChildren();
+    const dash = [4 / zoomLevel, 4 / zoomLevel];
+    const strokeWidth = 1 / zoomLevel;
+    const stroke = 'rgba(255, 255, 255, 0.22)';
 
-    // Draw annotations
+    guidesLayer.add(new Konva.Line({ points: [0, y, stage.width(), y], stroke, strokeWidth, dash, listening: false }));
+    guidesLayer.add(new Konva.Line({ points: [x, 0, x, stage.height()], stroke, strokeWidth, dash, listening: false }));
+    guidesLayer.batchDraw();
+}
+
+// Compensates stroke/handle sizes for the CSS zoom transform on
+// zoom-wrapper, so lines/handles stay a constant visual (screen-pixel) size
+// instead of shrinking to invisibility when zoomed out or ballooning when
+// zoomed in - the same problem the old hand-rolled canvas code solved with
+// its own `/ zoomLevel` divisions.
+function strokeWidthForZoom(): number {
+    return 1.5 / zoomLevel;
+}
+
+// Clears and rebuilds every annotation's Rect + label from the `annotations`
+// array. Called after any change to that array's contents/order (load, add,
+// delete, class reassignment) and after a drag/resize commits, plus whenever
+// zoom or the active class filter changes (both affect how shapes should be
+// styled/interactive). Never call this from inside a shape's own
+// mousedown/dragstart/transform handler - it would destroy the very shape
+// being interacted with mid-gesture.
+function renderAnnotations(): void {
+    annotationsLayer.destroyChildren();
+
+    const imgW = imageLayer.naturalWidth;
+    const imgH = imageLayer.naturalHeight;
+    const strokeWidth = strokeWidthForZoom();
+    const fontSize = 10 / zoomLevel;
+    const labelOffset = LABEL_OFFSET / zoomLevel;
+
+    let selectedRect: any = null;
+
     annotations.forEach((ann, idx) => {
         const w = ann.width * imgW;
         const h = ann.height * imgH;
-        const x = (ann.x_center * imgW) - (w / 2);
-        const y = (ann.y_center * imgH) - (h / 2);
-
+        const x = ann.x_center * imgW - w / 2;
+        const y = ann.y_center * imgH - h / 2;
         const color = colors[ann.class_id % colors.length];
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.5 / zoomLevel;
-        ctx.strokeRect(x, y, w, h);
+        const isActive = ann.class_id === selectedClassId || idx === selectedAnnotationIndex;
 
-        // Highlight selector outlines if active
-        if (idx === selectedAnnotationIndex) {
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1 / zoomLevel;
-            ctx.setLineDash([2 / zoomLevel, 2 / zoomLevel]); // Clean selection dotted guide
-            ctx.strokeRect(x - 2 / zoomLevel, y - 2 / zoomLevel, w + 4 / zoomLevel, h + 4 / zoomLevel);
-            ctx.setLineDash([]);
+        const rect = new Konva.Rect({
+            x, y, width: w, height: h,
+            stroke: color,
+            strokeWidth,
+            draggable: isActive,
+            listening: isActive,
+            dragBoundFunc(this: any, pos: { x: number; y: number }) {
+                return {
+                    x: Math.max(0, Math.min(imgW - this.width(), pos.x)),
+                    y: Math.max(0, Math.min(imgH - this.height(), pos.y)),
+                };
+            },
+        });
 
-            // Draw square corner resize handle dots
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#000000';
-            ctx.lineWidth = 1 / zoomLevel;
+        const label = new Konva.Label({ x, y: y - labelOffset, listening: false });
+        label.add(new Konva.Tag({ fill: color }));
+        const labelText = settings.class_labels[ann.class_id] || String(ann.class_id);
+        label.add(new Konva.Text({
+            text: labelText,
+            fontSize,
+            fontStyle: 'bold',
+            fontFamily: 'Inter, sans-serif',
+            fill: '#000000',
+            padding: 4 / zoomLevel,
+        }));
 
-            const handleSz = 6 / zoomLevel;
-            const handles = [
-                { x: x, y: y },          // TL
-                { x: x + w, y: y },      // TR
-                { x: x, y: y + h },      // BL
-                { x: x + w, y: y + h },  // BR
-            ];
+        rect.setAttr('labelNode', label);
 
-            handles.forEach((hnd) => {
-                ctx.fillRect(hnd.x - handleSz / 2, hnd.y - handleSz / 2, handleSz, handleSz);
-                ctx.strokeRect(hnd.x - handleSz / 2, hnd.y - handleSz / 2, handleSz, handleSz);
-            });
-        }
+        rect.on('mousedown', (e: any) => {
+            e.cancelBubble = true;
+            selectedAnnotationIndex = idx;
+            attachTransformerTo(rect);
+            updateAnnotationsList();
+        });
+        rect.on('dragmove', () => {
+            label.position({ x: rect.x(), y: rect.y() - labelOffset });
+            annotationsLayer.batchDraw();
+        });
+        rect.on('dragend', () => {
+            ann.x_center = (rect.x() + rect.width() / 2) / imgW;
+            ann.y_center = (rect.y() + rect.height() / 2) / imgH;
+            renderAnnotations();
+            updateAnnotationsList();
+        });
+        rect.on('mouseenter', () => { if (!isSpacePressed) stage.container().style.cursor = 'move'; });
+        rect.on('mouseleave', () => { if (!isSpacePressed) stage.container().style.cursor = 'crosshair'; });
 
-        // Draw label bg
-        ctx.fillStyle = color;
-        const lbl = settings.class_labels[ann.class_id] || String(ann.class_id);
-        ctx.font = `bold ${Math.round(10 / zoomLevel)}px 'Inter', sans-serif`;
-        const textWidth = ctx.measureText(lbl).width;
-        ctx.fillRect(x, y - 14 / zoomLevel, textWidth + 8 / zoomLevel, 14 / zoomLevel);
+        annotationsLayer.add(rect);
+        annotationsLayer.add(label);
 
-        // Draw text
-        ctx.fillStyle = '#000000';
-        ctx.fillText(lbl, x + 4 / zoomLevel, y - 4 / zoomLevel);
+        if (idx === selectedAnnotationIndex) selectedRect = rect;
     });
 
-    // Draw drawing bounding box
-    if (isDrawing && currentBox) {
-        const color = colors[selectedClassId % colors.length];
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.5 / zoomLevel;
-        ctx.strokeRect(currentBox.x, currentBox.y, currentBox.w, currentBox.h);
-        ctx.fillStyle = color + '22'; // Transparent drawing box
-        ctx.fillRect(currentBox.x, currentBox.y, currentBox.w, currentBox.h);
+    annotationsLayer.batchDraw();
+
+    transformer.anchorSize(8 / zoomLevel);
+    transformer.borderStrokeWidth(1 / zoomLevel);
+    transformer.nodes(selectedRect ? [selectedRect] : []);
+    overlayLayer.batchDraw();
+}
+
+function attachTransformerTo(rect: any): void {
+    transformer.nodes([rect]);
+    overlayLayer.batchDraw();
+}
+
+// Standard Konva resize pattern: during a transform, the Transformer scales
+// the node (scaleX/scaleY) rather than changing width/height directly.
+function onTransformerTransform(): void {
+    const rect = transformer.nodes()[0];
+    if (!rect) return;
+    // Track the label live during resize (top-left corner may move when
+    // resizing from the top or left anchors, not just bottom/right).
+    const label = rect.getAttr('labelNode');
+    if (label) {
+        label.position({ x: rect.x(), y: rect.y() - LABEL_OFFSET / zoomLevel });
+        annotationsLayer.batchDraw();
     }
+}
 
-    // Draw alignment crosshair cursor lines if mouse coordinates are valid
-    if (mouseX >= 0 && mouseX <= canvas.width && mouseY >= 0 && mouseY <= canvas.height) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = 1 / zoomLevel;
-        ctx.setLineDash([4 / zoomLevel, 4 / zoomLevel]); // Standard dashed crosshair lines
+function onTransformerTransformEnd(): void {
+    const rect = transformer.nodes()[0];
+    if (!rect || selectedAnnotationIndex === -1) return;
+    const ann = annotations[selectedAnnotationIndex];
+    if (!ann) return;
 
-        // Horizontal line
-        ctx.beginPath();
-        ctx.moveTo(0, mouseY);
-        ctx.lineTo(canvas.width, mouseY);
-        ctx.stroke();
+    const scaleX = rect.scaleX();
+    const scaleY = rect.scaleY();
+    const newWidth = Math.max(5, rect.width() * scaleX);
+    const newHeight = Math.max(5, rect.height() * scaleY);
+    rect.scaleX(1);
+    rect.scaleY(1);
 
-        // Vertical line
-        ctx.beginPath();
-        ctx.moveTo(mouseX, 0);
-        ctx.lineTo(mouseX, canvas.height);
-        ctx.stroke();
+    const imgW = imageLayer.naturalWidth;
+    const imgH = imageLayer.naturalHeight;
+    ann.x_center = (rect.x() + newWidth / 2) / imgW;
+    ann.y_center = (rect.y() + newHeight / 2) / imgH;
+    ann.width = newWidth / imgW;
+    ann.height = newHeight / imgH;
 
-        ctx.setLineDash([]); // Reset line dash state
-    }
+    renderAnnotations();
+    updateAnnotationsList();
 }
 
 function updateAnnotationsList(): void {
@@ -773,8 +975,10 @@ function updateAnnotationsList(): void {
             optionsHtml += `<option value="${classIdx}" ${classIdx === ann.class_id ? 'selected' : ''}>${classIdx}: ${lbl}</option>`;
         });
 
+        const label = settings.class_labels[ann.class_id] || String(ann.class_id);
         div.innerHTML = `
-            <div class="flex items-center" style="gap: 8px; flex: 1; cursor: pointer;" onclick="selectAnnotationFromList(${idx}); event.stopPropagation();">
+            <div class="flex items-center" style="gap: 8px; flex: 1; min-width: 0; cursor: pointer;" onclick="selectAnnotationFromList(${idx}); event.stopPropagation();">
+                <img class="annotation-thumb" src="${cropDataUrl(ann)}" alt="${label}">
                 <span style="display:inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${colors[ann.class_id % colors.length]}; flex-shrink: 0;"></span>
                 <select onchange="changeAnnotationClass(${idx}, parseInt(this.value)); event.stopPropagation();" style="background: transparent; color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; font-size: 0.75rem; padding: 2px 4px; cursor: pointer; max-width: 150px; outline: none; width: 100%; transition: border-color var(--transition-quick);">
                     ${optionsHtml}
@@ -792,24 +996,56 @@ function updateAnnotationsList(): void {
     }
 }
 
+// Crops a single annotation's region out of the currently displayed image
+// (whichever view tab is active) into a small offscreen canvas, returning it
+// as a data URL thumbnail for the Annotations list row. That list already
+// scrolls vertically and lives in the sidebar - a separate CSS Grid column
+// from the canvas - so unlike a strip below the canvas, populating it can
+// never resize the canvas viewport.
+function cropDataUrl(ann: Annotation): string {
+    const imgW = imageLayer.naturalWidth;
+    const imgH = imageLayer.naturalHeight;
+    if (!imgW || !imgH) return '';
+
+    const w = Math.max(1, Math.round(ann.width * imgW));
+    const h = Math.max(1, Math.round(ann.height * imgH));
+    const x = Math.round(ann.x_center * imgW - w / 2);
+    const y = Math.round(ann.y_center * imgH - h / 2);
+
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const offCtx = off.getContext('2d');
+    if (!offCtx) return '';
+
+    const source: CanvasImageSource = currentView === 'original' ? imageLayer : viewCanvas;
+    offCtx.drawImage(source, x, y, w, h, 0, 0, w, h);
+    return off.toDataURL('image/jpeg', 0.85);
+}
+
 window.selectAnnotationFromList = function (idx: number): void {
     selectedAnnotationIndex = idx;
+    renderAnnotations();
     updateAnnotationsList();
-    redraw();
 };
 
 window.changeAnnotationClass = function (idx: number, newClassId: number): void {
     if (annotations[idx]) {
         annotations[idx].class_id = newClassId;
+        renderAnnotations();
         updateAnnotationsList();
-        redraw();
     }
 };
 
 window.deleteAnnotation = function (idx: number): void {
     annotations.splice(idx, 1);
+    if (selectedAnnotationIndex === idx) {
+        selectedAnnotationIndex = -1;
+    } else if (selectedAnnotationIndex > idx) {
+        selectedAnnotationIndex -= 1;
+    }
+    renderAnnotations();
     updateAnnotationsList();
-    redraw();
 };
 
 // Runs YOLO auto-detection on the current image
@@ -828,7 +1064,7 @@ async function runAutoDetect(targetFilename: string | null): Promise<void> {
     btn.disabled = true;
 
     try {
-        const res = await fetch('/api/auto_detect/', {
+        const res = await fetch(`/api/project/${projectId}/auto_detect/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ f: filename }),
@@ -839,8 +1075,9 @@ async function runAutoDetect(targetFilename: string | null): Promise<void> {
         if (filename === images[currentImageIndex]) {
             if (data.success) {
                 annotations = data.annotations || [];
+                selectedAnnotationIndex = -1;
+                renderAnnotations();
                 updateAnnotationsList();
-                redraw();
                 showToast(`YOLO detected ${annotations.length} objects`);
             } else {
                 showToast(data.error || 'Auto-detection failed', true);
@@ -862,7 +1099,7 @@ async function handleSyncClasses(): Promise<void> {
     btn.disabled = true;
 
     try {
-        const res = await fetch('/api/sync_model_classes/', {
+        const res = await fetch(`/api/project/${projectId}/sync_model_classes/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
         });
@@ -897,6 +1134,7 @@ function zoom(amount: number, multiplicative: boolean = false): void {
 
     updateZoomTransform();
     updateZoomDisplay();
+    renderAnnotations(); // Re-derive zoom-compensated stroke/handle/font sizes.
 }
 
 function resetZoom(): void {
@@ -919,6 +1157,7 @@ function resetZoom(): void {
 
     updateZoomTransform();
     updateZoomDisplay();
+    renderAnnotations();
 }
 
 function updateZoomTransform(): void {
@@ -929,5 +1168,47 @@ function updateZoomDisplay(): void {
     requireEl<HTMLElement>('lblZoomPercent').textContent = `${Math.round(zoomLevel * 100)}%`;
 }
 
+interface BrowseFolderResponse {
+    success: boolean;
+    path?: string;
+    canceled?: boolean;
+    error?: string;
+}
+
+// Opens a native OS folder picker on the server machine (works because this
+// is a local app - the server and the browser are on the same computer) and
+// reloads the page against the chosen dataset folder.
+function setupFolderBrowser(): void {
+    const btn = document.getElementById('btnBrowseFolder') as HTMLButtonElement | null;
+    if (!btn) return;
+    const origContent = btn.innerHTML;
+
+    btn.addEventListener('click', async () => {
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(`/api/project/${projectId}/browse_folder/`, { method: 'POST' });
+            const data: BrowseFolderResponse = await res.json();
+
+            if (data.success && data.path) {
+                showToast('Dataset folder updated - reloading...');
+                location.reload();
+                return;
+            }
+            if (!data.canceled) {
+                showToast(data.error || 'Failed to set dataset folder', true);
+            }
+        } catch (e) {
+            showToast('Network error opening folder picker', true);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = origContent;
+        }
+    });
+}
+
 // Start
+setupFolderBrowser();
+setupExportLocationBrowser();
+setupClassLabelsEditor();
 initUI();

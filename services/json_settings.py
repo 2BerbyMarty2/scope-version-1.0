@@ -20,7 +20,8 @@ DEFAULT_SETTINGS = {
     "image_size": 640,
     "export_format": "YOLO",
     "confidence_threshold": 0.5,
-    "selected_video_path": ""
+    "selected_video_path": "",
+    "active_model_path": ""
 }
 
 def _ensure_data_dir():

@@ -7,7 +7,7 @@ in `.txt` files alongside the images using normalized coordinates:
 """
 import os
 
-from services.image_loader import resolve_safe_path
+from services.image_loader import resolve_safe_path, get_images_from_folder
 
 def save_annotation(folder_path, image_filename, annotations):
     """
@@ -100,5 +100,42 @@ def load_annotation(folder_path, image_filename):
                         })
         except Exception as e:
             print(f"Error loading annotation {txt_path}: {e}")
-            
+
     return annotations
+
+def get_dataset_summary(folder_path, class_labels=None):
+    """
+    Summarizes annotation coverage for a dataset folder: how many images are
+    annotated and how many bounding boxes exist per class - used to warn the
+    user before they kick off a training run on too little (or unbalanced) data.
+
+    Args:
+        folder_path (str): The absolute path to the directory containing images.
+        class_labels (list[str], optional): Class names to map class ids to,
+                                             typically the owning project's.
+
+    Returns:
+        dict: {'total_images': int, 'annotated_images': int, 'class_counts': {label: count}}
+    """
+    if not folder_path or not os.path.isdir(folder_path):
+        return {'total_images': 0, 'annotated_images': 0, 'class_counts': {}}
+
+    class_labels = class_labels or []
+    images = get_images_from_folder(folder_path)
+
+    annotated_images = 0
+    class_counts = {}
+    for img in images:
+        annotations = load_annotation(folder_path, img)
+        if annotations:
+            annotated_images += 1
+        for ann in annotations:
+            class_id = ann['class_id']
+            label = class_labels[class_id] if 0 <= class_id < len(class_labels) else f"class {class_id}"
+            class_counts[label] = class_counts.get(label, 0) + 1
+
+    return {
+        'total_images': len(images),
+        'annotated_images': annotated_images,
+        'class_counts': class_counts,
+    }

@@ -10,7 +10,7 @@ import cv2
 
 from services.yolo_inference import annotate_frame
 
-def generate_annotated_stream(video_path, conf=None, loop=True):
+def generate_annotated_stream(video_path, conf=None, loop=True, model_path=None):
     """
     Generator that yields a multipart/x-mixed-replace MJPEG byte stream of a
     video file with YOLO detections drawn on every frame.
@@ -19,6 +19,8 @@ def generate_annotated_stream(video_path, conf=None, loop=True):
         video_path (str): Absolute path to a local video file.
         conf (float, optional): Confidence threshold override for inference.
         loop (bool): Whether to restart from the first frame after the last one.
+        model_path (str, optional): Weights to run. Defaults to the
+                                     project's configured model.
 
     Yields:
         bytes: Encoded multipart HTTP chunks, each containing one JPEG frame.
@@ -37,7 +39,7 @@ def generate_annotated_stream(video_path, conf=None, loop=True):
                 break
 
             try:
-                frame = annotate_frame(frame, conf=conf)
+                frame = annotate_frame(frame, conf=conf, model_path=model_path)
             except Exception as e:
                 # If inference fails on a frame, fall back to showing it raw
                 # rather than killing the whole stream.

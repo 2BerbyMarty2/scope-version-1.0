@@ -1,11 +1,13 @@
 {
-    "selected_dataset_folder": "/Users/viduranayanawickrama/Downloads/teaLeafBD/1. Tea algal leaf spot",
-    "export_location": "",
+    "active_model_path": "",
     "class_labels": [
-        "leaf"
+        "leaf",
+        "stem"
     ],
-    "image_size": 640,
-    "export_format": "YOLO",
     "confidence_threshold": 0.5,
+    "export_format": "YOLO",
+    "export_location": "/Users/viduranayanawickrama/Downloads/Data/",
+    "image_size": 640,
+    "selected_dataset_folder": "/Users/viduranayanawickrama/Downloads/archive/train/",
     "selected_video_path": ""
 }

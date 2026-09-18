@@ -2,46 +2,71 @@
 
 {% block extra_css %}
 <style>
-    /* Compact header specifically for the annotator screen */
-    header {
-        padding: 0.625rem 2rem !important;
+    /* Override parent base.html layout to maximize width. Unlike the other
+       pages, the annotator is a fixed-viewport editor, not a naturally
+       scrolling document: html/body get a definite 100% height here (instead
+       of base.html's min-height: 100vh) specifically so that main's
+       flex: 1 - and everything nested under it - resolves to a definite
+       size instead of "grow to fit content". Without a definite size
+       somewhere in this chain, a flex/grid item's height: ... or flex: 1
+       is just a suggestion that content can grow past (that's what let the
+       annotations list stretch canvas-container down the page instead of
+       scrolling inside the sidebar). */
+    html, body {
+        height: 100%;
+        overflow: hidden;
     }
-    
-    /* Override parent base.html layout to maximize width and support natural scrolling */
+
     main {
         max-width: none !important;
         padding: 0.625rem !important;
         display: flex;
         flex-direction: column;
+        min-height: 0;
     }
 
     .annotator-layout {
         display: grid;
         grid-template-columns: 280px 1fr;
+        /* Without this, the implicit row defaults to grid-auto-rows: auto,
+           which sizes to the tallest item's *content* height - so a long
+           annotations list would grow this row (and main's flex-grow above
+           it) past the viewport instead of scrolling inside the sidebar.
+           minmax(0, 1fr) clamps it to the available space instead. */
+        grid-template-rows: minmax(0, 1fr);
         gap: 0.75rem;
         flex: 1;
-        height: calc(100vh - 80px);
-        min-height: 650px;
+        min-height: 590px;
+        overflow: hidden;
     }
     
     .sidebar {
         background: var(--surface-color);
         border: 1px solid var(--border-color);
         border-radius: 12px;
-        padding: 1rem;
+        padding: 0.875rem;
         display: flex;
         flex-direction: column;
         overflow: hidden;
+        /* Grid items default to min-height: auto (their content's min-content
+           size), which can force this whole grid row - and the main-area
+           column beside it - to grow past .annotator-layout's fixed height
+           when the annotations list is long. overflow: hidden should already
+           imply an automatic minimum size of 0 per spec, but this pins it
+           explicitly so a long list always scrolls inside annotations-list
+           instead of stretching the row. */
+        min-height: 0;
     }
-    
+
     .main-area {
         background: var(--surface-color);
         border: 1px solid var(--border-color);
         border-radius: 12px;
-        padding: 1rem;
+        padding: 0.875rem;
         display: flex;
         flex-direction: column;
         position: relative;
+        min-height: 0;
     }
     
     .canvas-container {
@@ -67,6 +92,13 @@
         align-items: center;
         justify-content: center;
         transition: none;
+        /* Its width/height are set in JS to the image's native resolution and
+           all scaling happens via the transform below - without this, the
+           parent flexbox can silently shrink its width (but not height) to
+           fit the container, fighting the JS-computed scale and producing a
+           lopsided, non-uniform crop instead of a centered fit. */
+        flex-shrink: 0;
+        flex-grow: 0;
     }
     
     #image-layer {
@@ -84,40 +116,58 @@
         width: 100%;
         height: 100%;
     }
+
+    /* Konva creates its own <canvas> elements inside this div, sized in JS to
+       the stage's configured width/height (native image resolution) - this
+       just positions the div itself to sit exactly over image-layer/
+       view-canvas within zoom-wrapper, matching how draw-canvas used to. */
+    #konva-stage {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
     
     .class-btn {
         display: block;
         width: 100%;
         text-align: left;
         padding: 0.625rem 1rem;
-        margin-bottom: 0.5rem;
-        background: var(--bg-color);
-        border: 1px solid var(--border-color);
+        margin-bottom: 0.25rem;
+        background: transparent;
+        border: 1px solid transparent;
         color: var(--text-muted);
         font-size: 0.8125rem;
         font-weight: 500;
-        border-radius: 6px;
+        border-radius: 7px;
         cursor: pointer;
         transition: all var(--transition-quick);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
-    
+
     .class-btn:hover {
-        border-color: var(--border-hover);
+        background: var(--surface-accent);
         color: var(--text-main);
     }
-    
+
     .class-btn.active {
-        background: var(--primary-color);
-        color: var(--bg-color);
-        border-color: var(--primary-color);
+        background: var(--surface-accent);
+        color: var(--text-main);
+        border-color: var(--border-hover);
         font-weight: 600;
+        box-shadow: inset 2px 0 0 var(--primary-color);
     }
     
     .annotations-list {
         flex: 1;
+        /* Without this, a flex item's default min-height is its content size,
+           which defeats overflow-y: auto - with many boxes it would just grow
+           and get silently clipped by the sidebar's overflow: hidden instead
+           of scrolling internally. */
+        min-height: 0;
         overflow-y: auto;
         margin-top: 1rem;
         padding-right: 0.25rem;
@@ -167,6 +217,16 @@
     .annotation-item .delete-btn:hover {
         color: var(--danger-color);
     }
+
+    .annotation-thumb {
+        width: 36px;
+        height: 28px;
+        object-fit: contain;
+        background: #000;
+        border-radius: 4px;
+        flex-shrink: 0;
+        display: block;
+    }
     
     .toolbar {
         display: flex;
@@ -200,10 +260,206 @@
         0% { transform: rotate(0deg); }
         100% { transform: rotate(360deg); }
     }
+
+    .path-bar {
+        display: flex;
+        align-items: stretch;
+        gap: 0.75rem;
+        background: var(--surface-color);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        padding: 0.5rem 0.75rem;
+        margin-bottom: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .path-item {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-width: 0;
+        flex: 1 1 260px;
+    }
+
+    .path-item + .path-item {
+        border-left: 1px solid var(--border-color);
+        padding-left: 0.75rem;
+    }
+
+    .path-icon {
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        background: var(--surface-accent);
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .path-text {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+    }
+
+    .path-label-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .path-label {
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+
+    .path-value {
+        font-size: 0.75rem;
+        font-family: 'SF Mono', Menlo, Consolas, monospace;
+        color: var(--text-main);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .path-value.path-empty {
+        color: var(--text-muted);
+        font-style: italic;
+        font-family: inherit;
+    }
+
+    .path-browse-btn {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        margin-left: auto;
+        background: var(--bg-color);
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        padding: 0.3125rem 0.625rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all var(--transition-quick);
+    }
+
+    .path-browse-btn:hover:not(:disabled) {
+        border-color: var(--border-hover);
+        color: var(--text-main);
+    }
+
+    .path-browse-btn:disabled {
+        opacity: 0.5;
+        cursor: wait;
+    }
+
+    .path-browse-btn.icon-only {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    /* Small "(i)" badge used instead of always-visible instructional text -
+       full explanation shows as a native tooltip on hover. */
+    .info-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        border: 1px solid var(--text-muted);
+        color: var(--text-muted);
+        font-size: 0.5625rem;
+        font-weight: 700;
+        font-style: normal;
+        line-height: 1;
+        cursor: help;
+        flex-shrink: 0;
+        transition: all var(--transition-quick);
+    }
+
+    .info-icon:hover {
+        border-color: var(--text-main);
+        color: var(--text-main);
+    }
+
+    .view-tabs {
+        display: inline-flex;
+        flex-wrap: wrap;
+        background: var(--bg-color);
+        border: 1px solid var(--border-color);
+        border-radius: 999px;
+        padding: 3px;
+        gap: 2px;
+        margin-bottom: 0.625rem;
+        align-self: flex-start;
+        flex-shrink: 0;
+    }
+
+    .view-tabs button {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.375rem 0.875rem;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all var(--transition-quick);
+    }
+
+    .view-tabs button.active {
+        background: var(--surface-accent);
+        color: var(--text-main);
+    }
+
 </style>
 {% endblock %}
 
 {% block content %}
+<div class="path-bar">
+    <div class="path-item">
+        <div class="path-icon">
+f            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        </div>
+        <div class="path-text">
+            <span class="path-label-row">
+                <span class="path-label">Fetch Location</span>
+                <span class="info-icon" data-tooltip="Where images are loaded from, and where their .txt annotation files are read from and saved to.">i</span>
+            </span>
+            <span class="path-value {{ 'path-empty' if not folder_path }}" id="dataset-folder-value" title="{{ folder_path }}">{{ folder_path or 'No dataset folder configured' }}</span>
+        </div>
+        <button id="btnBrowseFolder" class="path-browse-btn icon-only" data-tooltip="Choose a dataset folder">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        </button>
+    </div>
+    <div class="path-item">
+        <div class="path-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        </div>
+        <div class="path-text">
+            <span class="path-label-row">
+                <span class="path-label">Save Location</span>
+                <span class="info-icon" data-tooltip="Optional. Where the packaged YOLO dataset export is written. If left unset, it defaults to an /export subfolder inside the dataset folder.">i</span>
+            </span>
+            <span class="path-value {{ 'path-empty' if not project.get('export_location') }}" id="export-location-value" title="{{ project.get('export_location') or (folder_path ~ '/export' if folder_path else '') }}">{{ project.get('export_location') or (folder_path ~ '/export' if folder_path else 'No dataset folder configured') }}</span>
+        </div>
+        <button id="btnBrowseExportLocation" class="path-browse-btn icon-only" data-tooltip="Choose an export location">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        </button>
+        <button id="btnClearExportLocation" class="path-browse-btn icon-only" data-tooltip="Clear (use default /export subfolder)">&times;</button>
+    </div>
+</div>
 <div class="annotator-layout">
     <!-- Sidebar: Classes, Metadata, and Annotations -->
     <div class="sidebar">
@@ -238,19 +494,30 @@
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
             <h3 style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-main); margin: 0;">Select Class</h3>
-            <button id="btnSyncClasses" style="background: transparent; border: none; color: var(--text-muted); font-size: 0.7rem; cursor: pointer; transition: color var(--transition-quick); display: flex; align-items: center; gap: 4px;">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-                Sync Model Classes
+            <button id="btnSyncClasses" data-tooltip="Sync class labels from the loaded YOLO model" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer; transition: color var(--transition-quick); display: flex; align-items: center; padding: 2px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
             </button>
         </div>
         <div id="class-list" style="overflow-y: auto; max-height: 120px; margin-bottom: 0.75rem;"></div>
         
         <!-- Add Class Label on the Fly Row -->
-        <div style="display: flex; gap: 6px; margin-bottom: 1.5rem;">
-            <input type="text" id="new-class-input" placeholder="Add class..." style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 4px; font-family: inherit; font-size: 0.75rem; padding: 4px 8px; outline: none; flex: 1; min-width: 0; transition: border-color var(--transition-quick);">
-            <button id="btnAddClass" style="background: var(--primary-color); color: var(--bg-color); border: none; border-radius: 4px; padding: 4px 10px; font-size: 0.875rem; font-weight: 700; cursor: pointer; transition: all var(--transition-quick);">&plus;</button>
+        <div style="display: flex; gap: 6px; margin-bottom: 0.75rem;">
+            <input type="text" id="new-class-input" placeholder="Add class..." style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 999px; font-family: inherit; font-size: 0.75rem; padding: 5px 12px; outline: none; flex: 1; min-width: 0; transition: border-color var(--transition-quick);">
+            <button id="btnAddClass" style="background: var(--primary-color); color: var(--bg-color); border: none; border-radius: 999px; width: 24px; height: 24px; font-size: 0.875rem; font-weight: 700; cursor: pointer; transition: all var(--transition-quick); flex-shrink: 0;">&plus;</button>
         </div>
-        
+
+        <!-- Edit/reorder/remove the full class list at once -->
+        <div style="margin-bottom: 1.5rem;">
+            <label for="class-labels-input" style="display: flex; align-items: center; gap: 5px; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.375rem;">
+                Class Labels
+                <span class="info-icon" data-tooltip="Edit, reorder, or remove the full class list at once. Comma-separated; the order maps to class IDs (0, 1, 2...).">i</span>
+            </label>
+            <div style="display: flex; gap: 6px;">
+                <input type="text" id="class-labels-input" placeholder="e.g., leaf, stem, spot" value="{{ project.class_labels|join(', ') }}" style="background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; font-size: 0.75rem; padding: 5px 10px; outline: none; flex: 1; min-width: 0; transition: border-color var(--transition-quick);">
+                <button id="btnSaveClassLabels" class="btn-outline btn" style="padding: 0 0.75rem; font-size: 0.75rem;">Save</button>
+            </div>
+        </div>
+
         <h3 style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-main); margin-bottom: 0.75rem;">Annotations</h3>
         <div class="annotations-list" id="annotations-list">
             <!-- Annotations inserted here -->
@@ -273,26 +540,39 @@
     <div class="main-area">
         <div class="toolbar">
             <div class="flex gap-4">
-                <button id="btnPrev" class="nav-btn">&larr; Prev</button>
-                <button id="btnNext" class="nav-btn">Next &rarr;</button>
+                <button id="btnPrev" class="nav-btn">&larr;</button>
+                <button id="btnNext" class="nav-btn">&rarr;</button>
             </div>
             
             <!-- Zoom & Pan Toolbar Controls -->
             <div class="flex items-center gap-4" style="background: var(--surface-accent); border: 1px solid var(--border-color); padding: 4px 12px; border-radius: 8px; user-select: none;">
-                <button id="btnZoomOut" class="nav-btn" style="padding: 2px 8px; font-weight: bold; font-size: 1rem; border: none; background: transparent; cursor: pointer;" title="Zoom Out">&minus;</button>
+                <button id="btnZoomOut" class="nav-btn" style="padding: 2px 8px; font-weight: bold; font-size: 1rem; border: none; background: transparent; cursor: pointer;" data-tooltip="Zoom Out">&minus;</button>
                 <span id="lblZoomPercent" style="color: var(--text-main); font-size: 0.75rem; font-family: monospace; font-weight: 600; min-width: 42px; text-align: center;">100%</span>
-                <button id="btnZoomIn" class="nav-btn" style="padding: 2px 8px; font-weight: bold; font-size: 1rem; border: none; background: transparent; cursor: pointer;" title="Zoom In">&plus;</button>
+                <button id="btnZoomIn" class="nav-btn" style="padding: 2px 8px; font-weight: bold; font-size: 1rem; border: none; background: transparent; cursor: pointer;" data-tooltip="Zoom In">&plus;</button>
                 <div style="width: 1px; height: 14px; background: var(--border-color);"></div>
-                <button id="btnZoomReset" class="nav-btn" style="padding: 2px 8px; font-size: 0.75rem; border: none; background: transparent; cursor: pointer;" title="Fit Image to Screen">Fit</button>
+                <button id="btnZoomReset" class="nav-btn" style="padding: 2px 8px; font-size: 0.75rem; border: none; background: transparent; cursor: pointer;" data-tooltip="Fit Image to Screen">Fit</button>
             </div>
 
             <div id="image-info" style="color: var(--text-muted); font-size: 0.8125rem; font-family: monospace;"></div>
         </div>
         
+        <div class="view-tabs" id="view-tabs">
+            <button class="view-tab active" data-view="original">Original</button>
+            <button class="view-tab" data-view="edges">Edges</button>
+            <button class="view-tab" data-view="grayscale">Grayscale</button>
+            <button class="view-tab" data-view="clahe">Contrast</button>
+            <button class="view-tab" data-view="brightness">Brightness</button>
+            <button class="view-tab" data-view="sharpen">Sharpen</button>
+            <button class="view-tab" data-view="threshold">Threshold</button>
+            <button class="view-tab" data-view="sobel">Sobel</button>
+            <button class="view-tab" data-view="laplacian">Laplacian</button>
+        </div>
+
         <div class="canvas-container" id="canvas-container">
             <div id="zoom-wrapper">
                 <img id="image-layer" style="display:none;" />
-                <canvas id="draw-canvas"></canvas>
+                <canvas id="view-canvas" style="display:none;"></canvas>
+                <div id="konva-stage"></div>
             </div>
         </div>
     </div>
@@ -302,10 +582,17 @@
 {% block extra_js %}
 <script>
     window.SCOPE_ANNOTATOR_DATA = {
-        settings: {{ settings | tojson | safe }},
+        settings: {{ project | tojson | safe }},
         images: {{ images | tojson | safe }},
         folderPath: {{ folder_path | tojson | safe }}
     };
 </script>
+<!-- Powers the annotator's view-switcher tabs (edges, grayscale, contrast, ...):
+     every non-Original view is computed client-side with this instead of a
+     server round-trip per tab click. -->
+<script src="https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"></script>
+<!-- Powers the annotation overlay (draw/drag/resize boxes) in place of the
+     hand-rolled 2D-canvas hit-testing this used to do. -->
+<script src="https://cdn.jsdelivr.net/npm/konva@9.3.16/konva.min.js"></script>
 <script type="module" src="{{ url_for('static', filename='js/annotator.js') }}"></script>
 {% endblock %}
