@@ -7,6 +7,11 @@
   "description": "Pre-trained · Extra large",
   "size": "109.0 MB",
   "family": "YOLO11",
+  "download": {
+    "url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x.pt",
+    "bytes": 114636239,
+    "sha256": "7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24"
+  },
   "support": {
     "status": "supported",
     "reason": "Object detection is the first task S.C.O.P.E. supports."

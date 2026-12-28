@@ -361,6 +361,11 @@ export class ProjectRepository {
   }
 
   // Training runs, newest first. What happens during a run is kept in its folder, not here.
+  // Ids that projects or past runs still name. A new model must not take one over.
+  usedModelIds(): string[] {
+    return this.list().flatMap((project) => [...project.modelIds, ...this.runs(project.id).map((run) => run.modelId)])
+  }
+
   runs(projectId: string): RunRecord[] {
     return this.db.prepare('SELECT record FROM runs WHERE project_id = ? ORDER BY rowid DESC').all(projectId)
       .map((row) => JSON.parse(String(row.record)))

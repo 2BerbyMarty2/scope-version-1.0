@@ -31,16 +31,16 @@ export function Dialog({ open, onClose, title, children, size = 'md', locked = f
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // Escape can get through while focus is on a disabled button: open it again.
+      onClose={() => { if (locked && open) ref.current?.showModal(); else onClose() }}
       onCancel={(e) => { if (locked) e.preventDefault() }}
-      // A browser lets a second Escape through anyway, so open it again.
       onKeyDown={(e) => { if (locked && e.key === 'Escape') e.preventDefault() }}
       onPointerDown={() => {
         menuOpenOnPress.current = document.querySelector(':popover-open') !== null
       }}
       onClick={(e) => {
         // Clicks on the dimmed backdrop land on the <dialog> itself.
-        if (e.target === ref.current && !menuOpenOnPress.current) onClose()
+        if (e.target === ref.current && !menuOpenOnPress.current && !locked) onClose()
       }}
       className={`m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] overflow-y-auto ${sizes[size]} rounded-lg border border-line bg-canvas text-fg shadow-2xl backdrop:bg-black/50`}
     >

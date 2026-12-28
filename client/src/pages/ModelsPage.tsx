@@ -5,6 +5,7 @@ import { useFocusHeading } from '../hooks/useFocusHeading'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ModelsList } from '../components/ModelsList'
+import { ModelNotice } from '../components/ModelNotice'
 
 // There is no page that is only a list of models on a wide screen: the list lives
 // on the left of every model's page, so /models opens the model you were last on
@@ -26,6 +27,7 @@ export function ModelsPage() {
       <h1 id="models-heading" ref={headingRef} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">
         Models
       </h1>
+      <ModelNotice />
       <div className="flex max-h-[calc(100vh-11rem)] min-h-80 flex-col">
         <ModelsList currentId={getLastModelId() ?? undefined} />
       </div>

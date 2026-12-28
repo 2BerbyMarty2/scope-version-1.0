@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { models } from '../data/models'
 import { setLastModelId } from '../data/lastModel'
 import { useFocusHeading } from '../hooks/useFocusHeading'
@@ -16,6 +16,8 @@ import { Similar } from '../components/model-page/Similar'
 import { Specs } from '../components/model-page/Specs'
 import { UsedBy } from '../components/model-page/UsedBy'
 import { ModelsList } from '../components/ModelsList'
+import { ModelNotice } from '../components/ModelNotice'
+import { readNotice } from '../components/modelNoticeStorage'
 import { About } from '../components/model-page/About'
 import { Background } from '../components/model-page/Background'
 import { StrengthsLimitations } from '../components/model-page/StrengthsLimitations'
@@ -37,6 +39,10 @@ export function ModelPage() {
   }, [model])
 
   if (!model) {
+    // Removing a model reloads the page, which may still be on its address.
+    const notice = readNotice()
+    if (notice?.kind === 'removed' && notice.id === modelId) return <Navigate to="/models" replace />
+
     return (
       <NotFoundPage
         title="Model not found"
@@ -66,6 +72,8 @@ export function ModelPage() {
           </ol>
         </nav>
 
+        <ModelNotice />
+
         <header className="flex flex-wrap items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-field text-muted">
             <ModelIcon width={24} height={24} />
@@ -92,7 +100,7 @@ export function ModelPage() {
             )}
           </div>
           <div className="flex w-full justify-start sm:w-48 sm:justify-end">
-            <ModelAction model={model} />
+            <ModelAction model={model} detailed />
           </div>
         </header>
 
@@ -130,7 +138,7 @@ export function ModelPage() {
         )}
 
         <Panel id="model-files" title="Files">
-          <Files model={model} />
+          <Files key={model.id} model={model} />
         </Panel>
 
         <UsedBy model={model} />

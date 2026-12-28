@@ -196,7 +196,9 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
 
       const modelId = slug(name)
       if (!modelId) throw new ImageRequestError(400, 'Use at least one English letter (a to z) or number in the name.')
-      if (takenIds(root).has(modelId)) {
+      // "downloads" and "import" are routes under /api/models.
+      const reserved = ['downloads', 'import', ...repository().usedModelIds().map((id) => id.toLowerCase())]
+      if (takenIds(root).has(modelId) || reserved.includes(modelId)) {
         throw new ImageRequestError(409, `A model with the id "${modelId}" already exists. Choose another name.`)
       }
       const base = baseModel(root, record.modelId)

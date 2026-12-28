@@ -48,13 +48,21 @@ for (const [path, json] of Object.entries(catalogFiles)) {
   byId.set(info.id, info)
 }
 
+// The ids in model-info/, taken before any folder's model.json replaces an entry.
+export const catalogIds: ReadonlySet<string> = new Set(byId.keys())
+// Folders that describe themselves with their own model.json.
+export const ownInfoIds = new Set<string>()
+
 const withFolder = new Set<string>()
 const downloaded = new Set<string>()
 for (const folder of folders) {
   const source = `models/${folder.id}/model.json`
   if (folder.error) console.error(`${source}: skipped — not valid JSON (${folder.error})`)
   const own = folder.info === null ? null : parse(source, folder.info, folder.id)
-  if (own) byId.set(folder.id, own)
+  if (own) {
+    byId.set(folder.id, own)
+    ownInfoIds.add(folder.id)
+  }
 
   if (byId.has(folder.id)) {
     withFolder.add(folder.id)
@@ -64,7 +72,7 @@ for (const folder of folders) {
   }
 }
 
-// Downloads aren't built yet, so a model is either downloaded or available.
+// What is on disk. A transfer in progress is live state, kept in store/downloads.ts.
 function stateFor(id: string): ModelState {
   return { status: downloaded.has(id) ? 'downloaded' : 'available' }
 }

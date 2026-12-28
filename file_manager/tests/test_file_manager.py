@@ -4,7 +4,7 @@ Run from the repository root:   .venv/bin/python -m unittest discover -s file_ma
 
 Path/browsing/writing tests run against a real temporary directory (this repo's
 existing precedent for exercising real filesystem behaviour); the OS-command methods
-(remove, reveal, pick_folder) are tested with mock.patch on commands.run and
+(remove, reveal, pick_folder, pick_file) are tested with mock.patch on commands.run and
 platform.system, the same way computer_diagnostics/tests/test_diagnostics.py fakes
 its own OS-command sections.
 """
@@ -18,7 +18,7 @@ import unittest
 from unittest import mock
 
 import file_manager.trash
-from file_manager import Directory, FileManager
+from file_manager import Directory, FileManager, model_files
 from file_manager.commands import CommandResult
 
 
@@ -554,6 +554,71 @@ class PickFolder(unittest.TestCase):
                 mock.patch("file_manager.desktop.run", return_value=not_found()):
             result = self.fm.pick_folder()
         self.assertEqual(result["status"], "missing")
+
+
+class PickFile(unittest.TestCase):
+
+    def setUp(self):
+        self.fm = FileManager()
+
+    def pick(self, system, *results):
+        with mock.patch("platform.system", return_value=system), \
+                mock.patch("file_manager.desktop.run", side_effect=results) as run:
+            return self.fm.pick_file(title="Choose"), [call[0][0] for call in run.call_args_list]
+
+    def test_pick_file_on_macos_returns_the_chosen_path(self):
+        result, commands = self.pick("Darwin", CommandResult(ok=True, stdout="/Users/me/best.pt\n"))
+        self.assertEqual(result, {"status": "ok", "value": "/Users/me/best.pt"})
+        self.assertIn("choose file", commands[0][2])
+
+    def test_pick_file_on_macos_cancel_is_ok_with_no_value(self):
+        result, _ = self.pick("Darwin", CommandResult(ok=False, error="exit code 1", stderr="(-128)"))
+        self.assertEqual(result, {"status": "ok", "value": None})
+
+    def test_pick_file_on_windows_empty_output_is_a_cancel(self):
+        result, commands = self.pick("Windows", CommandResult(ok=True, stdout=""))
+        self.assertEqual(result, {"status": "ok", "value": None})
+        self.assertIn("OpenFileDialog", commands[0][-1])
+
+    def test_pick_file_on_linux_falls_back_to_kdialog(self):
+        result, commands = self.pick("Linux", not_found(), CommandResult(ok=True, stdout="/home/me/best.pt\n"))
+        self.assertEqual(result, {"status": "ok", "value": "/home/me/best.pt"})
+        self.assertEqual([command[0] for command in commands], ["zenity", "kdialog"])
+
+
+class TrashModelFolder(unittest.TestCase):
+    """The Node server's entry point for removing a model. The Trash itself is mocked."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.models = os.path.realpath(temporary.name)
+        os.mkdir(os.path.join(self.models, "mine"))
+
+    def trash(self, model_id):
+        with mock.patch("platform.system", return_value="Darwin"), \
+                mock.patch("file_manager.trash.run", return_value=CommandResult(ok=True)) as run:
+            return model_files.trash(self.models, model_id), run
+
+    def test_a_model_folder_goes_to_the_trash(self):
+        result, run = self.trash("mine")
+        self.assertEqual(result["status"], "ok")
+        self.assertIn(os.path.join(self.models, "mine"), run.call_args[0][0][2])
+
+    def test_ids_that_are_not_a_folder_name_are_refused(self):
+        for bad in ("..", ".", "", "a/b", "../mine", ".hidden", "MINE"):
+            result, run = self.trash(bad)
+            self.assertNotEqual(result["status"], "ok", bad)
+            run.assert_not_called()
+
+    def test_a_link_or_a_file_is_refused(self):
+        os.symlink(os.path.join(self.models, "mine"), os.path.join(self.models, "linked"))
+        with open(os.path.join(self.models, "plain"), "w") as file:
+            file.write("x")
+        for name in ("linked", "plain"):
+            result, run = self.trash(name)
+            self.assertEqual(result["status"], "denied", name)
+            run.assert_not_called()
 
 
 class Structure(unittest.TestCase):

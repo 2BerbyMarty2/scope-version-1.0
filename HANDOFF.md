@@ -66,7 +66,7 @@ Done: see [components/annotate](client/src/components/annotate).
 ### 6. Later
 
 - [x] Save graphs and build the Overview dashboard ([plan 07](docs/plans/07-graph-dashboard.md)).
-- [ ] Real model downloads ([plan 04.2](docs/plans/04-models.md)).
+- [x] Real model downloads ([plan 04.2](docs/plans/04-models.md)).
 - [ ] Move the server out of Vite and regroup folders ([plan 08](docs/plans/08-project-restructure.md)). It touches nearly every file, so do it alone, never beside other work. Its Python step must also include `dataset_export/`.
 
 ## Decisions for the user

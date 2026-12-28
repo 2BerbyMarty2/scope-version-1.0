@@ -4,6 +4,8 @@ import { models } from '../data/models'
 import { MODEL_TYPE_LABELS, type Model } from '../types'
 import { inputField } from '../styles'
 import { useModelListStore } from '../store/modelList'
+import { isActive, percent, useDownloadsStore, useTransfer } from '../store/downloads'
+import { ImportWeights } from './ImportWeights'
 import { KindFilter, type KindFilterValue } from './KindFilter'
 import { ModelFilter, type ModelFilterValue } from './ModelFilter'
 import { SUPPORT_STYLES } from './SupportBadge'
@@ -107,11 +109,13 @@ export function ModelsList({ currentId, resetWhenHidden = false, hrefFor, marker
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-panel">
       <div className="flex flex-col gap-2 border-b border-line p-3">
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center gap-2">
           <p className="text-sm font-semibold">All models</p>
-          <p className="text-xs text-faint">
+          <p className="mr-auto text-xs text-faint">
             {visible.length === models.length ? models.length : `${visible.length} of ${models.length}`}
           </p>
+          {/* Not on a page that uses the list for something else. */}
+          {!hrefFor && <ImportWeights />}
         </div>
         <div className="flex gap-2">
           <div className="relative min-w-0 flex-1">
@@ -231,12 +235,27 @@ function ModelItem({
 }) {
   const support = SUPPORT_STYLES[m.support.status]
   const dot = marker ?? { dot: support.dot, label: support.label }
+  const transfer = useTransfer(m)
+  const start = useDownloadsStore((s) => s.start)
+  const cancel = useDownloadsStore((s) => s.cancel)
+  const active = isActive(transfer)
+  const failed = transfer?.state === 'failed'
+  const state = !transfer
+    ? undefined
+    : {
+        queued: 'Queued',
+        downloading: `${percent(transfer)}%`,
+        verifying: 'Verifying',
+        complete: 'Downloaded',
+        cancelled: undefined,
+        failed: 'Failed',
+      }[transfer.state]
   return (
-    <li>
+    <li className="flex items-center">
       <Link
         to={to}
         aria-current={current ? 'page' : undefined}
-        className={`flex items-center gap-2.5 px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-soft ${
+        className={`flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-soft ${
           current ? 'bg-white/10 text-fg' : 'text-muted hover:bg-white/5 hover:text-fg'
         }`}
       >
@@ -251,12 +270,23 @@ function ModelItem({
           </span>
         </span>
         {m.status === 'downloaded' && <CheckIcon width={14} height={14} className="shrink-0 text-accent-soft" />}
-        {m.status === 'downloading' && <span className="shrink-0 text-xs text-muted">{m.progress}%</span>}
+        {state && <span className={`shrink-0 text-xs ${failed ? 'text-danger-soft' : 'text-muted'}`}>{state}</span>}
         <span className="sr-only">
           {dot.label}
-          {m.status === 'downloaded' ? ', downloaded' : m.status === 'downloading' ? `, downloading ${m.progress}%` : ''}
+          {m.status === 'downloaded' ? ', downloaded' : ''}
+          {transfer?.state === 'downloading' ? ' downloaded so far' : ''}
         </span>
       </Link>
+      {(active || (failed && m.download)) && (
+        <button
+          type="button"
+          onClick={() => void (active ? cancel(m.id) : start(m.id, m.download!.bytes))}
+          aria-label={active ? `Cancel downloading ${m.name}` : `Retry downloading ${m.name}`}
+          className="mr-2 shrink-0 rounded-md px-1.5 py-1 text-xs text-muted transition-colors hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft"
+        >
+          {active ? 'Cancel' : 'Retry'}
+        </button>
+      )}
     </li>
   )
 }

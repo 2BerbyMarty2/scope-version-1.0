@@ -2,8 +2,8 @@
 
 Browses and manages the directories a project has been given access to: listing, reading,
 writing, moving, copying, sending things to the Trash, revealing them in Finder/Explorer, and
-the native folder-picker dialog. Python only. A browser can't get a real file path or open a
-folder, so this is server-side by design. The Node server calls the read-only image bridge.
+the native folder and file picker dialogs. Python only. A browser can't get a real file path or open a
+folder, so this is server-side by design. The Node server calls the read-only image bridge and the model-files bridge.
 
 This file is written for agents and developers changing this folder. Read **Rules** before
 editing anything.
@@ -45,8 +45,9 @@ responsible for a piece of the API. Users only ever touch `FileManager`.
 | `browsing.py` | `BrowsingMixin`: `list`, `stat`, `exists`, `walk`, `search`, `read_bytes`, `read_text`, `read_json`, `folder_summary` |
 | `writing.py` | `WritingMixin`: `create_folder`, `write_file`, `write_json`, `rename`, `move`, `copy` |
 | `trash.py` | `TrashMixin`: `remove` (send to the OS Trash/Recycle Bin, per platform) |
-| `desktop.py` | `DesktopMixin`: `reveal` (show in Finder/Explorer/the file manager), `pick_folder` (the native folder dialog) |
+| `desktop.py` | `DesktopMixin`: `reveal` (show in Finder/Explorer/the file manager), `pick_folder` (the native folder dialog), `pick_file` (the native file dialog) |
 | `project_images.py` | not a mixin: the read-only command the Node server runs (`choose`, `list`, `thumbnail`, `image`, `inspect`), printing one JSON result. Tested from `server/test/project-images.test.ts` |
+| `model_files.py` | not a mixin: the command the Node server runs to manage model files (`pick`, and `trash <models folder> <id>`, which only takes an ordinary folder directly inside it), printing one JSON result |
 | `commands.py` | `run`, `CommandResult` (a fixed argument list, no shell, a timeout); `quote_applescript_string`, `quote_powershell_string` |
 | `status.py` | `ok`, `missing`, `denied`, `conflict`, `error`, `failed` - the five-status envelope every method returns |
 | `tests/test_file_manager.py` | real-filesystem tests for paths/browsing/writing, `mock.patch`-based tests for the OS-command methods |
@@ -124,6 +125,7 @@ project remembers this directory is the browser/Node side's business, not this p
 | `remove(directory, path)` | write | to the OS Trash/Recycle Bin, never a real delete |
 | `reveal(directory, path)` | none | shows it in Finder/Explorer/the file manager |
 | `pick_folder(initial_path=None, title=None)` | none | the native folder dialog; `value: None` means the user canceled, not an error |
+| `pick_file(initial_path=None, title=None)` | none | the native file dialog, with no type filter: the caller checks what was chosen |
 
 `checkDirectory`/`diskSpace`/`homeSuggestions`-style helpers for validating a not-yet-assigned
 path are not built yet - not needed until a page collects one.
@@ -134,7 +136,7 @@ path are not built yet - not needed until a page collects one.
 return a `status.py` envelope for every condition a caller has to expect, and add it to the
 method table above and to `tests/test_file_manager.py`.
 
-**Add an OS-specific branch** (another `remove`/`reveal`/`pick_folder` case): follow
+**Add an OS-specific branch** (another `remove`/`reveal`/`pick_folder`/`pick_file` case): follow
 `platform.system().lower()` (`"darwin"` / `"windows"` / anything else treated as Linux) and
 run programs only through `commands.run`; test it with `mock.patch("file_manager.<module>.run")`
 and `mock.patch("platform.system", return_value=...)`, the same way `computer_diagnostics`'s
@@ -142,8 +144,8 @@ tests fake its own OS-command sections.
 
 ## Known gaps
 
-- **Only the read-only image operations and `reveal` have a Node bridge.** Annotation can browse
-  confirmed folders. General file browsing and output operations still need an app interface.
+- **Only the read-only image operations, `reveal`, `pick_file` and removing a model folder have a
+  Node bridge.** Annotation can browse confirmed folders. General file browsing and output operations still need an app interface.
 - **No `watch`.** Live updates need a persistent-connection design (SSE or similar) nothing
   else in this repo uses yet - left for the pass that adds the HTTP layer.
 - **`move`/`copy` don't cross between two different assigned directories.** Both only work
@@ -166,7 +168,7 @@ tests fake its own OS-command sections.
 ## Tests
 
 `tests/test_file_manager.py`. Classes: `Resolve` (path safety), `Access` (the read/write
-rule), `Browsing`, `Writing`, `Remove`, `Reveal`, `PickFolder`, `Structure` (one method per
+rule), `Browsing`, `Writing`, `Remove`, `Reveal`, `PickFolder`, `PickFile`, `TrashModelFolder` (`model_files.py`), `Structure` (one method per
 mixin, public names importable). Path/browsing/writing tests run against a real temporary
-directory; `Remove`/`Reveal`/`PickFolder` mock `commands.run` and `platform.system` so every
+directory; `Remove`/`Reveal`/`PickFolder`/`PickFile`/`TrashModelFolder` mock `commands.run` and `platform.system` so every
 operating system's branch can be tested from any one of them.

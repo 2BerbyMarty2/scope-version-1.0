@@ -104,3 +104,7 @@ To make a model available to download, copy an existing file, change the `id` (i
 
 - **Whether a model is onboarded or downloaded**: that comes from the folder and the weights file in `models/`, so it can't go stale in a file. ("Downloading" is placeholder until a server can run downloads.)
 - **Which projects use a model**: that is stored on the project.
+
+## Download sources
+
+`download` (`url`, `bytes`, `sha256`) makes the Download button work. The URL must be an Ultralytics assets release `.pt`. Record the size and checksum from a file you fetched and trust; entries without the block stay disabled.

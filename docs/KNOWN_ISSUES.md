@@ -18,6 +18,7 @@
 - Every run starts Python and loads the model again, so it takes a few seconds.
 - The preprocessing preview shows 16-bit grayscale images almost white.
 - A stopped training run cannot be resumed.
+- In the dev server, a finished model download reloads the open page, so unsaved input there is lost.
 - A folder preprocessing run stops if you leave the Annotation page.
 - Removing the last box, by deleting or undoing, is saved only after you choose "Mark as reviewed (empty)". Until then the saved image keeps that box.
 - Undo does not cover adding or renaming a class.

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { downloadSource } from './data/modelFilesSchema.ts'
 
 // What a project may do with a directory assigned to it: take data from it, save to it, or both.
 export type DirectoryAccess = 'read' | 'write' | 'both'
@@ -80,6 +81,8 @@ export const modelInfoSchema = z.object({
   size: z.string(),
   kind: modelKindSchema.default('standard'),
   // For a trained model: the id of the model it was trained from.
+  // Where the weights come from. Only entries whose size and checksum were recorded have one.
+  download: downloadSource.optional(),
   basedOn: z.string().optional(),
   // Standard models need one. A trained model without one inherits its base model's.
   support: supportSchema.optional(),

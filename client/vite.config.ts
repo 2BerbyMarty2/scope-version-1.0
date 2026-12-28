@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { modelFolders } from './vite/model-folders'
 import { systemInfo } from './vite/system-info'
+import { modelRoutes } from './vite/models'
 import { projectRoutes } from './vite/projects'
 import { projectImageRoutes } from './vite/project-images'
 import { trainingRoutes } from './vite/training'
@@ -31,6 +32,7 @@ export default defineConfig({
     systemInfo({ projectRoot: repoPath('..'), modelsDir: repoPath('../models') }),
     projectImageRoutes(repoPath('..'), projectDatabase),
     projectRoutes(projectDatabase, training.busy),
+    modelRoutes(repoPath('..'), projectDatabase),
     training,
   ],
   server: {

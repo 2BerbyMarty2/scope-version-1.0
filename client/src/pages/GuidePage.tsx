@@ -60,7 +60,7 @@ const topics: Topic[] = [
       ['Compare candidates', 'Choose a model and read its support status, strengths and limitations. Compare accuracy figures only when the task, dataset and metric match.'],
       ['Assign a model', 'Under Used by, select Assign to project. Open the project’s Overview to check that the model appears.'],
     ],
-    note: 'Downloaded means a weights file is present. Check support separately. The download controls are a preview, including the fixed 42% indicator for YOLO11m.',
+    note: 'Downloaded means a weights file is present. Check support separately. Download works for the YOLO11 detection models; Import weights adds your own .pt file. Removing a model moves its folder to the Trash.',
     action: 'Browse Models', path: '/models',
   },
   {
