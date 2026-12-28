@@ -81,6 +81,12 @@ ImageProcessor.available_operations()               # every name a step can use
 
 An operation that returns something other than an image (`candidate_boxes` returns boxes) can only be the last step, and what it returns is handed back as it is.
 
+## Trying a model on an image
+
+`python -m vision.project_predict ROOT NAME FINGERPRINT MODEL_ID WEIGHTS_PATH`, run from the repository root, runs a YOLO **detection** model on one project image and prints one JSON line: `{"status": "ok", "value": …}` (the shape of `predictionSchema` in `client/src/data/predictionSchema.ts`) or `{"status": "missing" | "denied" | "conflict" | "error", "message": …}`. The image is read as `project_preview.py` reads it and is never written.
+
+`WEIGHTS_PATH` is an absolute `.pt` path the server has already checked: loading a `.pt` file can run code. Nothing is downloaded or installed (`YOLO_OFFLINE`, `YOLO_AUTOINSTALL=false`), and library output goes to stderr. It uses Apple's GPU, else CUDA, else the processor, and retries on the processor if the graphics card fails. Boxes above 0.05 confidence (at most 300) are fractions of the upright image, highest first; `ms` is Ultralytics' preprocess, inference and postprocess time, without loading. It needs PyTorch, Ultralytics and Pillow.
+
 ## Tests
 
 From the repository root, with the project's `.venv`:
@@ -89,4 +95,4 @@ From the repository root, with the project's `.venv`:
 .venv/bin/python -m unittest discover -s vision/tests -t .
 ```
 
-`tests/test_vision.py` covers this package. The `…_matches_opencv` tests check that the wrapper gives what `cv2` gives.
+`tests/test_vision.py` covers this package and `tests/test_predict.py` the model run (its real run is skipped without Ultralytics). The `…_matches_opencv` tests check that the wrapper gives what `cv2` gives.

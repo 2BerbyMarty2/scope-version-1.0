@@ -14,7 +14,10 @@
 ## Misleading indicators
 
 - Image browsing scans the immediate folder for PNG, JPEG and WebP files. The native picker must confirm access each time you reopen the editor.
-- [The model loader](../client/src/data/models.ts) assigns YOLO11m a fixed 42% progress value when its weights are missing. Waiting will not complete a download.
+- Model suggestions are not saved. Changing the image, reloading or running again discards them, and dismissed ones come back on the next run.
+- A suggestion counts as already labeled only if a box of the same class nearly matches it (overlap of 0.8 or more).
+- Every run starts Python and loads the model again, so it takes a few seconds.
+- The preprocessing preview shows 16-bit grayscale images almost white.
 - Preprocessing results larger than 1600 pixels on a side are shown reduced. The size in the panel is the real one. The practice sample still uses an approximation.
 - Earlier versions of a recipe are kept in the database, but the app can only open the latest one.
 - Rotating by anything but a quarter turn makes boxes looser, because a box stays upright and grows around the turned object.

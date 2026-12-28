@@ -8,7 +8,8 @@ Reviewed against the v2 source on 2026-12-28. “Available” means the describe
 | Projects | Partial | Create, edit, search and delete projects. SQLite saves metadata and assignments across app restarts. Import browser projects explicitly. | Add project export and backups in the UI. |
 | Directories | Partial | Assign paths and confirm read access to browse images. | Persist directory grants and add output workflows. |
 | Model library | Available | Browse, filter, compare specifications and assign models. | Keep support labels in sync with runtime capabilities. |
-| Model downloads | Simulated | See local weight status and a sample progress indicator. | Implement transfer, cancellation and error reporting. |
+| Model downloads | Not built | See which models have local weights. The Download button is disabled. | Implement transfer, cancellation and error reporting. |
+| Try a model | Partial | Run a downloaded detection model on an open project image, filter by confidence, and accept boxes into labels after matching classes. | Whole folders, video and other model types. |
 | Device | Available | Review compatibility estimates, opt into diagnostics and run a speed test. | Verify hardware-specific results across platforms. |
 | Annotation | Prototype | Autosave boxes, recover interrupted edits, record empty reviews, and step through images with folder progress. | Add zoom, pan, undo, class renaming and more editing shortcuts. |
 | Preprocessing | Prototype | Configure steps and see the real Python result on a project image. Boxes follow the steps. Save steps as named recipes in the project. | [Process folders](plans/03-preprocessing.md). |

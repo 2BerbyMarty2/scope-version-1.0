@@ -13,6 +13,9 @@ import { RecipeBar } from '../../components/preprocess/RecipeBar'
 import { LabelOverlay } from '../../components/preprocess/LabelOverlay'
 import { PreprocessPanel } from '../../components/preprocess/PreprocessPanel'
 import { useProcessedImage } from '../../components/preprocess/useProcessedImage'
+import { SuggestionOverlay } from '../../components/suggest/SuggestionOverlay'
+import { SuggestionPanel } from '../../components/suggest/SuggestionPanel'
+import { useSuggestions } from '../../components/suggest/useSuggestions'
 import { computePreviewStyle, type PipelineStep } from '../../components/preprocess/types'
 import { useProject } from './useProject'
 
@@ -96,6 +99,8 @@ function AnnotationWorkspace() {
   const preview = useProcessedImage(
     tab === 'preprocess' && ready && saved ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint } : undefined, steps, boxes)
   const processed = showOriginal ? undefined : preview.processed
+  const suggestions = useSuggestions(
+    ready && saved ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint } : undefined)
   const dirty = saved
     ? JSON.stringify([classes, boxes]) !== JSON.stringify([saved.classes, saved.boxes])
     : practice && !!(classes.length || boxes.length)
@@ -229,6 +234,7 @@ function AnnotationWorkspace() {
     const created = createClass(name, classes.length)
     setClasses([...classes, created])
     setCurrentClassId(created.id)
+    return created
   }
 
   function removeClass(id: string) {
@@ -297,6 +303,7 @@ function AnnotationWorkspace() {
               onSelect={setSelectedBoxId}
               onRemove={removeBox}
               onHover={setHoveredBoxId}
+              overlay={saved && <SuggestionOverlay suggestions={suggestions} classes={classes} boxes={boxes} />}
             />
           ) : image ? (
             failedUrl === image.url
@@ -453,6 +460,16 @@ function AnnotationWorkspace() {
                   onSetCurrent={setCurrentClassId}
                   onRemove={removeClass}
                 />
+
+                {saved && <SuggestionPanel
+                  suggestions={suggestions}
+                  classes={classes}
+                  boxes={boxes}
+                  projectModelIds={project.modelIds}
+                  onAddClass={addClass}
+                  onAccept={(items) => setBoxes((current) => [...current, ...items.map((box) => createBox(box.classId, box.x, box.y, box.width, box.height))])}
+                  disabled={saving || gestureActive || loading}
+                />}
 
                 <AnnotationList
                   boxes={boxes}

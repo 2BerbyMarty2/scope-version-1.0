@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { ImageIcon } from '../icons'
 import { clamp01, type AnnotationClass, type BoxAnnotation } from './types'
 
@@ -42,6 +42,8 @@ interface AnnotationCanvasProps {
   onSelect: (id: string | null) => void
   onRemove: (id: string) => void
   onHover: (id: string | null) => void
+  // Drawn over the image, above the boxes. It must let pointer events through.
+  overlay?: ReactNode
 }
 
 // The drawing surface: click-drag on empty canvas draws a box in the current class; click an
@@ -62,6 +64,7 @@ export function AnnotationCanvas({
   onSelect,
   onRemove,
   onHover,
+  overlay,
 }: AnnotationCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const stopGesture = useRef<(() => void) | undefined>(undefined)
@@ -248,6 +251,8 @@ export function AnnotationCanvas({
           </div>
         )
       })}
+
+      {overlay}
 
       {draft && (
         <div

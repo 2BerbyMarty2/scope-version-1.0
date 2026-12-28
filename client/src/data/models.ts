@@ -64,14 +64,9 @@ for (const folder of folders) {
   }
 }
 
-// Placeholder until the server can run downloads.
-const downloading: Record<string, ModelState> = {
-  yolo11m: { status: 'downloading', progress: 42 },
-}
-
+// Downloads aren't built yet, so a model is either downloaded or available.
 function stateFor(id: string): ModelState {
-  if (downloaded.has(id)) return { status: 'downloaded' }
-  return downloading[id] ?? { status: 'available' }
+  return { status: downloaded.has(id) ? 'downloaded' : 'available' }
 }
 
 // A trained model without its own support block takes its base model's, so the two

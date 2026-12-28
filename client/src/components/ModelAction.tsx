@@ -34,9 +34,9 @@ export function ModelAction({ model }: { model: Model }) {
     )
   }
 
-  // UI only for now: clicking Download doesn't start anything yet.
+  // Downloads aren't built yet, so the button can't be used.
   return (
-    <button type="button" title="Available to download" className={btnSecondary}>
+    <button type="button" disabled title="Downloading models isn’t built yet" className={btnSecondary}>
       <DownloadIcon width={16} height={16} />
       Download
     </button>

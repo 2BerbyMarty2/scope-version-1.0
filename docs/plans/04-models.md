@@ -4,10 +4,12 @@
 
 ## 04.1 · Run one local model
 
-- [ ] Remove the simulated 42% entry in [models.ts](../../client/src/data/models.ts). Show an unavailable action until the corresponding transfer works. Keep catalog support, weight presence and runtime readiness separate.
-- [ ] Start with the existing `leaf-detection-v1` weights if the local runtime supports them. Resolve registered model and image IDs on the server. Report missing dependencies, incompatible tasks and unavailable devices before starting.
-- [ ] Run one image through a local detection worker. Return model revision, class names, confidence scores, timing and boxes mapped back to original pixels. Overlay predictions with a confidence filter. Leave stored labels untouched.
-- [ ] Keep suggestions separate from annotations. Require an explicit class mapping and acceptance action before saving any suggestion. Prevent duplicate acceptance.
+- [x] Remove the simulated 42% entry in [models.ts](../../client/src/data/models.ts). Show an unavailable action until the corresponding transfer works. Keep catalog support, weight presence and runtime readiness separate.
+- [x] Start with the existing `leaf-detection-v1` weights if the local runtime supports them. Resolve registered model and image IDs on the server. Report missing dependencies, incompatible tasks and unavailable devices before starting.
+- [x] Run one image through a local detection worker. Return model revision, class names, confidence scores, timing and boxes mapped back to original pixels. Overlay predictions with a confidence filter. Leave stored labels untouched.
+- [x] Keep suggestions separate from annotations. Require an explicit class mapping and acceptance action before saving any suggestion. Prevent duplicate acceptance.
+
+Done 2026-12-28. Boxes come back as fractions of the upright image, like saved labels, with the image's pixel size. The device is chosen automatically (Apple GPU, CUDA, else CPU).
 
 ## 04.2 · Manage model files
 

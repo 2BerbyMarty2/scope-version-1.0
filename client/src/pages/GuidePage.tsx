@@ -81,6 +81,7 @@ const topics: Topic[] = [
       ['Create a class', 'Select a project image or choose Practice on a sample. The editor shows folder progress and lets you move between images with Previous image and Next image. Under Annotate → Classes, type a name such as Leaf and press Enter. The new class becomes active.'],
       ['Draw a box', 'Choose Box. Drag from one corner of the object to the opposite corner, keeping the edges close to the object. Use a separate box for each object.'],
       ['Check the result', 'Select the box to move it or resize it using the handles. To remove a class, delete every box that uses it first.'],
+      ['Try a model', 'On a project image, open Annotate → Suggestions, pick a downloaded model and choose Run model. Lower the minimum confidence to see more boxes. Choose which of your classes each model class means, then Accept the boxes you want. Nothing is added to your labels until you accept it.'],
     ],
     note: 'Real image edits save automatically. Use Mark as reviewed (empty) for images with no objects. Return to the image in the same tab to recover interrupted edits. Practice boxes are temporary. Polygon drawing is unavailable.',
     action: 'Open Annotation & Preprocessing', path: '/annotation', project: true,

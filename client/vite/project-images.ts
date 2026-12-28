@@ -5,6 +5,7 @@ import type { Plugin } from 'vite'
 import { ImageRequestError, projectImages } from '../../server/src/ProjectImages.ts'
 import { datasetExport } from '../../server/src/DatasetExport.ts'
 import { imagePreview } from '../../server/src/ImagePreview.ts'
+import { modelInference } from '../../server/src/ModelInference.ts'
 import { ProjectError, ProjectRepository } from '../../server/src/ProjectRepository.ts'
 import type { ImageSource } from '../src/data/annotationSchema'
 import { readJson } from './projects'
@@ -14,6 +15,8 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
   const read = projectImages(projectRoot)
   const preview = imagePreview(projectRoot)
   const dataset = datasetExport(projectRoot)
+  const predict = modelInference(projectRoot)
+  let predicting = false
   let exporting = false
   let activePreviews = 0
   const grants = new Map<string, { root: string; path: string }>()
@@ -164,6 +167,33 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
         return sendJson(res, 200, value)
       } finally {
         activePreviews--
+      }
+    }
+
+    if (operation === 'predict') {
+      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to run a model.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Run models from the app.')
+      }
+      const folder = grants.get(grant)
+      if (!folder) throw new ImageRequestError(403, 'Confirm folder access again.')
+      const name = url.searchParams.get('name') ?? ''
+      const fingerprint = url.searchParams.get('fingerprint') ?? ''
+      if (!name || name.includes('\0') || name.length > 1024 || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+        throw new ImageRequestError(400, 'Invalid image request.')
+      }
+      const input = await readJson(req)
+      if (predicting) throw new ImageRequestError(503, 'A model is already running. Try again in a moment.')
+      predicting = true
+      const dropped = new AbortController()
+      res.once('close', () => dropped.abort())
+      try {
+        const value = await predict(folder.root, name, fingerprint, input, dropped.signal)
+        if (res.destroyed) return
+        if (!grants.has(grant)) throw new ImageRequestError(403, 'The directory is no longer open.')
+        return sendJson(res, 200, value)
+      } finally {
+        predicting = false
       }
     }
 

@@ -16,7 +16,7 @@ Finish the path from labeled photos to a trained model: try a model on an image,
 
 ## Before you start
 
-1. **Nothing from v2 is committed.** The last commit is the v1 snapshot. Ask the user whether to commit a baseline first. Until then, don't use git worktrees, `git stash`, `git checkout` or `git clean`: a worktree would contain the old v1 code, and the others can destroy the work.
+1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is on top of it, not committed; ask the user before committing. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
 2. **The user's own app may be running on port 5173 with their real database** (`data/.scope/projects.sqlite`). It restarts when server files change, so a half-written migration would run on real data. Ask the user to stop it before you change the tables. Use a separate database and port for your own checks (see [Testing in the browser](#testing-in-the-browser)).
 3. Read [CLAUDE.md](CLAUDE.md), then only the plan for the task at hand.
 
@@ -24,11 +24,13 @@ Finish the path from labeled photos to a trained model: try a model on an image,
 
 ### 1. Try a model on one image ([plan 04.1](docs/plans/04-models.md))
 
-- [ ] Run `leaf-detection-v1` on an open project image and show its boxes with a confidence filter. Saved labels must not change.
-- [ ] Let the user accept a suggestion into their labels, after matching the model's class to a project class.
-- [ ] Remove the fake 42% download in [models.ts](client/src/data/models.ts).
+- [x] Run `leaf-detection-v1` on an open project image and show its boxes with a confidence filter. Saved labels must not change.
+- [x] Let the user accept a suggestion into their labels, after matching the model's class to a project class.
+- [x] Remove the fake 42% download in [models.ts](client/src/data/models.ts).
 
-Follow the preview: a Python module that reads the image through `file_manager.project_images`, a runner in `server/src/`, and a route in [project-images.ts](client/vite/project-images.ts). Take the model by its id and find the weights on the server. Never accept a path from the page, because loading a `.pt` file can run code.
+Done. It follows the preview: [project_predict.py](vision/project_predict.py), [ModelInference.ts](server/src/ModelInference.ts), the `predict` route and [components/suggest](client/src/components/suggest). Weights are found by model id on the server.
+
+The original notes: a Python module that reads the image through `file_manager.project_images`, a runner in `server/src/`, and a route in [project-images.ts](client/vite/project-images.ts). Take the model by its id and find the weights on the server. Never accept a path from the page, because loading a `.pt` file can run code.
 
 ### 2. Train on an exported dataset ([plan 06.1](docs/plans/06-training.md))
 
@@ -67,7 +69,6 @@ Independent of tasks 1 to 3, except that task 1 also edits `AnnotationTab.tsx`.
 
 ## Decisions for the user
 
-- Commit a baseline now?
 - Training as a separate process now, or the Fastify move first?
 - Base weights for training. Only the leaf model's weights are in `models/`. Downloading others, such as `yolo11n.pt`, needs the user's OK, with the source and size.
 
@@ -113,6 +114,7 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 
 ## Not verified yet
 
+- Try a model: the Cancel button, a real leaf photo (the check used a street photo and a blank image), 16-bit images with a model, and the CUDA path.
 - The real folder picker with the export form, and the real "Show in folder" button. Browser checks used stand-ins.
 - Export on the user's own images, and on large sets. The largest test had 38 images.
 - Anything on Windows or Linux.
@@ -129,7 +131,7 @@ node --test server/test/*.test.ts
 for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
 ```
 
-On 2026-12-28 these passed: 71 server tests, 109 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
+On 2026-12-28 these passed: 86 server tests, 122 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
 
 ### Testing in the browser
 
