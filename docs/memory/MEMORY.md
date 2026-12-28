@@ -30,9 +30,9 @@ folder scan and local diagnostics endpoints.
 
 ## Open work
 
-Trying a model (Annotate → Suggestions) training on an export and run history work. Next is the annotation editor ([HANDOFF](../../HANDOFF.md) task 4).
+Trying a model (Annotate → Suggestions) training on an export and run history work. The editor has zoom, pan, undo and class rename. Next are the smaller gaps ([HANDOFF](../../HANDOFF.md) task 5).
 
-Annotation shows folder review progress and can navigate across thumbnail pages. Zoom, pan and undo still need work.
+Annotation shows folder review progress and can navigate across thumbnail pages.
 Graph flows are also temporary. The [eight plans](../plans/README.md)
 cover the workflow through training and run comparison, plus a project restructure. Phase 01 now reads real images through the Python file manager with Vite.
 [Phase 01.2](../plans/01-project-images.md) tracks durable directory grants. Project storage and metadata are implemented.

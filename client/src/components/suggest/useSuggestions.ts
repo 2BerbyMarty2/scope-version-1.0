@@ -15,12 +15,13 @@ interface ImageState {
   busy: boolean
   error?: string
   prediction?: Prediction
-  accepted: ReadonlySet<number>
+  // Suggestion id to the id of the box it became.
+  accepted: ReadonlyMap<number, string>
   dismissed: ReadonlySet<number>
   hoveredId: number | null
 }
 
-const EMPTY: ImageState = { busy: false, accepted: new Set(), dismissed: new Set(), hoveredId: null }
+const EMPTY: ImageState = { busy: false, accepted: new Map(), dismissed: new Set(), hoveredId: null }
 
 // Runs a local model on the open image and holds what it suggested. Nothing here touches the labels.
 // The threshold, the chosen model and the class choices are kept from one image to the next.
@@ -74,8 +75,8 @@ export function useSuggestions(source: SuggestionSource | undefined) {
     setState(EMPTY)
   }, [])
 
-  const markAccepted = useCallback((ids: number[]) => {
-    setState((previous) => ({ ...previous, accepted: new Set([...previous.accepted, ...ids]), hoveredId: null }))
+  const markAccepted = useCallback((entries: [number, string][]) => {
+    setState((previous) => ({ ...previous, accepted: new Map([...previous.accepted, ...entries]), hoveredId: null }))
   }, [])
 
   const dismiss = useCallback((id: number) => {

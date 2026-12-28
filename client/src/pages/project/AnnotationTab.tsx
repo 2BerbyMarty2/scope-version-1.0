@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { readAnnotationDraft, writeAnnotationDraft, type AnnotationDraft } from '../../components/annotate/annotationDraft'
 import { AnnotationCanvas } from '../../components/annotate/AnnotationCanvas'
+import { boxHistory, emptyHistory } from '../../components/annotate/boxHistory'
+import { shortcutBlocked } from '../../components/annotate/shortcuts'
+import { FIT, type View } from '../../components/annotate/viewMath'
+import { toolButton, ZoomViewport } from '../../components/annotate/ZoomViewport'
 import { AnnotationList } from '../../components/annotate/AnnotationList'
 import { ClassesPanel } from '../../components/annotate/ClassesPanel'
 import { createBox, createClass, type AnnotationClass, type BoxAnnotation } from '../../components/annotate/types'
@@ -71,7 +75,7 @@ function AnnotationWorkspace() {
   const [recovered, setRecovered] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const [loadedUrl, setLoadedUrl] = useState('')
+  const [loaded, setLoaded] = useState<{ url: string; width: number; height: number }>()
   const [failedUrl, setFailedUrl] = useState('')
   const [practice, setPractice] = useState(false)
   const [steps, setSteps] = useState<PipelineStep[]>([])
@@ -79,7 +83,10 @@ function AnnotationWorkspace() {
   const [showOriginal, setShowOriginal] = useState(false)
   const [showBoxes, setShowBoxes] = useState(true)
   const [classes, setClasses] = useState<AnnotationClass[]>([])
-  const [boxes, setBoxes] = useState<BoxAnnotation[]>([])
+  const [history, dispatch] = useReducer(boxHistory, emptyHistory)
+  const boxes = history.boxes
+  // Shared by the Annotate and Preprocess views, and reset for every image.
+  const [view, setView] = useState<View>(FIT)
   const [currentClassId, setCurrentClassId] = useState<string | null>(null)
   const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null)
   const [hoveredBoxId, setHoveredBoxId] = useState<string | null>(null)
@@ -95,7 +102,8 @@ function AnnotationWorkspace() {
     name: selection.name,
     url: imageUrl('image', { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint }),
   }
-  const ready = image && image.url === loadedUrl && image.url !== failedUrl
+  const ready = image && image.url === loaded?.url && image.url !== failedUrl
+  const editable = tab === 'annotate' && (ready || practice) && !heldDraft
   const preview = useProcessedImage(
     tab === 'preprocess' && ready && saved ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint } : undefined, steps, boxes)
   const processed = showOriginal ? undefined : preview.processed
@@ -110,7 +118,7 @@ function AnnotationWorkspace() {
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    setLoadedUrl('')
+    setLoaded(undefined)
     setFailedUrl('')
     setSaved(undefined)
     setHeldDraft(undefined)
@@ -129,7 +137,7 @@ function AnnotationWorkspace() {
       if (draft && !restorable && (!sameContent || draft.fingerprint !== record.fingerprint)) setHeldDraft(draft)
       const content = restorable ? draft : record
       setClasses(content.classes)
-      setBoxes(content.boxes)
+      dispatch({ type: 'reset', boxes: content.boxes })
       setCurrentClassId(content.classes[0]?.id ?? null)
     }).catch((failure: unknown) => {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Could not open annotations.')
@@ -169,10 +177,26 @@ function AnnotationWorkspace() {
     }
   }, [dirty, draftKey, draftStored])
 
+  // Undo and redo, while the boxes can be edited.
+  useEffect(() => {
+    if (!editable) return
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || shortcutBlocked(event.target)) return
+      const key = event.key.toLowerCase()
+      const type = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' && event.ctrlKey ? 'redo' : undefined
+      if (!type) return
+      event.preventDefault()
+      dispatch({ type })
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [editable])
+
   function closeImage() {
     if (savingRef.current) return false
     if (dirty && (!draftKey || !draftStored) && !window.confirm('Discard unsaved annotation changes?')) return false
-    setBoxes([])
+    dispatch({ type: 'reset', boxes: [] })
+    setView(FIT)
     setClasses([])
     setCurrentClassId(null)
     setSaved(undefined)
@@ -239,22 +263,36 @@ function AnnotationWorkspace() {
 
   function removeClass(id: string) {
     setClasses(classes.filter((c) => c.id !== id))
+    dispatch({ type: 'removeClass', classId: id })
     if (currentClassId === id) setCurrentClassId(null)
+  }
+
+  function renameClass(id: string, name: string) {
+    setClasses(classes.map((c) => (c.id === id ? { ...c, name } : c)))
+  }
+
+  function editBoxes(update: (current: BoxAnnotation[]) => BoxAnnotation[]) {
+    dispatch({ type: 'edit', update })
+  }
+
+  function changeGesture(active: boolean) {
+    setGestureActive(active)
+    dispatch({ type: active ? 'begin' : 'end' })
   }
 
   function addBox(x: number, y: number, width: number, height: number) {
     if (!currentClassId) return
     const box = createBox(currentClassId, x, y, width, height)
-    setBoxes([...boxes, box])
+    editBoxes((current) => [...current, box])
     setSelectedBoxId(box.id)
   }
 
   function updateBox(id: string, patch: Partial<Pick<BoxAnnotation, 'x' | 'y' | 'width' | 'height'>>) {
-    setBoxes(boxes.map((b) => (b.id === id ? { ...b, ...patch } : b)))
+    editBoxes((current) => current.map((b) => (b.id === id ? { ...b, ...patch } : b)))
   }
 
   function removeBox(id: string) {
-    setBoxes(boxes.filter((b) => b.id !== id))
+    editBoxes((current) => current.filter((b) => b.id !== id))
     if (selectedBoxId === id) setSelectedBoxId(null)
     if (hoveredBoxId === id) setHoveredBoxId(null)
   }
@@ -287,11 +325,21 @@ function AnnotationWorkspace() {
 
       <section className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         <div className="flex min-h-48 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-line bg-panel p-4">
-          {tab === 'annotate' && (ready || practice) && !heldDraft ? (
+          {editable ? (
             <AnnotationCanvas
               key={image?.url ?? 'sample'}
-              image={image}
-              onGestureChange={setGestureActive}
+              image={image && loaded && { ...image, width: loaded.width, height: loaded.height }}
+              view={view}
+              onViewChange={setView}
+              toolbar={
+                <div role="group" aria-label="History" className="flex items-center gap-1">
+                  <button type="button" className={toolButton} title="Undo (Ctrl/Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z"
+                    disabled={!history.past.length || gestureActive} onClick={() => dispatch({ type: 'undo' })}>Undo</button>
+                  <button type="button" className={toolButton} title="Redo (Shift+Ctrl/Cmd+Z or Ctrl+Y)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+                    disabled={!history.future.length || gestureActive} onClick={() => dispatch({ type: 'redo' })}>Redo</button>
+                </div>
+              }
+              onGestureChange={changeGesture}
               onImageError={image ? () => setFailedUrl(image.url) : undefined}
               boxes={boxes}
               classes={classes}
@@ -305,18 +353,19 @@ function AnnotationWorkspace() {
               onHover={setHoveredBoxId}
               overlay={saved && <SuggestionOverlay suggestions={suggestions} classes={classes} boxes={boxes} />}
             />
+          ) : image && ready && tab === 'preprocess' && loaded ? (
+            <ZoomViewport view={view} onViewChange={setView} size={processed ?? loaded}>
+              <img src={processed?.url ?? image.url} alt={processed ? `${image.name} after preprocessing` : image.name}
+                onError={processed ? undefined : () => setFailedUrl(image.url)} draggable={false} className="absolute inset-0 size-full" />
+              {showBoxes && !heldDraft && <LabelOverlay boxes={processed?.boxes ?? boxes} classes={classes} />}
+            </ZoomViewport>
           ) : image ? (
             failedUrl === image.url
               ? <p role="alert" className="text-sm text-danger-soft">Could not open {image.name}. Choose another image or confirm folder access again.</p>
-              : <div className="relative flex max-w-full flex-col items-center">
-                  <img key={image.url} src={image.url} alt={image.name} hidden={!!processed}
-                    onLoad={() => setLoadedUrl(image.url)} onError={() => setFailedUrl(image.url)}
-                    className="max-h-[70vh] max-w-full object-contain" />
-                  {processed && <img src={processed.url} alt={`${image.name} after preprocessing`}
-                    className="block max-h-[70vh] max-w-full object-contain" />}
-                  {tab === 'preprocess' && ready && showBoxes && !heldDraft &&
-                    <LabelOverlay boxes={processed?.boxes ?? boxes} classes={classes} />}
-                </div>
+              : <img key={image.url} src={image.url} alt={image.name}
+                  onLoad={(e) => setLoaded({ url: image.url, width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+                  onError={() => setFailedUrl(image.url)}
+                  className="max-h-[70vh] max-w-full object-contain" />
           ) : selection ? (
             <p className="text-sm text-muted">{loading ? 'Loading image and annotations…' : 'Image unavailable. Retry or select another image.'}</p>
           ) : practice ? (
@@ -459,6 +508,7 @@ function AnnotationWorkspace() {
                   onAdd={addClass}
                   onSetCurrent={setCurrentClassId}
                   onRemove={removeClass}
+                  onRename={renameClass}
                 />
 
                 {saved && <SuggestionPanel
@@ -467,7 +517,11 @@ function AnnotationWorkspace() {
                   boxes={boxes}
                   projectModelIds={project.modelIds}
                   onAddClass={addClass}
-                  onAccept={(items) => setBoxes((current) => [...current, ...items.map((box) => createBox(box.classId, box.x, box.y, box.width, box.height))])}
+                  onAccept={(items) => {
+                    const added = items.map((box) => createBox(box.classId, box.x, box.y, box.width, box.height))
+                    editBoxes((current) => [...current, ...added])
+                    return added.map((box) => box.id)
+                  }}
                   disabled={saving || gestureActive || loading}
                 />}
 

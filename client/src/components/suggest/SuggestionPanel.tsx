@@ -4,7 +4,7 @@ import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { AnnotationClass, BoxAnnotation } from '../annotate/types'
 import { CloseIcon, PlusIcon } from '../icons'
 import {
-  acceptSuggestions, isAlreadyLabeled, MAX_THRESHOLD, MIN_THRESHOLD, resolveMapping,
+  acceptedOnImage, acceptSuggestions, isAlreadyLabeled, MAX_THRESHOLD, MIN_THRESHOLD, resolveMapping,
   visibleSuggestions, type AcceptedBox, type Suggestion,
 } from './suggestions'
 import type { Suggestions } from './useSuggestions'
@@ -18,7 +18,8 @@ interface SuggestionPanelProps {
   boxes: BoxAnnotation[]
   projectModelIds: string[]
   onAddClass: (name: string) => AnnotationClass
-  onAccept: (items: AcceptedBox[]) => void
+  // Returns the ids of the boxes it added, in the same order.
+  onAccept: (items: AcceptedBox[]) => string[]
   // While the labels can't be changed (saving, drawing).
   disabled: boolean
 }
@@ -39,15 +40,15 @@ export function SuggestionPanel({ suggestions, classes, boxes, projectModelIds, 
   const modelName = (value: string) => models.find((model) => model.id === value)?.name ?? value
 
   const mapping = resolveMapping(prediction?.classes ?? [], classes, chosen)
-  const visible = visibleSuggestions(prediction, threshold, accepted, dismissed)
+  const visible = visibleSuggestions(prediction, threshold, acceptedOnImage(accepted, boxes), dismissed)
   const found = [...new Map(visible.map((entry) => [entry.classIndex, entry.className]))]
   const batch = acceptSuggestions(visible, mapping, boxes)
 
   function accept(list: Suggestion[]) {
     const { ids, items } = acceptSuggestions(list, mapping, boxes)
     if (disabled || !items.length) return
-    suggestions.markAccepted(ids)
-    onAccept(items)
+    const added = onAccept(items)
+    suggestions.markAccepted(ids.map((suggestionId, index) => [suggestionId, added[index]!]))
     // The button that was pressed is gone.
     headingRef.current?.focus()
   }

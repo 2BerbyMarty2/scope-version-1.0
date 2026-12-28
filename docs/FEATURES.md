@@ -11,7 +11,7 @@ Reviewed against the v2 source on 2026-12-28. “Available” means the describe
 | Model downloads | Not built | See which models have local weights. The Download button is disabled. | Implement transfer, cancellation and error reporting. |
 | Try a model | Partial | Run a downloaded detection model on an open project image, filter by confidence, and accept boxes into labels after matching classes. | Whole folders, video and other model types. |
 | Device | Available | Review compatibility estimates, opt into diagnostics and run a speed test. | Verify hardware-specific results across platforms. |
-| Annotation | Prototype | Autosave boxes, recover interrupted edits, record empty reviews, and step through images with folder progress. | Add zoom, pan, undo, class renaming and more editing shortcuts. |
+| Annotation | Prototype | Autosave boxes, recover interrupted edits, record empty reviews, zoom and pan, undo and redo, rename classes, and step through images with folder progress. | Polygons. |
 | Preprocessing | Prototype | Configure steps and see the real Python result on a project image. Boxes follow the steps. Save steps as named recipes in the project. | [Process folders](plans/03-preprocessing.md). |
 | Dataset export | Partial | Save reviewed images and boxes as a versioned YOLO dataset from Overview, with a repeatable split and an optional recipe. See earlier exports and open their folders. | [Select an export for training](plans/06-training.md). |
 | Graph | Prototype | Build and edit flows in memory. | Save flows and define execution behavior. |

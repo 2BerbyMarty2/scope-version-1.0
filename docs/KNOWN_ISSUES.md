@@ -19,6 +19,8 @@
 - Every run starts Python and loads the model again, so it takes a few seconds.
 - The preprocessing preview shows 16-bit grayscale images almost white.
 - A stopped training run cannot be resumed.
+- Removing the last box, by deleting or undoing, is saved only after you choose "Mark as reviewed (empty)". Until then the saved image keeps that box.
+- Undo does not cover adding or renaming a class.
 - A model added from History can't be renamed or deleted in the app. Delete its folder in `models/` by hand.
 - In a built app (`vite preview`), a model added from History appears only after a rebuild.
 - Deleting a project leaves its run folders in `data/.scope/runs`. No screen deletes old runs, and each keeps a copy of its base weights.

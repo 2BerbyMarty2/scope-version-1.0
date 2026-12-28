@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  acceptSuggestions, iou, isAlreadyLabeled, listSuggestions, resolveMapping, visibleSuggestions,
+  acceptedOnImage, acceptSuggestions, iou, isAlreadyLabeled, listSuggestions, resolveMapping, visibleSuggestions,
 } from '../../client/src/components/suggest/suggestions.ts'
 import type { Prediction } from '../../client/src/data/predictionSchema.ts'
 
@@ -75,5 +75,12 @@ describe('accepting', () => {
   it('takes one of two suggestions for the same thing', () => {
     const doubled = listSuggestions({ ...PREDICTION, boxes: [PREDICTION.boxes[0], { ...PREDICTION.boxes[0], classIndex: 1 }] })
     assert.deepEqual(acceptSuggestions(doubled, { 0: 'p', 1: 'p' }, []).ids, [0])
+  })
+})
+
+describe('acceptedOnImage', () => {
+  it('keeps a suggestion hidden only while its box is on the image', () => {
+    const accepted = new Map([[0, 'a'], [1, 'b']])
+    assert.deepEqual([...acceptedOnImage(accepted, [{ id: 'b' }])], [1])
   })
 })

@@ -1,5 +1,5 @@
 import type { AnnotationClass, BoxAnnotation } from '../annotate/types'
-import { isAlreadyLabeled, resolveMapping, visibleSuggestions } from './suggestions'
+import { acceptedOnImage, isAlreadyLabeled, resolveMapping, visibleSuggestions } from './suggestions'
 import type { Suggestions } from './useSuggestions'
 
 // Suggested boxes drawn dashed over the picture, for looking at only. The parent must be `relative`
@@ -12,7 +12,7 @@ export function SuggestionOverlay({ suggestions, classes, boxes }: {
   const { prediction, threshold, accepted, dismissed, chosen, hoveredId } = suggestions
   if (!prediction) return null
   const mapping = resolveMapping(prediction.classes, classes, chosen)
-  return visibleSuggestions(prediction, threshold, accepted, dismissed).map((entry) => {
+  return visibleSuggestions(prediction, threshold, acceptedOnImage(accepted, boxes), dismissed).map((entry) => {
     const hovered = entry.id === hoveredId
     if (!hovered && isAlreadyLabeled(entry, mapping, boxes)) return null
     const target = classes.find((item) => item.id === mapping[entry.classIndex])

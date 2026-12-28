@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ImageIcon } from '../icons'
 import { clamp01, type AnnotationClass, type BoxAnnotation } from './types'
+import { moveBox, resizeBox, type View } from './viewMath'
+import { ZoomViewport } from './ZoomViewport'
 
-// Below this fraction of the canvas, a drag is treated as a stray click, not a drawn box.
+// Below this fraction of what is on screen, a drag is treated as a stray click, not a drawn box.
 const MIN_SIZE = 0.02
 
 const HANDLES = ['nw', 'ne', 'sw', 'se'] as const
@@ -29,7 +31,10 @@ interface Draft {
 }
 
 interface AnnotationCanvasProps {
-  image?: { url: string; name: string }
+  image?: { url: string; name: string; width: number; height: number }
+  view: View
+  onViewChange: Dispatch<SetStateAction<View>>
+  toolbar?: ReactNode
   boxes: BoxAnnotation[]
   classes: AnnotationClass[]
   currentClassId: string | null
@@ -49,9 +54,12 @@ interface AnnotationCanvasProps {
 // The drawing surface: click-drag on empty canvas draws a box in the current class; click an
 // existing box to select it (corner handles to resize, drag its body to move); Delete/Backspace
 // removes the selection, Escape or an empty-canvas click clears it. Box positions are fractions
-// of the canvas's own size, so they stay put regardless of how large it renders.
+// of the image, measured on the zoomed layer, so they are the same at any size, zoom and pan.
 export function AnnotationCanvas({
   image,
+  view,
+  onViewChange,
+  toolbar,
   boxes,
   classes,
   currentClassId,
@@ -135,7 +143,7 @@ export function AnnotationCanvas({
       setDraft(next)
     }
     trackPointer(e, onPointerMove, (completed) => {
-      if (completed && next.width > MIN_SIZE && next.height > MIN_SIZE) onAdd(next.x, next.y, next.width, next.height)
+      if (completed && next.width > MIN_SIZE / view.zoom && next.height > MIN_SIZE / view.zoom) onAdd(next.x, next.y, next.width, next.height)
       else onSelect(null)
       setDraft(null)
     })
@@ -146,14 +154,10 @@ export function AnnotationCanvas({
     if (!e.isPrimary || e.button !== 0) return
     onSelect(box.id)
     const start = fractionAt(e.clientX, e.clientY)
-    const origin = { x: box.x, y: box.y }
 
     function onPointerMove(ev: PointerEvent) {
       const at = fractionAt(ev.clientX, ev.clientY)
-      onUpdate(box.id, {
-        x: clamp01(Math.min(origin.x + (at.x - start.x), 1 - box.width)),
-        y: clamp01(Math.min(origin.y + (at.y - start.y), 1 - box.height)),
-      })
+      onUpdate(box.id, moveBox(box, at.x - start.x, at.y - start.y))
     }
     trackPointer(e, onPointerMove)
   }
@@ -163,60 +167,42 @@ export function AnnotationCanvas({
     if (!e.isPrimary || e.button !== 0) return
     onSelect(box.id)
     const start = fractionAt(e.clientX, e.clientY)
-    const origin = { x: box.x, y: box.y, width: box.width, height: box.height }
 
     function onPointerMove(ev: PointerEvent) {
       const at = fractionAt(ev.clientX, ev.clientY)
-      const dx = at.x - start.x
-      const dy = at.y - start.y
-      let { x, y, width, height } = origin
-      if (handle.includes('w')) {
-        width = origin.width - dx
-        x = origin.x + dx
-      }
-      if (handle.includes('e')) width = origin.width + dx
-      if (handle.includes('n')) {
-        height = origin.height - dy
-        y = origin.y + dy
-      }
-      if (handle.includes('s')) height = origin.height + dy
-      if (width < MIN_SIZE || height < MIN_SIZE) return
-      onUpdate(box.id, {
-        x: clamp01(x),
-        y: clamp01(y),
-        width: Math.min(width, 1 - Math.max(x, 0)),
-        height: Math.min(height, 1 - Math.max(y, 0)),
-      })
+      onUpdate(box.id, resizeBox(box, handle, at.x - start.x, at.y - start.y, MIN_SIZE / view.zoom))
     }
     trackPointer(e, onPointerMove)
   }
 
   return (
-    <div
-      ref={containerRef}
-      onPointerDown={startDraw}
-      onClick={(e) => {
-        if (e.target === containerRef.current) onSelect(null)
+    <ZoomViewport
+      view={view}
+      onViewChange={onViewChange}
+      size={image ?? { width: 672, height: 504 }}
+      toolbar={toolbar}
+      className="touch-none"
+      layerRef={containerRef}
+      layerProps={{
+        onPointerDown: startDraw,
+        onClick: (e) => {
+          if (e.target === containerRef.current) onSelect(null)
+        },
+        className: `flex flex-col items-center justify-center gap-2 ${currentClassId ? 'cursor-crosshair' : ''}`,
       }}
-      className={`relative flex max-w-full touch-none select-none flex-col items-center justify-center gap-2 overflow-hidden rounded-md bg-field ${
-        image ? '' : 'aspect-[4/3] w-full max-w-2xl'
-      } ${
-        currentClassId ? 'cursor-crosshair' : ''
-      }`}
+      fixed={!currentClassId && (
+        <p className="pointer-events-none absolute inset-x-6 bottom-3 text-center text-xs text-faint">
+          Add or select a class to start drawing boxes.
+        </p>
+      )}
     >
       {image ? (
-        <img src={image.url} alt={image.name} onError={onImageError} draggable={false} className="pointer-events-none block max-h-[70vh] max-w-full object-contain" />
+        <img src={image.url} alt={image.name} onError={onImageError} draggable={false} className="pointer-events-none absolute inset-0 size-full" />
       ) : (
         <>
           <ImageIcon width={40} height={40} className="pointer-events-none text-faint" />
           <p className="pointer-events-none text-sm text-faint">Sample image</p>
         </>
-      )}
-
-      {!currentClassId && (
-        <p className="pointer-events-none absolute inset-x-6 bottom-3 text-center text-xs text-faint">
-          Add or select a class to start drawing boxes.
-        </p>
       )}
 
       {boxes.map((box) => {
@@ -265,6 +251,6 @@ export function AnnotationCanvas({
           className="pointer-events-none absolute rounded-[2px] border-2 border-dashed border-accent-soft bg-accent/10"
         />
       )}
-    </div>
+    </ZoomViewport>
   )
 }

@@ -8,7 +8,7 @@
 - [x] Match every editor step to `apply_pipeline`. `toPipeline` in the operation definitions converts the settings, and [a contract test](../../server/test/preprocess.contract.test.ts) runs each step with its defaults and limits.
 - [x] Send the image name, content fingerprint and ordered enabled steps to a bounded [Python command](../../vision/project_preview.py). Validate inputs against supported operations and call `apply_pipeline`. Convert OpenCV color order once at the display boundary.
 - [x] Switch between the original and processed image. Debounce edits, cancel stale runs and identify a failing step without losing the recipe.
-- [ ] Match zoom between the two views once the editor has [zoom](02-annotation.md).
+- [x] Match zoom between the two views once the editor has [zoom](02-annotation.md).
 
 ## 03.2 · Save recipes and protect labels
 

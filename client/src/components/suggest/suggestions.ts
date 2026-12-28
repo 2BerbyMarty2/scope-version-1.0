@@ -54,6 +54,12 @@ export function isAlreadyLabeled(suggestion: PredictedBox, mapping: Mapping, box
   return classId !== undefined && boxes.some((box) => sameBox({ ...suggestion, classId }, box))
 }
 
+// The accepted suggestions whose box is still on the image, so undoing or deleting it brings the suggestion back.
+export function acceptedOnImage(accepted: ReadonlyMap<number, string>, boxes: { id: string }[]) {
+  const present = new Set(boxes.map((box) => box.id))
+  return new Set([...accepted].filter(([, boxId]) => present.has(boxId)).map(([id]) => id))
+}
+
 // The suggestions to show: confident enough, and neither accepted nor dismissed. Highest confidence first.
 export function visibleSuggestions(
   prediction: Prediction | undefined, threshold: number,

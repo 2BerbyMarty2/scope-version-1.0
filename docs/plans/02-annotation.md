@@ -5,7 +5,7 @@
 ## 02.1 · Define saved labels
 
 - [x] Keep a project class list with stable ID, name, color and display order. Prevent deletion while any image references the class.
-- [ ] Add class renaming to the editor. Keep the ID so existing boxes follow the new name.
+- [x] Add class renaming to the editor. Keep the ID so existing boxes follow the new name.
 - [x] Save one record per project and image with source revision, oriented width and height, edit revision, review state and boxes. Distinguish unreviewed photos from confirmed empty photos.
 - [x] Store fractional top-left x, y, width and height relative to the displayed image pixels. Exclude letterbox margins. Validate finite coordinates, positive area, bounds and class membership on save.
 - [x] Save changes in a transaction with the expected revision. On a stale revision, keep the local draft and offer reload or recovery. Never silently overwrite another tab’s changes.
@@ -17,7 +17,7 @@
 - [x] Show saving and saved status. Keep edits available to retry when saving fails. Warn before departure if the browser cannot keep a recovery draft.
 - [x] Recover unsaved drafts after a server restart, reload or browser history navigation in the same tab. Offer a download if the saved annotations or source changed.
 - [x] Show reviewed and remaining counts for the confirmed folder. Add previous and next image controls that cross thumbnail pages. Older reviews without a file revision and files that have changed need to be opened again before they count.
-- [ ] Add zoom, pan, undo and redo. Keep undo history scoped to the current image. Ignore shortcuts while typing.
+- [x] Add zoom, pan, undo and redo. Keep undo history scoped to the current image. Ignore shortcuts while typing.
 
 ## Acceptance
 
