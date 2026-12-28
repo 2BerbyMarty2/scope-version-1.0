@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "order": 17,
+  "id": "ssd300-vgg16",
+  "name": "SSD300 (VGG-16)",
+  "type": "detection",
+  "description": "Pre-trained · Single-shot",
+  "size": "136.0 MB",
+  "family": "SSD",
+  "support": {
+    "status": "unsupported",
+    "reason": "This model needs a torchvision (PyTorch) runtime; only Ultralytics YOLO models have an object detection pipeline for now."
+  },
+  "details": {
+    "summary": "A single-shot detector working on 300×300 images: fast, but weaker on small objects.",
+    "architecture": "SSD300, VGG-16",
+    "parameters": "35.6M",
+    "inputSize": "300 × 300",
+    "format": ".pth (PyTorch)",
+    "classes": "91 (COCO)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Box AP (COCO)",
+      "value": "25.1"
+    }
+  },
+  "about": {
+    "overview": [
+      "SSD (Single Shot MultiBox Detector) predicts boxes and classes directly from several feature maps at once, with no separate proposal step (Liu et al., 2015).",
+      "This is the 300×300 version with a VGG-16 backbone: 25.1 box AP on COCO at 34.86 GFLOPS."
+    ],
+    "bestFor": [
+      "Moderate compute budgets",
+      "Understanding single-shot detectors"
+    ],
+    "strengths": [
+      "Much cheaper than the ResNet-50 detectors here (34.86 vs 128 to 152 GFLOPS)",
+      "A single pass and a simple design"
+    ],
+    "limitations": [
+      "Lower accuracy: 25.1 box AP",
+      "A fixed 300×300 input tends to hurt small objects",
+      "The VGG-16 backbone is bulky: 136.0 MB",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2015,
+    "authors": "Wei Liu, Dragomir Anguelov, Dumitru Erhan et al.",
+    "trainedOn": "COCO",
+    "paper": {
+      "label": "SSD: Single Shot MultiBox Detector",
+      "url": "https://arxiv.org/abs/1512.02325"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "GFLOPS",
+      "value": "34.86"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (box AP on COCO, parameters, GFLOPS) and its weights metadata (file size), for the COCO_V1 weights. torchvision marks its detection module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/ssd.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/detection/ssd.py"
+    }
+  ]
+}

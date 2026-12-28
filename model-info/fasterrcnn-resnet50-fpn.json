@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "order": 15,
+  "id": "fasterrcnn-resnet50-fpn",
+  "name": "Faster R-CNN (ResNet-50 FPN)",
+  "type": "detection",
+  "description": "Pre-trained · Two-stage",
+  "size": "159.7 MB",
+  "family": "Faster R-CNN",
+  "support": {
+    "status": "unsupported",
+    "reason": "This model needs a torchvision (PyTorch) runtime; only Ultralytics YOLO models have an object detection pipeline for now."
+  },
+  "details": {
+    "summary": "A two-stage detector: it proposes regions, then classifies and refines each one. Slower than YOLO, but a classic, accurate baseline.",
+    "architecture": "Faster R-CNN, ResNet-50 FPN",
+    "parameters": "41.8M",
+    "inputSize": "Variable (short side 800)",
+    "format": ".pth (PyTorch)",
+    "classes": "91 (COCO)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Box AP (COCO)",
+      "value": "37.0"
+    }
+  },
+  "about": {
+    "overview": [
+      "Faster R-CNN is a two-stage detector: a Region Proposal Network first suggests where objects might be, then a second stage classifies each region and refines its box (Ren, He, Girshick and Sun, 2015).",
+      "This version uses a ResNet-50 backbone with a Feature Pyramid Network (FPN) so it can find objects at several scales. It scores 37.0 box AP on COCO at 134.38 GFLOPS."
+    ],
+    "bestFor": [
+      "A strong, well-known baseline to compare against",
+      "Accuracy over speed"
+    ],
+    "strengths": [
+      "A classic, well-understood and widely used design",
+      "Multi-scale features (FPN) help with objects of very different sizes"
+    ],
+    "limitations": [
+      "Heavy: 134.38 GFLOPS per image, while YOLO11n gets 39.5 mAP with 6.5 GFLOPs (each figure uses its own source's input size)",
+      "torchvision's newer Faster R-CNN V2 scores 46.7 box AP, but at 280.37 GFLOPS",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2015,
+    "authors": "Shaoqing Ren, Kaiming He, Ross Girshick, Jian Sun",
+    "trainedOn": "COCO",
+    "paper": {
+      "label": "Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks",
+      "url": "https://arxiv.org/abs/1506.01497"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "GFLOPS",
+      "value": "134.38"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (box AP on COCO, parameters, GFLOPS) and its weights metadata (file size), for the COCO_V1 weights. torchvision marks its detection module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/faster_rcnn.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/detection/faster_rcnn.py"
+    }
+  ]
+}

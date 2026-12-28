@@ -1,0 +1,219 @@
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon } from '../components/icons'
+import { useFocusHeading } from '../hooks/useFocusHeading'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { useProjectsStore } from '../store/projects'
+import { btnPrimary, inputField } from '../styles'
+
+interface Topic {
+  id: string
+  label: string
+  title: string
+  intro: string
+  steps: [string, string][]
+  note: string
+  action: string
+  path: string
+  project?: boolean
+}
+
+const topics: Topic[] = [
+  {
+    id: 'start', label: 'Getting started', title: 'Take a tour of S.C.O.P.E.',
+    intro: 'Use S.C.O.P.E. to organize a computer vision project, explore models and practice labeling images. Try this short tour with a sample project.',
+    steps: [
+      ['Open a project', 'In Projects, choose Tea leaf detection if it’s available, or pick another project. Overview shows the models and folders assigned to it.'],
+      ['Explore a model', 'Select a model in Overview to see what it recognizes, how large it is and which tasks it supports. Open Device to check how it might run on your computer.'],
+      ['Try labeling', 'Return to Projects, open the project and choose Annotation & Preprocessing in the sidebar. Choose Practice on a sample, add a class and drag a box.'],
+    ],
+    note: 'Use the links in this guide to open the app in a separate tab. You can keep these instructions open while you practice.',
+    action: 'Open Projects', path: '/',
+  },
+  {
+    id: 'projects', label: 'Projects', title: 'Set up a project',
+    intro: 'A project groups the models and folders you want to use together. For example, a leaf detection project might have a folder of photos and a model that finds leaves.',
+    steps: [
+      ['Create a workspace', 'Choose New project, enter a unique name and select Create project. You can assign models and directories later.'],
+      ['Choose models', 'Open the project, choose Assign models in Overview and select the models you want to compare. Save your selection.'],
+      ['Find your way around', 'Expand the sidebar using the button at the bottom to see the tool names. On a small screen, scroll the row of tabs sideways. Use Back to projects to return to the main menu.'],
+    ],
+    note: 'Names, descriptions, purposes, tags and assignments are saved to the local project database. If you used an earlier version, choose Review browser import on Projects.',
+    action: 'Open Projects', path: '/',
+  },
+  {
+    id: 'directories', label: 'Directories', title: 'Choose input and output folders',
+    intro: 'A directory is a folder on your computer. Assigning one tells the project where you intend to read images or save results.',
+    steps: [
+      ['Enter a folder path', 'In Overview, choose Assign directories. Enter a full path such as ~/Pictures/leaves.'],
+      ['Choose access', 'Use Read from for source images, Save to for results or Read & save for both. Add the directory and save your changes.'],
+      ['Check the Images menu', 'Open Annotation & Preprocessing and choose Images. Choose a readable directory and use Confirm folder access to select the matching path in the system picker.'],
+    ],
+    note: 'The browser shows PNG, JPEG and WebP images in the selected folder. Confirm access again when you reopen the editor. Originals stay untouched.',
+    action: 'Open Overview', path: '', project: true,
+  },
+  {
+    id: 'models', label: 'Models', title: 'Find a model for your task',
+    intro: 'A model learns patterns from examples. Start by deciding what answer you need from each image.',
+    steps: [
+      ['Pick a task', 'Open Filters. Object detection draws boxes around objects, segmentation marks their pixels and classification assigns a label to the whole image.'],
+      ['Compare candidates', 'Choose a model and read its support status, strengths and limitations. Compare accuracy figures only when the task, dataset and metric match.'],
+      ['Assign a model', 'Under Used by, select Assign to project. Open the project’s Overview to check that the model appears.'],
+    ],
+    note: 'Downloaded means a weights file is present. Check support separately. The download controls are a preview, including the fixed 42% indicator for YOLO11m.',
+    action: 'Browse Models', path: '/models',
+  },
+  {
+    id: 'device', label: 'Device', title: 'Check your computer’s capabilities',
+    intro: 'Device estimates whether your computer can run a model. Running an existing model to make predictions usually needs less memory than training one.',
+    steps: [
+      ['Choose your operating system', 'The tab marked “this computer” shows live readings. The other tabs provide setup instructions for those systems.'],
+      ['Review optional checks', 'Read which commands the detailed report would run before allowing it. Run speed test separately if you want a performance estimate. It can briefly put your computer under load.'],
+      ['Read the compatibility report', 'Select a model under Compatibility. Check memory, speed, training requirements and runtime support. An unknown reading means the app needs more information.'],
+    ],
+    note: 'These results are estimates. A browser speed test measures general computing performance when a real model test is unavailable.',
+    action: 'Open Device', path: '/device',
+  },
+  {
+    id: 'annotation', label: 'Annotation', title: 'Draw your first bounding box',
+    intro: 'An annotation tells a model what an object is and where it appears. A class is the name of the object type. A bounding box marks its location.',
+    steps: [
+      ['Create a class', 'Select a project image or choose Practice on a sample. The editor shows folder progress and lets you move between images with Previous image and Next image. Under Annotate → Classes, type a name such as Leaf and press Enter. The new class becomes active.'],
+      ['Draw a box', 'Choose Box. Drag from one corner of the object to the opposite corner, keeping the edges close to the object. Use a separate box for each object.'],
+      ['Check the result', 'Select the box to move it or resize it using the handles. To remove a class, delete every box that uses it first.'],
+    ],
+    note: 'Real image edits save automatically. Use Mark as reviewed (empty) for images with no objects. Return to the image in the same tab to recover interrupted edits. Practice boxes are temporary. Polygon drawing is unavailable.',
+    action: 'Open Annotation & Preprocessing', path: '/annotation', project: true,
+  },
+  {
+    id: 'preprocess', label: 'Preprocessing', title: 'Preview changes to an image',
+    intro: 'Preprocessing changes an image before a model sees it. A pipeline is the sequence of changes applied from top to bottom.',
+    steps: [
+      ['Start with one step', 'Open a project image, choose Preprocess and add Brightness / Contrast. Adjust one value at a time and watch the result.'],
+      ['Compare the effect', 'Use Show original to compare, or toggle a step off and on. Try adding Grayscale and use the arrows to change the order of the steps.'],
+      ['Check the boxes', 'Boxes move with the image when you crop, flip, resize or rotate it. The panel says when a box is cut off or no longer in the image. Your saved boxes do not change.'],
+      ['Save a recipe', 'Choose Save as new and name the steps. Pick the recipe again later in this project, and use Save to store changes as its next version.'],
+      ['Return to labeling', 'Switch to Annotate to see the original image. Switch back to Preprocess to continue adjusting the preview.'],
+    ],
+    note: 'Results come from the same Python steps later tools will use. Original files stay untouched, and steps you have not saved as a recipe reset when you leave the editor. The practice sample only approximates some steps.',
+    action: 'Open Annotation & Preprocessing', path: '/annotation', project: true,
+  },
+  {
+    id: 'graph', label: 'Graph', title: 'Map models to directories',
+    intro: 'A graph is a diagram of your project. Each item represents a model or directory. Lines describe how the items relate.',
+    steps: [
+      ['Add items', 'Choose Add model and Add directory. If the menus are empty, assign items in Overview first.'],
+      ['Draw a relationship', 'Pick a connection type such as Trains on. Drag from a connection point on the model to the directory containing its training images.'],
+      ['Organize the diagram', 'Drag items into position or choose Arrange to line them up in two columns.'],
+    ],
+    note: 'Connections describe an idea. Drawing them never starts training or moves files. Graphs reset when you leave the page.',
+    action: 'Open Graph', path: '/graph', project: true,
+  },
+  {
+    id: 'settings', label: 'Settings', title: 'Customize your workspace',
+    intro: 'Settings in the main menu apply across projects in this browser. Each project also has its own Settings tab.',
+    steps: [
+      ['Set your preferences', 'Pick an accent color, reduce motion, change the order of project cards or start with the project sidebar expanded. Changes save automatically.'],
+      ['Expand Advanced settings', 'Choose the distance between graph dots and enable snapping to align nodes while dragging. Browser-only speed test skips YOLO timing the next time you run a test on Device.'],
+      ['Set up one project', 'Open a project and choose Settings in its sidebar. Edit the project or select a readable directory to open by default in Annotation & Preprocessing.'],
+    ],
+    note: 'Restore defaults resets app preferences only. Your projects, directory choices, device permissions and speed test results stay intact.',
+    action: 'Open Settings', path: '/settings',
+  },
+  {
+    id: 'limits', label: 'Saving & limits', title: 'Know what stays saved',
+    intro: 'Before working with a dataset, check which parts of the app keep your changes.',
+    steps: [
+      ['Saved projects and preferences', 'Projects, their assignments and annotations on real images are saved to a local database. App preferences, device permissions and the last speed test are saved in this browser.'],
+      ['Temporary tools', 'Practice boxes, unsaved preprocessing steps and graph layouts are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
+      ['Planned tools', 'Training and History are placeholders. You cannot start a training job or review previous runs there yet.'],
+    ],
+    note: 'For projects made before the local database, open your original browser profile and address and use Review browser import.',
+    action: 'Open Projects', path: '/',
+  },
+]
+
+const guidePath = (topic: Topic) => topic === topics[0] ? '/guide' : `/guide/${topic.id}`
+
+function OpenTool({ topic }: { topic: Topic }) {
+  const projects = useProjectsStore((s) => s.projects)
+  const [selected, setSelected] = useState('')
+  const project = projects.find((p) => p.id === selected) ?? projects[0]
+  const needsProject = topic.project && !project
+  const path = topic.project ? (project ? `/project/${project.id}${topic.path}` : '/') : topic.path
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {topic.project && project && (
+        <select aria-label="Project" value={project.id} onChange={(e) => setSelected(e.target.value)} className={`${inputField} max-w-full truncate`}>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      )}
+      {needsProject && <span className="text-sm text-muted">Create a project to try this tool.</span>}
+      <Link to={path} target="_blank" rel="noopener noreferrer" className={btnPrimary}>
+        {needsProject ? 'Open Projects' : topic.action}
+        <ExternalLinkIcon className="shrink-0" width={15} height={15} />
+        <span className="sr-only"> (opens in a new tab)</span>
+      </Link>
+    </div>
+  )
+}
+
+export function GuidePage() {
+  const { topic: id = 'start' } = useParams()
+  const navigate = useNavigate()
+  const index = topics.findIndex((item) => item.id === id)
+  const topic = topics[index]
+  const previous = topics[index - 1]
+  const next = topics[index + 1]
+  const heading = useFocusHeading(id)
+  usePageTitle(`${topic?.label ?? 'User guide'} · S.C.O.P.E.`)
+  if (!topic) return <Navigate to="/guide" replace />
+
+  return (
+    <div className="grid items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-10">
+      <div className="min-w-0">
+        <h1 className="mb-4 text-xl font-semibold tracking-tight">User guide</h1>
+        <nav aria-label="Guide topics" className="hidden space-y-1 md:block">
+          {topics.map((item, i) => (
+            <Link key={item.id} to={guidePath(item)} aria-current={item === topic ? 'page' : undefined}
+              className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted hover:bg-white/5 hover:text-fg aria-[current=page]:bg-white/10 aria-[current=page]:text-fg">
+              <span className={`text-xs tabular-nums ${item === topic ? 'text-accent-soft' : 'text-faint'}`}>{String(i + 1).padStart(2, '0')}</span>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <select aria-label="Guide topic" className={`${inputField} w-full md:hidden`} value={index}
+          onChange={(e) => navigate(guidePath(topics[Number(e.target.value)]))}>
+          {topics.map((item, i) => <option key={item.id} value={i}>{item.label}</option>)}
+        </select>
+      </div>
+      <article className="min-w-0">
+        <div className="rounded-lg border border-line bg-panel p-5 sm:p-8">
+          <p className="text-xs font-medium text-accent-soft">Topic {index + 1} of {topics.length}</p>
+          <h2 ref={heading} tabIndex={-1} className="mt-2 text-xl font-semibold tracking-tight outline-none">{topic.title}</h2>
+          <p className="mt-2 max-w-prose text-sm leading-6 text-muted">{topic.intro}</p>
+          <ol className="my-6 space-y-5 border-y border-line py-6">
+            {topic.steps.map(([title, body], i) => (
+              <li key={title} className="flex gap-3">
+                <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-medium text-accent-soft">{i + 1}</span>
+                <div>
+                  <h3 className="text-sm font-semibold leading-6">{title}</h3>
+                  <p className="mt-1 max-w-prose text-sm leading-6 text-muted">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="mb-5 border-l-2 border-accent pl-3 text-sm leading-6 text-muted">{topic.note}</p>
+          <OpenTool topic={topic} />
+        </div>
+        <nav aria-label="Guide navigation" className="mt-4 flex justify-between gap-4 text-sm text-muted">
+          {previous && <Link to={guidePath(previous)} className="flex items-center gap-2 hover:text-fg"><ArrowLeftIcon />Previous</Link>}
+          <Link to={guidePath(next ?? topics[0])} className="ml-auto flex items-center gap-2 text-right hover:text-fg">
+            {next ? `Next · ${next.label}` : 'Back to start'} <ArrowRightIcon className="shrink-0" />
+          </Link>
+        </nav>
+      </article>
+    </div>
+  )
+}

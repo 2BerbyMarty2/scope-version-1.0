@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Obsidian-style dark palette with a green accent. S.C.O.P.E. is dark mode only. */
+@theme {
+  --color-canvas: #1e1e1e; /* main background */
+  --color-panel: #262626; /* sidebars, header, cards */
+  --color-field: #2a2a2a; /* inputs and default buttons */
+  --color-line: #363636; /* borders and dividers */
+  --color-line-hover: #4a4a4a;
+
+  --color-fg: #dadada; /* primary text */
+  --color-muted: #b3b3b3; /* secondary text */
+  --color-faint: #8a8a8a; /* placeholders, hints */
+
+  --color-accent: #04805a; /* fills: primary buttons, focus */
+  --color-accent-hover: #059669;
+  --color-accent-soft: #34d399; /* accent used as text or icon color */
+
+  --color-warn: #e9973f; /* partly supported */
+  --color-danger: #d63a3f; /* fills: destructive buttons */
+  --color-danger-soft: #fb464c; /* error text and borders */
+}
+
+:root {
+  color-scheme: dark;
+  /* Keep the centered header aligned when switching between short and scrolling pages. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+  /* Room for the sticky header, so a focused link or a scrolled-to element isn't hidden under it. */
+  scroll-padding-top: 4.5rem;
+}
+
+:root[data-accent="blue"] {
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-soft: #60a5fa;
+}
+
+:root[data-accent="violet"] {
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-soft: #c4b5fd;
+}
+
+:root.reduce-motion *,
+:root.reduce-motion *::before,
+:root.reduce-motion *::after {
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}

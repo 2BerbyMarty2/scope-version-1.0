@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "order": 46,
+  "id": "vit-b-16",
+  "name": "ViT-B/16",
+  "type": "classification",
+  "description": "Pre-trained · Transformer",
+  "size": "330.3 MB",
+  "family": "Vision Transformer",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "A Vision Transformer that splits the image into 16×16 patches. Accurate, but large and data-hungry to fine-tune.",
+    "architecture": "Vision Transformer (B/16)",
+    "parameters": "86.6M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "81.1"
+    }
+  },
+  "about": {
+    "overview": [
+      "The Vision Transformer cuts an image into 16×16 patches and feeds them to a transformer like the words of a sentence, with no convolutions (Dosovitskiy et al., 2020).",
+      "ViT-B/16 is the base-size model: 86.6M parameters and 17.56 GFLOPS, scoring 81.1% top-1."
+    ],
+    "bestFor": [
+      "Accuracy-first classification when compute is available",
+      "Research and comparison with convolutional networks"
+    ],
+    "strengths": [
+      "Strong accuracy: 81.1% top-1",
+      "Attention looks at the whole image at once rather than through local filters"
+    ],
+    "limitations": [
+      "The second-largest classifier here, after VGG-16: 86.6M parameters, 330.3 MB and 17.56 GFLOPS",
+      "The weights are trained at 224×224, so other input sizes need the position embeddings resized",
+      "Transformers generally need a lot of data, so fine-tune the pre-trained weights rather than training from scratch"
+    ]
+  },
+  "origin": {
+    "year": 2020,
+    "authors": "Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov et al.",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+      "url": "https://arxiv.org/abs/2010.11929"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "95.3"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "17.56"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/vision_transformer.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/vision_transformer.py"
+    }
+  ]
+}

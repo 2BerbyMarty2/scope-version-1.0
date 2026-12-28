@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "order": 44,
+  "id": "densenet121",
+  "name": "DenseNet-121",
+  "type": "classification",
+  "description": "Pre-trained · 121 layers",
+  "size": "30.8 MB",
+  "family": "DenseNet",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "Every layer receives the outputs of all earlier layers, which keeps the model small for its accuracy.",
+    "architecture": "DenseNet-121",
+    "parameters": "8.0M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "74.4"
+    }
+  },
+  "about": {
+    "overview": [
+      "In DenseNet every layer receives the feature maps of all earlier layers and passes its own on to all later ones, which encourages feature reuse (Huang, Liu, van der Maaten and Weinberger, 2016).",
+      "DenseNet-121 has 8.0M parameters and 2.83 GFLOPS."
+    ],
+    "bestFor": [
+      "When file size matters but you still want good accuracy",
+      "Comparing designs with few parameters"
+    ],
+    "strengths": [
+      "Few parameters for its accuracy: 8.0M for 74.4% top-1",
+      "A compact file: 30.8 MB"
+    ],
+    "limitations": [
+      "Concatenating feature maps at every layer makes it memory-hungry during training",
+      "A little less accurate than ResNet-50 (74.4% vs 76.1%)"
+    ]
+  },
+  "origin": {
+    "year": 2016,
+    "authors": "Gao Huang, Zhuang Liu, Laurens van der Maaten, Kilian Q. Weinberger",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "Densely Connected Convolutional Networks",
+      "url": "https://arxiv.org/abs/1608.06993"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "92.0"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "2.83"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/densenet.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/densenet.py"
+    }
+  ]
+}

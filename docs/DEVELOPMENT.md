@@ -1,0 +1,68 @@
+# Development
+
+## Web client
+
+The baseline used Node.js 24.18.1 and pnpm 10.11.0. [package.json](../client/package.json) pins pnpm. With Corepack available, start at the repository root.
+
+```sh
+cd client
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev
+```
+
+Keep the server local. Use the URL printed by Vite, normally http://localhost:5173/. A different port has separate app preferences, device results and annotation drafts. Projects and saved annotations are shared because they live in the database.
+
+In a second terminal, run these checks from `client/`.
+
+```sh
+corepack pnpm typecheck
+corepack pnpm build
+corepack pnpm preview
+```
+
+The build runs TypeScript checks before writing `dist/`. Preview serves the existing build with the local diagnostics middleware.
+
+## Project database
+
+Node 24 provides SQLite for the development and preview servers. Project records,
+annotations, preprocessing recipes and the list of exports are stored in the ignored `data/.scope/projects.sqlite` file. Set `SCOPE_PROJECT_DB` to an
+absolute path to use a separate database, such as for a disposable browser test.
+Stop the app before copying the database for a backup. The Projects page can import
+earlier browser records without removing the originals.
+
+## Python modules
+
+The baseline used Python 3.13.6. Reuse an existing `.venv` if available. For a new environment on macOS or Linux, run from the repository root.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r vision/requirements.txt -r file_manager/requirements.txt -r computer_diagnostics/requirements.txt
+```
+
+This covers [vision](../vision/README.md), the Pillow dependency for opening project images through [file management](../file_manager/README.md), and psutil, which most [diagnostics](../computer_diagnostics/README.md) sections need. Diagnostics reports other missing packages without failing. Real YOLO timing also needs a compatible PyTorch and Ultralytics installation and model weights. The baseline used an existing environment, so a clean installation remains unverified.
+
+## Tests
+
+Run from the repository root. The server contract suite uses the local Python environment. Several tests read real hardware details and may fail under restricted permissions.
+
+```sh
+node --test server/test/*.test.ts
+.venv/bin/python -m unittest discover -s vision/tests -t .
+.venv/bin/python -m unittest discover -s file_manager/tests -t .
+.venv/bin/python -m unittest discover -s dataset_export/tests -t .
+.venv/bin/python -m unittest discover -s computer_diagnostics/tests -t .
+```
+
+## Manual checks after UI changes
+
+1. Create a temporary project, assign a model, reload and confirm the assignment remains.
+2. Open the model from Overview and confirm its library entry is selected.
+3. In Annotation, create a class and a box on the sample. Check that changing tools preserves the box while the editor stays mounted. Then use a disposable image folder to save a box, reload, confirm the folder again and check that the box returns.
+4. On Device, review the proposed checks before enabling diagnostics. Check the fallback display when a reading is unavailable.
+5. Delete only the temporary test project.
+
+## Conventions
+
+Use the theme tokens in [index.css](../client/src/index.css) and shared controls in [components](../client/src/components/). When changing saved project fields, update the [project schema](../client/src/data/projectSchema.ts). When changing tables, raise `user_version` and extend the migration in the [project repository](../server/src/ProjectRepository.ts). When changing diagnostic output, test both the Python producer and the TypeScript parser.
+
+After a significant change, update [feature status](FEATURES.md), [known limitations](KNOWN_ISSUES.md) and the [handoff](memory/MEMORY.md) where relevant.

@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "order": 11,
+  "id": "yolo11s",
+  "name": "YOLO11s",
+  "type": "detection",
+  "description": "Pre-trained · Small",
+  "size": "18.4 MB",
+  "family": "YOLO11",
+  "support": {
+    "status": "supported",
+    "reason": "Object detection is the first task S.C.O.P.E. supports."
+  },
+  "details": {
+    "summary": "General-purpose object detection. Predicts a bounding box and a class label for every object in an image.",
+    "architecture": "YOLO11 (small)",
+    "parameters": "9.4M",
+    "inputSize": "640 × 640",
+    "format": ".pt (PyTorch)",
+    "classes": "80 (COCO)",
+    "license": "AGPL-3.0",
+    "source": "Ultralytics",
+    "metric": {
+      "label": "mAP50-95 (COCO)",
+      "value": "47.0"
+    }
+  },
+  "about": {
+    "overview": [
+      "YOLO11 is the Ultralytics object detector released on 10 September 2024 (Glenn Jocher and Jing Qiu). It finds every object in one pass over the image, and Ultralytics says its improved backbone and neck give better feature extraction: YOLO11m reaches a higher COCO mAP than YOLOv8m with 22% fewer parameters.",
+      "YOLO11s is a small step up in accuracy that is still light: 9.4M parameters and 21.6 billion FLOPs at 640 px, 47.0 mAP on COCO, and 90.0 ms per image on CPU (ONNX) or 2.5 ms on a T4 GPU (TensorRT)."
+    ],
+    "bestFor": [
+      "Small devices that can spare a little more compute",
+      "Fast fine-tuning"
+    ],
+    "strengths": [
+      "Fast: 2.5 ms per image on a T4 GPU (Ultralytics' measurement)",
+      "One toolkit also covers segmentation, classification, pose and oriented boxes, so the same workflow carries over",
+      "Pre-trained on COCO's 80 classes, so it detects common objects out of the box"
+    ],
+    "limitations": [
+      "Accuracy costs speed: the larger sizes reach up to 54.7 mAP but take up to 462.8 ms on CPU",
+      "Only knows COCO's 80 classes until you fine-tune it on your own labels",
+      "Ultralytics has since released YOLO26 (January 2026); its small model scores 48.6 mAP against 47.0 here",
+      "Licensed AGPL-3.0 (Ultralytics also sells an Enterprise licence), which matters if you ship it inside a product"
+    ]
+  },
+  "origin": {
+    "year": 2024,
+    "authors": "Glenn Jocher, Jing Qiu (Ultralytics)",
+    "trainedOn": "COCO (80 classes)"
+  },
+  "benchmarks": [
+    {
+      "label": "Speed on CPU (ONNX)",
+      "value": "90.0 ms"
+    },
+    {
+      "label": "Speed on GPU (T4, TensorRT10)",
+      "value": "2.5 ms"
+    },
+    {
+      "label": "FLOPs at 640 px",
+      "value": "21.6 B"
+    }
+  ],
+  "figuresFrom": "Ultralytics YOLO11 documentation. Speeds are Ultralytics' own measurements (CPU: ONNX, GPU: T4 with TensorRT10) and will differ on your hardware. File size is from the v8.3.0 release assets.",
+  "licenseNote": "AGPL-3.0, with a separate Enterprise licence available from Ultralytics.",
+  "links": [
+    {
+      "label": "YOLO11 documentation",
+      "url": "https://docs.ultralytics.com/models/yolo11/"
+    },
+    {
+      "label": "Ultralytics detection guide",
+      "url": "https://docs.ultralytics.com/tasks/detect/"
+    },
+    {
+      "label": "Source code (Ultralytics)",
+      "url": "https://github.com/ultralytics/ultralytics"
+    },
+    {
+      "label": "Weights (v8.3.0 release)",
+      "url": "https://github.com/ultralytics/assets/releases/tag/v8.3.0"
+    }
+  ]
+}

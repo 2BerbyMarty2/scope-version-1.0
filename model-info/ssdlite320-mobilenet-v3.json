@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "order": 18,
+  "id": "ssdlite320-mobilenet-v3",
+  "name": "SSDlite320 (MobileNetV3)",
+  "type": "detection",
+  "description": "Pre-trained · Single-shot, mobile",
+  "size": "13.4 MB",
+  "family": "SSD",
+  "support": {
+    "status": "unsupported",
+    "reason": "This model needs a torchvision (PyTorch) runtime; only Ultralytics YOLO models have an object detection pipeline for now."
+  },
+  "details": {
+    "summary": "A very small, fast SSD variant for phones and other small devices.",
+    "architecture": "SSDlite320, MobileNetV3 (large)",
+    "parameters": "3.4M",
+    "inputSize": "320 × 320",
+    "format": ".pth (PyTorch)",
+    "classes": "91 (COCO)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Box AP (COCO)",
+      "value": "21.3"
+    }
+  },
+  "about": {
+    "overview": [
+      "SSDlite is a lighter SSD that uses cheaper depthwise convolutions in its detection head. torchvision combines it with a MobileNetV3-Large backbone; its documentation cites the SSD, MobileNetV2 and MobileNetV3 papers.",
+      "At 320×320 input it has 3.4M parameters and 0.58 GFLOPS, for 21.3 box AP on COCO."
+    ],
+    "bestFor": [
+      "Phones and edge devices",
+      "CPU-only detection"
+    ],
+    "strengths": [
+      "Tiny: 13.4 MB and 0.58 GFLOPS",
+      "Built for phones and other small devices"
+    ],
+    "limitations": [
+      "The lowest accuracy of the detectors here: 21.3 box AP",
+      "A 320×320 input struggles with small objects",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2019,
+    "authors": "Wei Liu et al. (SSD) with Andrew Howard et al. (MobileNetV3)",
+    "trainedOn": "COCO",
+    "paper": {
+      "label": "Searching for MobileNetV3",
+      "url": "https://arxiv.org/abs/1905.02244"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "GFLOPS",
+      "value": "0.58"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (box AP on COCO, parameters, GFLOPS) and its weights metadata (file size), for the COCO_V1 weights. torchvision marks its detection module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/ssdlite.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/detection/ssdlite.py"
+    },
+    {
+      "label": "SSD paper",
+      "url": "https://arxiv.org/abs/1512.02325"
+    },
+    {
+      "label": "MobileNetV2 paper",
+      "url": "https://arxiv.org/abs/1801.04381"
+    }
+  ]
+}

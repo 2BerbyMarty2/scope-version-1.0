@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "order": 35,
+  "id": "alexnet",
+  "name": "AlexNet",
+  "type": "classification",
+  "description": "Pre-trained · Classic (2012)",
+  "size": "233.1 MB",
+  "family": "AlexNet",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "The 2012 network that popularised deep learning for image classification. Simple, but large and much less accurate than newer models.",
+    "architecture": "AlexNet",
+    "parameters": "61.1M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "56.5"
+    }
+  },
+  "about": {
+    "overview": [
+      "AlexNet won the 2012 ImageNet challenge with a deep convolutional network trained on GPUs, and it is the model that brought deep learning into mainstream image recognition (Krizhevsky, Sutskever and Hinton, NeurIPS 2012).",
+      "torchvision's AlexNet is not a copy of that paper's layout: its documentation says it follows the slightly different design from Krizhevsky's 2014 “One weird trick for parallelizing convolutional neural networks”."
+    ],
+    "bestFor": [
+      "Learning how convolutional classifiers work",
+      "A simple historical baseline to compare against"
+    ],
+    "strengths": [
+      "Simple, shallow design that is easy to read and modify",
+      "Low compute: 0.71 GFLOPS per 224×224 image"
+    ],
+    "limitations": [
+      "The least accurate classifier in this catalog: 56.5% top-1 on ImageNet",
+      "Its 61.1M parameters sit mostly in the fully connected layers, so it is large (233.1 MB) for what it does",
+      "No batch normalization, so it trains less easily than newer designs"
+    ]
+  },
+  "origin": {
+    "year": 2012,
+    "authors": "Alex Krizhevsky, Ilya Sutskever, Geoffrey E. Hinton",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "ImageNet Classification with Deep Convolutional Neural Networks",
+      "url": "https://papers.nips.cc/paper_files/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "79.1"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "0.71"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/alexnet.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/alexnet.py"
+    },
+    {
+      "label": "“One weird trick” paper (the variant torchvision follows)",
+      "url": "https://arxiv.org/abs/1404.5997"
+    }
+  ]
+}

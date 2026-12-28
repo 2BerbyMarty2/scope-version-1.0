@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "order": 40,
+  "id": "resnet152",
+  "name": "ResNet-152",
+  "type": "classification",
+  "description": "Pre-trained · 152 layers",
+  "size": "230.4 MB",
+  "family": "ResNet",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "The deepest standard ResNet. Accurate, but slow and heavy compared with the smaller ones.",
+    "architecture": "ResNet-152",
+    "parameters": "60.2M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "78.3"
+    }
+  },
+  "about": {
+    "overview": [
+      "ResNet introduced residual (skip) connections, which made much deeper networks trainable (He, Zhang, Ren and Sun, 2015). The family runs from 18 to 152 layers.",
+      "ResNet-152 is the deepest standard ResNet: 152 layers, 60.2M parameters and 11.51 GFLOPS.",
+      "torchvision puts the downsampling stride in the second 3×3 convolution of each bottleneck block (often called ResNet V1.5), which its documentation says improves accuracy over the layout in the paper."
+    ],
+    "bestFor": [
+      "The best accuracy from the ResNet family",
+      "Accuracy over speed and size"
+    ],
+    "strengths": [
+      "The most accurate ResNet here: 78.3% top-1"
+    ],
+    "limitations": [
+      "11.51 GFLOPS and 230.4 MB for 2.2 more points than ResNet-50",
+      "V1 weights: torchvision's V2 weights score 82.3%"
+    ]
+  },
+  "origin": {
+    "year": 2015,
+    "authors": "Kaiming He, Xiangyu Zhang, Shaoqing Ren, Jian Sun",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "Deep Residual Learning for Image Recognition",
+      "url": "https://arxiv.org/abs/1512.03385"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "94.0"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "11.51"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/resnet.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/resnet.py"
+    }
+  ]
+}

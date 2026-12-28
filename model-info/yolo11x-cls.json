@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "order": 34,
+  "id": "yolo11x-cls",
+  "name": "YOLO11x-cls",
+  "type": "classification",
+  "description": "Pre-trained · Extra large",
+  "size": "56.9 MB",
+  "family": "YOLO11",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — only object detection has a pipeline for now."
+  },
+  "details": {
+    "summary": "Image classification. Assigns one label to a whole image; it does not locate objects inside it.",
+    "architecture": "YOLO11 (extra large)",
+    "parameters": "29.6M",
+    "inputSize": "224 × 224",
+    "format": ".pt (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "AGPL-3.0",
+    "source": "Ultralytics",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "79.5"
+    }
+  },
+  "about": {
+    "overview": [
+      "YOLO11-cls is the image-classification version of YOLO11. It gives one label for a whole image instead of locating objects, and these weights are pre-trained on ImageNet at 224×224 px. It was released with YOLO11 on 10 September 2024 (Glenn Jocher and Jing Qiu).",
+      "YOLO11x-cls is the largest and most accurate size, and the slowest: 29.6M parameters and 13.5 billion FLOPs at 224 px, 79.5% top-1 and 94.9% top-5 accuracy, and 41.4 ms per image on CPU (ONNX) or 3.8 ms on a T4 GPU (TensorRT)."
+    ],
+    "bestFor": [
+      "The best accuracy when speed and memory do not matter"
+    ],
+    "strengths": [
+      "Very fast: 3.8 ms per image on a T4 GPU and 41.4 ms on CPU",
+      "Small: 56.9 MB",
+      "The same Ultralytics workflow as the other YOLO11 tasks"
+    ],
+    "limitations": [
+      "One label per image: it cannot locate or count objects",
+      "Pre-trained on ImageNet's 1,000 classes; fine-tune it for your own categories",
+      "Ultralytics has since released YOLO26 (January 2026)",
+      "Licensed AGPL-3.0 (Ultralytics also sells an Enterprise licence), which matters if you ship it inside a product"
+    ]
+  },
+  "origin": {
+    "year": 2024,
+    "authors": "Glenn Jocher, Jing Qiu (Ultralytics)",
+    "trainedOn": "ImageNet (1,000 classes)"
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "94.9"
+    },
+    {
+      "label": "Speed on CPU (ONNX)",
+      "value": "41.4 ms"
+    },
+    {
+      "label": "Speed on GPU (T4, TensorRT10)",
+      "value": "3.8 ms"
+    },
+    {
+      "label": "FLOPs at 224 px",
+      "value": "13.5 B"
+    }
+  ],
+  "figuresFrom": "Ultralytics YOLO11 documentation. Speeds are Ultralytics' own measurements (CPU: ONNX, GPU: T4 with TensorRT10) and will differ on your hardware. File size is from the v8.3.0 release assets.",
+  "licenseNote": "AGPL-3.0, with a separate Enterprise licence available from Ultralytics.",
+  "links": [
+    {
+      "label": "YOLO11 documentation",
+      "url": "https://docs.ultralytics.com/models/yolo11/"
+    },
+    {
+      "label": "Ultralytics classification guide",
+      "url": "https://docs.ultralytics.com/tasks/classify/"
+    },
+    {
+      "label": "Source code (Ultralytics)",
+      "url": "https://github.com/ultralytics/ultralytics"
+    },
+    {
+      "label": "Weights (v8.3.0 release)",
+      "url": "https://github.com/ultralytics/assets/releases/tag/v8.3.0"
+    }
+  ]
+}

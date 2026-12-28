@@ -1,0 +1,22 @@
+/* Maps React Flow's own dark theme (activated via `colorMode="dark"` on <ReactFlow>, which adds
+   the `.dark` class this selector targets) onto the app's existing Tailwind theme tokens, rather
+   than its built-in dark defaults. Node styling itself is untouched here — GraphNodeCard is a
+   fully custom component with its own Tailwind classes, so only the pieces React Flow still
+   renders itself (the dot background, edges, connection handles, the rubber-band selection box,
+   and its attribution badge) need remapping. */
+.react-flow.dark {
+  --xy-background-pattern-dots-color-default: var(--color-line-hover);
+  --xy-edge-stroke-default: var(--color-line-hover);
+  --xy-edge-stroke-selected-default: var(--color-accent-soft);
+  --xy-connectionline-stroke-default: var(--color-accent-soft);
+  --xy-handle-background-color-default: var(--color-panel);
+  --xy-handle-border-color-default: var(--color-accent-soft);
+  --xy-selection-background-color-default: color-mix(in srgb, var(--color-accent-soft) 8%, transparent);
+  --xy-selection-border-default: 1px dotted color-mix(in srgb, var(--color-accent-soft) 60%, transparent);
+  --xy-attribution-background-color-default: transparent;
+}
+
+/* A hovered connection hints that it's the thing Delete would remove. */
+.react-flow__edge-path:hover {
+  stroke: var(--color-danger-soft) !important;
+}

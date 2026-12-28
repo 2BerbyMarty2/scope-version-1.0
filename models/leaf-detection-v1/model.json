@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "order": 0,
+  "id": "leaf-detection-v1",
+  "name": "YOLO-v11-nano-LeafDetection-v1",
+  "type": "detection",
+  "kind": "trained",
+  "basedOn": "yolo11n",
+  "description": "Fine-tuned · Nano",
+  "size": "5.3 MB",
+  "family": "YOLO11",
+  "details": {
+    "summary": "Your fine-tuned nano detector for leaves. It lives in the local models folder and can be used by any project.",
+    "architecture": "YOLO11 (nano), fine-tuned",
+    "parameters": "2.6M",
+    "inputSize": "640 × 640",
+    "format": ".pt (PyTorch)",
+    "classes": "leaf, stem",
+    "license": "AGPL-3.0",
+    "source": "Local models folder"
+  },
+  "about": {
+    "overview": [
+      "This is your own model: a YOLO11 nano detector fine-tuned to find leaves (classes: leaf and stem). It lives in models/leaf-detection-v1/ and can be used by any project."
+    ],
+    "bestFor": [
+      "Finding leaves and stems in your own images",
+      "Trying quickly on a phone or other small device"
+    ],
+    "strengths": [
+      "Small and quick, like every YOLO11 nano model (the base model has 2.6M parameters and needs 6.5 billion FLOPs at 640 px)",
+      "Already trained for your task, so it works without fine-tuning"
+    ],
+    "limitations": [
+      "Only knows two classes: leaf and stem",
+      "No accuracy figure has been measured for it in this app yet",
+      "Ultralytics' YOLO11 is licensed AGPL-3.0, which is worth checking before you ship anything built on it"
+    ]
+  },
+  "origin": {
+    "year": 2024,
+    "authors": "Base model: Glenn Jocher, Jing Qiu (Ultralytics). Fine-tuned by you.",
+    "trainedOn": "Your own leaf images (classes: leaf, stem)"
+  },
+  "figuresFrom": "The base-model figures quoted are from the Ultralytics YOLO11 documentation. This model's own accuracy hasn't been measured here.",
+  "links": [
+    {
+      "label": "YOLO11 documentation",
+      "url": "https://docs.ultralytics.com/models/yolo11/"
+    },
+    {
+      "label": "Source code (Ultralytics)",
+      "url": "https://github.com/ultralytics/ultralytics"
+    }
+  ]
+}

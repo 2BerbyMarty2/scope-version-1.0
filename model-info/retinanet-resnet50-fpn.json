@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "order": 16,
+  "id": "retinanet-resnet50-fpn",
+  "name": "RetinaNet (ResNet-50 FPN)",
+  "type": "detection",
+  "description": "Pre-trained · Single-stage",
+  "size": "130.3 MB",
+  "family": "RetinaNet",
+  "support": {
+    "status": "unsupported",
+    "reason": "This model needs a torchvision (PyTorch) runtime; only Ultralytics YOLO models have an object detection pipeline for now."
+  },
+  "details": {
+    "summary": "A single-stage detector that uses focal loss to cope with the huge number of easy background regions.",
+    "architecture": "RetinaNet, ResNet-50 FPN",
+    "parameters": "34.0M",
+    "inputSize": "Variable (short side 800)",
+    "format": ".pth (PyTorch)",
+    "classes": "91 (COCO)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Box AP (COCO)",
+      "value": "36.4"
+    }
+  },
+  "about": {
+    "overview": [
+      "RetinaNet is a one-stage detector that predicts boxes directly, and uses focal loss to stop the huge number of easy background regions from swamping training (Lin, Goyal, Girshick, He and Dollár, 2017).",
+      "Here it uses a ResNet-50 backbone with an FPN: 36.4 box AP on COCO at 151.54 GFLOPS."
+    ],
+    "bestFor": [
+      "Understanding one-stage detection",
+      "A baseline for dense detectors"
+    ],
+    "strengths": [
+      "Focal loss let a one-stage detector match two-stage accuracy, which is the paper's central claim",
+      "A simple one-stage pipeline"
+    ],
+    "limitations": [
+      "The most compute in this detector group: 151.54 GFLOPS",
+      "Slightly less accurate than Faster R-CNN in torchvision's numbers (36.4 vs 37.0 box AP)",
+      "torchvision's newer RetinaNet V2 scores 41.5 box AP",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2017,
+    "authors": "Tsung-Yi Lin, Priya Goyal, Ross Girshick, Kaiming He, Piotr Dollár",
+    "trainedOn": "COCO",
+    "paper": {
+      "label": "Focal Loss for Dense Object Detection",
+      "url": "https://arxiv.org/abs/1708.02002"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "GFLOPS",
+      "value": "151.54"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (box AP on COCO, parameters, GFLOPS) and its weights metadata (file size), for the COCO_V1 weights. torchvision marks its detection module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/retinanet.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/detection/retinanet.py"
+    }
+  ]
+}

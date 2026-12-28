@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "order": 23,
+  "id": "yolo11l-seg",
+  "name": "YOLO11l-seg",
+  "type": "segmentation",
+  "description": "Pre-trained · Large",
+  "size": "53.5 MB",
+  "family": "YOLO11",
+  "support": {
+    "status": "unsupported",
+    "reason": "Segmentation isn't supported yet — only object detection has a pipeline for now."
+  },
+  "details": {
+    "summary": "Instance segmentation. Predicts a pixel-accurate mask for each object, as well as its bounding box and class.",
+    "architecture": "YOLO11 (large)",
+    "parameters": "27.6M",
+    "inputSize": "640 × 640",
+    "format": ".pt (PyTorch)",
+    "classes": "80 (COCO)",
+    "license": "AGPL-3.0",
+    "source": "Ultralytics",
+    "metric": {
+      "label": "Mask mAP50-95 (COCO)",
+      "value": "42.9"
+    }
+  },
+  "about": {
+    "overview": [
+      "YOLO11-seg adds mask prediction to YOLO11's detector, so it outlines each object with a pixel mask as well as giving its box and class (instance segmentation). It was released with YOLO11 on 10 September 2024 (Glenn Jocher and Jing Qiu).",
+      "YOLO11l-seg is a larger, more accurate size: 27.6M parameters and 132.4 billion FLOPs at 640 px, 42.9 mask mAP (53.4 box mAP) on COCO, and 344.2 ms per image on CPU (ONNX) or 7.8 ms on a T4 GPU (TensorRT)."
+    ],
+    "bestFor": [
+      "Accuracy-first work on a GPU"
+    ],
+    "strengths": [
+      "A mask, a box and a class for every object, in one pass",
+      "7.8 ms per image on a T4 GPU (Ultralytics' measurement)",
+      "The same Ultralytics workflow as detection"
+    ],
+    "limitations": [
+      "Pre-trained on COCO's 80 classes; fine-tune it to outline your own objects",
+      "Fine-tuning needs polygon or mask annotations, which take longer to draw than boxes",
+      "Slower than the matching detector: 344.2 ms against 238.6 ms per image on CPU",
+      "Ultralytics has since released YOLO26 (January 2026)",
+      "Licensed AGPL-3.0 (Ultralytics also sells an Enterprise licence), which matters if you ship it inside a product"
+    ]
+  },
+  "origin": {
+    "year": 2024,
+    "authors": "Glenn Jocher, Jing Qiu (Ultralytics)",
+    "trainedOn": "COCO (80 classes)"
+  },
+  "benchmarks": [
+    {
+      "label": "Box mAP 50-95 (COCO)",
+      "value": "53.4"
+    },
+    {
+      "label": "Speed on CPU (ONNX)",
+      "value": "344.2 ms"
+    },
+    {
+      "label": "Speed on GPU (T4, TensorRT10)",
+      "value": "7.8 ms"
+    },
+    {
+      "label": "FLOPs at 640 px",
+      "value": "132.4 B"
+    }
+  ],
+  "figuresFrom": "Ultralytics YOLO11 documentation. Speeds are Ultralytics' own measurements (CPU: ONNX, GPU: T4 with TensorRT10) and will differ on your hardware. File size is from the v8.3.0 release assets.",
+  "licenseNote": "AGPL-3.0, with a separate Enterprise licence available from Ultralytics.",
+  "links": [
+    {
+      "label": "YOLO11 documentation",
+      "url": "https://docs.ultralytics.com/models/yolo11/"
+    },
+    {
+      "label": "Ultralytics segmentation guide",
+      "url": "https://docs.ultralytics.com/tasks/segment/"
+    },
+    {
+      "label": "Source code (Ultralytics)",
+      "url": "https://github.com/ultralytics/ultralytics"
+    },
+    {
+      "label": "Weights (v8.3.0 release)",
+      "url": "https://github.com/ultralytics/assets/releases/tag/v8.3.0"
+    }
+  ]
+}

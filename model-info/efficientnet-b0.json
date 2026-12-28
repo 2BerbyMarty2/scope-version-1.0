@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "order": 43,
+  "id": "efficientnet-b0",
+  "name": "EfficientNet-B0",
+  "type": "classification",
+  "description": "Pre-trained · Efficient",
+  "size": "20.5 MB",
+  "family": "EfficientNet",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "A compact network tuned for accuracy per parameter; a strong small classifier.",
+    "architecture": "EfficientNet-B0",
+    "parameters": "5.3M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "77.7"
+    }
+  },
+  "about": {
+    "overview": [
+      "EfficientNet scales a network's depth, width and input resolution together with one fixed rule, instead of one at a time (Tan and Le, 2019).",
+      "B0 is the smallest member of the family: 5.3M parameters and 0.39 GFLOPS."
+    ],
+    "bestFor": [
+      "A small classifier with strong accuracy",
+      "Fine-tuning when file size and compute matter"
+    ],
+    "strengths": [
+      "More accurate than ResNet-50 (77.7% vs 76.1% top-1) with about a tenth of the compute (0.39 vs 4.09 GFLOPS)",
+      "Small: 20.5 MB"
+    ],
+    "limitations": [
+      "Many small depthwise operations, so real speed can lag behind what the GFLOPS suggest on some GPUs",
+      "Only B0 is in this catalog; B1 to B7 are more accurate but larger"
+    ]
+  },
+  "origin": {
+    "year": 2019,
+    "authors": "Mingxing Tan, Quoc V. Le",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks",
+      "url": "https://arxiv.org/abs/1905.11946"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "93.5"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "0.39"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/efficientnet.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/efficientnet.py"
+    }
+  ]
+}

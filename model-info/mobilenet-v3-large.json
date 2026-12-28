@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "order": 42,
+  "id": "mobilenet-v3-large",
+  "name": "MobileNetV3-Large",
+  "type": "classification",
+  "description": "Pre-trained · Mobile",
+  "size": "21.1 MB",
+  "family": "MobileNetV3",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "Designed for phones and other small devices: a good trade-off between accuracy and size.",
+    "architecture": "MobileNetV3 (large)",
+    "parameters": "5.5M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "74.0"
+    }
+  },
+  "about": {
+    "overview": [
+      "MobileNetV3 was designed for phones and other small devices, and was partly found by automated architecture search (Howard et al., 2019).",
+      "The large variant here has 5.5M parameters and only 0.22 GFLOPS, yet scores 74.0% top-1."
+    ],
+    "bestFor": [
+      "Phones and edge devices",
+      "CPU-only inference",
+      "Backbone for light detectors: SSDlite320 and LRASPP in this catalog are built on it"
+    ],
+    "strengths": [
+      "Extremely light: 0.22 GFLOPS and 21.1 MB",
+      "Accuracy close to ResNet-34 (74.0% vs 73.3%) with about 17 times less compute"
+    ],
+    "limitations": [
+      "A lower ceiling than bigger models: ConvNeXt-Tiny reaches 82.5%",
+      "Real speed depends on the hardware, because depthwise convolutions are not equally fast everywhere"
+    ]
+  },
+  "origin": {
+    "year": 2019,
+    "authors": "Andrew Howard, Mark Sandler, Grace Chu et al.",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "Searching for MobileNetV3",
+      "url": "https://arxiv.org/abs/1905.02244"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "91.3"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "0.22"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/mobilenetv3.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/mobilenetv3.py"
+    },
+    {
+      "label": "MobileNetV2 paper (the earlier design it builds on)",
+      "url": "https://arxiv.org/abs/1801.04381"
+    }
+  ]
+}

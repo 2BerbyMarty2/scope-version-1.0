@@ -1,0 +1,25 @@
+# Feature status
+
+Reviewed against the v2 source on 2026-12-28. “Available” means the described behavior exists in code. This inventory is not an end-to-end browser test.
+
+| Area | State | What you can do today | Remaining work |
+| --- | --- | --- | --- |
+| Guide | Available | Follow ten topics at `/guide` and open tools in a separate tab. | Keep instructions aligned with editor changes. |
+| Projects | Partial | Create, edit, search and delete projects. SQLite saves metadata and assignments across app restarts. Import browser projects explicitly. | Add project export and backups in the UI. |
+| Directories | Partial | Assign paths and confirm read access to browse images. | Persist directory grants and add output workflows. |
+| Model library | Available | Browse, filter, compare specifications and assign models. | Keep support labels in sync with runtime capabilities. |
+| Model downloads | Simulated | See local weight status and a sample progress indicator. | Implement transfer, cancellation and error reporting. |
+| Device | Available | Review compatibility estimates, opt into diagnostics and run a speed test. | Verify hardware-specific results across platforms. |
+| Annotation | Prototype | Autosave boxes, recover interrupted edits, record empty reviews, and step through images with folder progress. | Add zoom, pan, undo, class renaming and more editing shortcuts. |
+| Preprocessing | Prototype | Configure steps and see the real Python result on a project image. Boxes follow the steps. Save steps as named recipes in the project. | [Process folders](plans/03-preprocessing.md). |
+| Dataset export | Partial | Save reviewed images and boxes as a versioned YOLO dataset from Overview, with a repeatable split and an optional recipe. See earlier exports and open their folders. | [Select an export for training](plans/06-training.md). |
+| Graph | Prototype | Build and edit flows in memory. | Save flows and define execution behavior. |
+| Training | Placeholder | Open the tab. | Configure, run and monitor training. |
+| History | Placeholder | Open the tab. | Store and display run results. |
+| Settings | Available | Customize appearance, project order, sidebar, graph grid and speed tests. Edit a project and choose its default image directory. | Keep controls in sync as tools gain settings. |
+
+## Data behind the model library
+
+The reviewed checkout contains 36 catalog JSON files and one local trained model, `leaf-detection-v1`. Its folder contains both `model.json` and a `.pt` file. Catalog membership, local availability and runtime support are independent. Check each on the model page.
+
+See [known issues](KNOWN_ISSUES.md) for data-loss risks and [the roadmap](ROADMAP.md) for proposed work.

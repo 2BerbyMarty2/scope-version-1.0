@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "order": 41,
+  "id": "vgg16",
+  "name": "VGG-16",
+  "type": "classification",
+  "description": "Pre-trained · 16 layers",
+  "size": "527.8 MB",
+  "family": "VGG",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "A plain, deep stack of 3×3 convolutions. Easy to understand, but very large (138M parameters), so it is heavy to store and run.",
+    "architecture": "VGG-16",
+    "parameters": "138.4M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "71.6"
+    }
+  },
+  "about": {
+    "overview": [
+      "VGG showed that a plain stack of small 3×3 convolutions, made deeper, could win on accuracy (Simonyan and Zisserman, 2014).",
+      "VGG-16 has 16 weight layers, 138.4M parameters and needs 15.47 GFLOPS per image."
+    ],
+    "bestFor": [
+      "As a backbone for older detectors such as SSD",
+      "Comparisons with classic baselines"
+    ],
+    "strengths": [
+      "A very uniform, easy-to-understand design",
+      "Its features are still used as a backbone: SSD300 in this catalog is built on VGG-16"
+    ],
+    "limitations": [
+      "The biggest classifier here: 138.4M parameters and 527.8 MB",
+      "Nearly four times ResNet-50's compute (15.47 vs 4.09 GFLOPS) for lower accuracy (71.6% vs 76.1%)"
+    ]
+  },
+  "origin": {
+    "year": 2014,
+    "authors": "Karen Simonyan, Andrew Zisserman",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "Very Deep Convolutional Networks for Large-Scale Image Recognition",
+      "url": "https://arxiv.org/abs/1409.1556"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "90.4"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "15.47"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/vgg.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/vgg.py"
+    }
+  ]
+}

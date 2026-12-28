@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "order": 45,
+  "id": "convnext-tiny",
+  "name": "ConvNeXt-Tiny",
+  "type": "classification",
+  "description": "Pre-trained · Tiny",
+  "size": "109.1 MB",
+  "family": "ConvNeXt",
+  "support": {
+    "status": "unsupported",
+    "reason": "Classification isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "A modernised convolutional network that reaches transformer-level accuracy.",
+    "architecture": "ConvNeXt-Tiny",
+    "parameters": "28.6M",
+    "inputSize": "224 × 224",
+    "format": ".pth (PyTorch)",
+    "classes": "1000 (ImageNet)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Top-1 accuracy (ImageNet)",
+      "value": "82.5"
+    }
+  },
+  "about": {
+    "overview": [
+      "ConvNeXt takes a standard ResNet and modernises it step by step with ideas borrowed from vision transformers, while staying a pure convolutional network (Liu et al., 2022).",
+      "The Tiny model has 28.6M parameters and 4.46 GFLOPS, and reaches 82.5% top-1, the highest of any classifier in this catalog."
+    ],
+    "bestFor": [
+      "Accuracy-first classification with a convolutional network",
+      "Fine-tuning when you can afford about 4.5 GFLOPS"
+    ],
+    "strengths": [
+      "The highest accuracy here (82.5% top-1) at moderate compute (4.46 GFLOPS)",
+      "Convolutional, so it works with the usual CNN tooling and flexible input sizes"
+    ],
+    "limitations": [
+      "Larger and slower than MobileNetV3 or EfficientNet-B0",
+      "Younger than ResNet (2022), so there is less community experience with it"
+    ]
+  },
+  "origin": {
+    "year": 2022,
+    "authors": "Zhuang Liu, Hanzi Mao, Chao-Yuan Wu, Christoph Feichtenhofer, Trevor Darrell, Saining Xie",
+    "trainedOn": "ImageNet-1K (1,000 classes)",
+    "paper": {
+      "label": "A ConvNet for the 2020s",
+      "url": "https://arxiv.org/abs/2201.03545"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Top-5 accuracy (ImageNet)",
+      "value": "96.1"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "4.46"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (accuracy, parameters, GFLOPS) and its weights metadata (file size), for the original IMAGENET1K_V1 weights, evaluated on the ImageNet validation set.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/convnext.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/convnext.py"
+    }
+  ]
+}

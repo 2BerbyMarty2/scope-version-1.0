@@ -1,0 +1,2 @@
+# FileManager uses only the Python standard library. project_images.py (opening images in the app) needs Pillow.
+Pillow

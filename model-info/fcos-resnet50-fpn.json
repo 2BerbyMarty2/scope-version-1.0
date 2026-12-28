@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "order": 19,
+  "id": "fcos-resnet50-fpn",
+  "name": "FCOS (ResNet-50 FPN)",
+  "type": "detection",
+  "description": "Pre-trained · Anchor-free",
+  "size": "123.6 MB",
+  "family": "FCOS",
+  "support": {
+    "status": "unsupported",
+    "reason": "This model needs a torchvision (PyTorch) runtime; only Ultralytics YOLO models have an object detection pipeline for now."
+  },
+  "details": {
+    "summary": "An anchor-free single-stage detector: it predicts a box directly for each location in the image.",
+    "architecture": "FCOS, ResNet-50 FPN",
+    "parameters": "32.3M",
+    "inputSize": "Variable (short side 800)",
+    "format": ".pth (PyTorch)",
+    "classes": "91 (COCO)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Box AP (COCO)",
+      "value": "39.2"
+    }
+  },
+  "about": {
+    "overview": [
+      "FCOS is an anchor-free, one-stage detector: instead of matching predefined anchor boxes, it predicts a box directly from each location in the feature maps (Tian, Shen, Chen and He, 2019).",
+      "With a ResNet-50 backbone and FPN it scores 39.2 box AP on COCO at 128.21 GFLOPS."
+    ],
+    "bestFor": [
+      "Accuracy-first detection with torchvision",
+      "Detection without anchor boxes to tune"
+    ],
+    "strengths": [
+      "The most accurate torchvision detector here (39.2 box AP)",
+      "No anchor boxes to design or tune"
+    ],
+    "limitations": [
+      "Heavy: 128.21 GFLOPS per image, while YOLO11n gets 39.5 mAP with 6.5 GFLOPs (each figure uses its own source's input size)",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2019,
+    "authors": "Zhi Tian, Chunhua Shen, Hao Chen, Tong He",
+    "trainedOn": "COCO",
+    "paper": {
+      "label": "FCOS: Fully Convolutional One-Stage Object Detection",
+      "url": "https://arxiv.org/abs/1904.01355"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "GFLOPS",
+      "value": "128.21"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (box AP on COCO, parameters, GFLOPS) and its weights metadata (file size), for the COCO_V1 weights. torchvision marks its detection module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/fcos.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/detection/fcos.py"
+    }
+  ]
+}

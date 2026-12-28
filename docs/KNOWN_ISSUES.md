@@ -1,0 +1,30 @@
+# Known issues and limitations
+
+## Work that can disappear
+
+| Trigger | Effect | Current precaution |
+| --- | --- | --- |
+| Leave [Annotation](../client/src/pages/project/AnnotationTab.tsx) or reload | Practice boxes and preprocessing steps not saved as a recipe can disappear. An interrupted annotation save can leave a draft. | Save preprocessing steps as a recipe before leaving. Reopen the real image in the same browser tab to recover a draft. If the source changed, download the draft before continuing. |
+| Leave [Graph](../client/src/pages/project/GraphTab.tsx) or reload | The editor starts again with a new main flow. | Keep a separate record of any design worth retaining. |
+| Copy or move a labeled folder to another disk | Images show as unreviewed until opened. Labels return when each unchanged image is opened. | Assign the new folder and remove the old assignment first. |
+| Swap filenames, or replace an image and rename it at the same time | Labels stay in the database but may not reconnect. | Rename labeled images to names not already used in the folder. |
+| Delete a project | Its saved classes and boxes are deleted too. | Stop the app and copy the [database](DEVELOPMENT.md#project-database) first. |
+| Clear site data before importing legacy projects | Unimported browser records can disappear. | Use Review browser import from the original browser profile and app address first. |
+
+## Misleading indicators
+
+- Image browsing scans the immediate folder for PNG, JPEG and WebP files. The native picker must confirm access each time you reopen the editor.
+- [The model loader](../client/src/data/models.ts) assigns YOLO11m a fixed 42% progress value when its weights are missing. Waiting will not complete a download.
+- Preprocessing results larger than 1600 pixels on a side are shown reduced. The size in the panel is the real one. The practice sample still uses an approximation.
+- Earlier versions of a recipe are kept in the database, but the app can only open the latest one.
+- Rotating by anything but a quarter turn makes boxes looser, because a box stays upright and grows around the turned object.
+- A dataset export runs only while its page stays open. Leaving the page cancels it and removes the unfinished folder.
+- The list of exports shows only datasets exported since the list was added. A dataset folder that was moved shows as not found and cannot be linked again.
+- Transparency is dropped before preprocessing, so transparent areas can show their hidden color.
+- Device compatibility figures are estimates. An unavailable hardware reading leaves uncertainty about the result.
+
+## Development environment
+
+- Sandbox restrictions can prevent CPU and memory reads. The [baseline test run](memory/sessions/2026-12-28.md) passed with local hardware access.
+- Vite 8.3.0 warns about extensionless plugin imports and module format detection under its future native config loader. The current build succeeds.
+- The production build on 2026-12-28 emitted an approximately 890 kB minified JavaScript chunk. Measure route loading before choosing a splitting strategy.

@@ -1,0 +1,4 @@
+numpy>=1.24
+# ImageProcessor runs on OpenCV. Ultralytics installs it too. With no display, opencv-python-headless does the
+# same job (install one of the two, never both). OpenCV also reads and writes the image files.
+opencv-python>=4.8

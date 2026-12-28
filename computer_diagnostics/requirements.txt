@@ -1,0 +1,8 @@
+psutil>=5.9
+# Optional, each one only adds detail to the report:
+#   opencv-python (or opencv-python-headless), numpy: the image processing speed test and camera check
+#   Pillow: checking that a dataset's images can be read
+#   torch: CUDA / MPS details (versions are read without importing it)
+#   torch + ultralytics: the model speed test (--inference-benchmark)
+#   py-cpuinfo: CPU feature flags on macOS and Windows
+#   pyopencl: OpenCL platforms

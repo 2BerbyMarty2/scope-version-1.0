@@ -1,0 +1,46 @@
+# S.C.O.P.E. project memory
+
+Last reviewed 2026-12-28
+
+Start with the [latest session](sessions/2026-12-28.md), [decision summary](decisions.md)
+and [lessons](lessons.md). The [feature inventory](../FEATURES.md) tracks implementation status.
+
+## Where to resume
+
+[HANDOFF.md](../../HANDOFF.md) lists the remaining work in order, how to split it between subagents, and what is unverified.
+
+The main navigation now includes [Guide](../../client/src/pages/GuidePage.tsx).
+Update its walkthroughs when tool labels, persistence or capabilities change.
+The guide includes a Settings topic. App preferences use `scope-settings` and project metadata and default image directories use SQLite.
+
+The v2 app runs from `client/` with `corepack pnpm dev`. The default URL is
+[localhost:5173](http://localhost:5173/). The home page returned HTTP 200
+during the last startup check. Chrome checks covered Guide navigation and Settings persistence.
+
+Architecture notes in git history before v2 describe the v1 Flask app. For v2, start with
+[the Vite configuration](../../client/vite.config.ts) and
+[the server modules](../../server/README.md). Vite plugins provide the model
+folder scan and local diagnostics endpoints.
+
+## What survives a reload
+
+- [Projects](../../client/src/store/projects.ts) persist in `data/.scope/projects.sqlite`. Earlier records under
+  `scope-projects` can be imported from the Projects page.
+- [Annotation](../../client/src/pages/project/AnnotationTab.tsx) saves classes and boxes for real images in SQLite. Real image edits autosave, with same-tab recovery for interrupted saves. Empty reviews require confirmation. Practice boxes and preprocessing steps not saved as a recipe remain temporary.
+
+## Open work
+
+Training and History still show placeholders. Annotation shows folder review progress and can navigate across thumbnail pages. Zoom, pan and undo still need work.
+Graph flows are also temporary. The [eight plans](../plans/README.md)
+cover the workflow through training and run comparison, plus a project restructure. Phase 01 now reads real images through the Python file manager with Vite.
+[Phase 01.2](../plans/01-project-images.md) tracks durable directory grants. Project storage and metadata are implemented.
+The SQLite routes run through Vite. Phase 08 moves them to a Fastify server.
+
+The Preprocess panel shows real Python results on project images. Steps can be saved as named, versioned recipes. Boxes follow the geometry steps in the preview; saved labels never change. Overview exports reviewed images as a versioned YOLO dataset, with or without a recipe. Finished exports are recorded in SQLite and listed there. Training on one remains in [Phase 06](../plans/06-training.md). Standalone batch processing remains in [Phase 03](../plans/03-preprocessing.md).
+Labels now follow reassigned, moved and renamed images. [Known issues](../KNOWN_ISSUES.md) lists the remaining cases.
+
+## Keeping this handoff useful
+
+Update the review date and replace stale details when work changes hands.
+Record what was verified, unresolved decisions and the next agreed task.
+Keep credentials and private machine details out of this file.

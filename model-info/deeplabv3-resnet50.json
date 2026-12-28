@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "order": 26,
+  "id": "deeplabv3-resnet50",
+  "name": "DeepLabV3 (ResNet-50)",
+  "type": "segmentation",
+  "description": "Pre-trained · Semantic",
+  "size": "160.5 MB",
+  "family": "DeepLab",
+  "support": {
+    "status": "unsupported",
+    "reason": "Segmentation isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "Semantic segmentation: it labels every pixel with a class (without separating individual objects), using atrous convolutions.",
+    "architecture": "DeepLabV3, ResNet-50",
+    "parameters": "42.0M",
+    "inputSize": "Variable (resized to 520)",
+    "format": ".pth (PyTorch)",
+    "classes": "21 (20 Pascal VOC categories + background)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Mean IoU (COCO subset, VOC labels)",
+      "value": "66.4"
+    }
+  },
+  "about": {
+    "overview": [
+      "DeepLabV3 labels every pixel of an image with a class (semantic segmentation). It uses atrous (dilated) convolutions to see a wider area without losing resolution (Chen, Papandreou, Schroff and Adam, 2017).",
+      "These torchvision weights use a ResNet-50 backbone and were trained on a subset of COCO restricted to the 20 Pascal VOC categories, so they know those 20 classes plus background."
+    ],
+    "bestFor": [
+      "Labelling every pixel by class",
+      "Scenes where separating individual objects is not needed"
+    ],
+    "strengths": [
+      "The highest mean IoU of the semantic segmentation models here (66.4)",
+      "A class for every pixel"
+    ],
+    "limitations": [
+      "Semantic only: two objects of the same class are not told apart",
+      "Only knows the 20 Pascal VOC categories plus background",
+      "Heavy: 178.72 GFLOPS per image",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2017,
+    "authors": "Liang-Chieh Chen, George Papandreou, Florian Schroff, Hartwig Adam",
+    "trainedOn": "A subset of COCO, using only the 20 categories that are present in Pascal VOC",
+    "paper": {
+      "label": "Rethinking Atrous Convolution for Semantic Image Segmentation",
+      "url": "https://arxiv.org/abs/1706.05587"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Pixel accuracy (COCO subset, VOC labels)",
+      "value": "92.4"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "178.72"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (mean IoU and pixel accuracy, parameters, GFLOPS) and its weights metadata (file size), for the COCO_WITH_VOC_LABELS_V1 weights. torchvision marks its segmentation module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/deeplabv3.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/segmentation/deeplabv3.py"
+    },
+    {
+      "label": "Training recipe (torchvision)",
+      "url": "https://github.com/pytorch/vision/tree/main/references/segmentation#deeplabv3_resnet50"
+    }
+  ]
+}

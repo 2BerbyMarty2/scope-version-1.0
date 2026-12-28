@@ -1,5 +1,16 @@
 # Changelog
 
-Notable changes, logged on request via `/doc log <message>`. Not linked from CLAUDE.md — opt-in only, open it when you want to. Newest entry on top.
+## Unreleased v2
 
-- 2026-09-18: Added `docs/` (architecture, ideas, plans), this changelog, and the `/doc` skill; retired stale `project_scope.txt` and `dev-help.txt`.
+This baseline describes the working tree reviewed on 2026-12-28. It does not assign release dates to existing features.
+
+- The web client now uses React, TypeScript and Vite. Projects and their assignments persist in a local SQLite database. Projects from earlier browser storage can be imported.
+- The model library combines catalog descriptions with local weight file information.
+- The Device page combines browser readings, Node system inspection and Python diagnostics.
+- The annotation editor opens real project images and autosaves classes and boxes, with draft recovery and folder review progress. Preprocessing steps run through Python and show the real result on project images, and can be saved as named recipes. Boxes follow crops, flips, resizes and rotations.
+- Project Overview exports reviewed images and boxes as a versioned YOLO dataset, with a repeatable split and an optional recipe. Earlier exports are listed there. The graph editor supports temporary flows.
+- Added an in-app Guide and app Settings.
+- Python modules provide image processing and directory operations. The editor uses the directory module to read images.
+- Added a [documentation index](README.md), [project memory](docs/memory/MEMORY.md) and [phased plans](docs/plans/README.md).
+
+See [known issues](docs/KNOWN_ISSUES.md) before using the editors for dataset work.

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "order": 28,
+  "id": "lraspp-mobilenet-v3",
+  "name": "LRASPP (MobileNetV3)",
+  "type": "segmentation",
+  "description": "Pre-trained · Semantic, mobile",
+  "size": "12.5 MB",
+  "family": "LRASPP",
+  "support": {
+    "status": "unsupported",
+    "reason": "Segmentation isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "A lightweight pixel-labelling head on MobileNetV3, for small devices.",
+    "architecture": "LRASPP, MobileNetV3 (large)",
+    "parameters": "3.2M",
+    "inputSize": "Variable (resized to 520)",
+    "format": ".pth (PyTorch)",
+    "classes": "21 (20 Pascal VOC categories + background)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Mean IoU (COCO subset, VOC labels)",
+      "value": "57.9"
+    }
+  },
+  "about": {
+    "overview": [
+      "LRASPP (Lite R-ASPP) is a light segmentation head introduced with MobileNetV3, for fast on-device segmentation (Howard et al., 2019).",
+      "It labels every pixel using the same 20 Pascal VOC categories plus background, with 3.2M parameters and 2.09 GFLOPS."
+    ],
+    "bestFor": [
+      "Segmentation on phones and edge devices",
+      "CPU-only semantic segmentation"
+    ],
+    "strengths": [
+      "Tiny and fast: 12.5 MB and 2.09 GFLOPS, about 85 times less compute than DeepLabV3"
+    ],
+    "limitations": [
+      "Lower mean IoU than DeepLabV3 (57.9 vs 66.4)",
+      "Semantic only, and only the 20 Pascal VOC categories plus background",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2019,
+    "authors": "Andrew Howard, Mark Sandler, Grace Chu et al.",
+    "trainedOn": "A subset of COCO, using only the 20 categories that are present in Pascal VOC",
+    "paper": {
+      "label": "Searching for MobileNetV3",
+      "url": "https://arxiv.org/abs/1905.02244"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Pixel accuracy (COCO subset, VOC labels)",
+      "value": "91.2"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "2.09"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (mean IoU and pixel accuracy, parameters, GFLOPS) and its weights metadata (file size), for the COCO_WITH_VOC_LABELS_V1 weights. torchvision marks its segmentation module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/lraspp.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/segmentation/lraspp.py"
+    },
+    {
+      "label": "Training recipe (torchvision)",
+      "url": "https://github.com/pytorch/vision/tree/main/references/segmentation#lraspp_mobilenet_v3_large"
+    }
+  ]
+}

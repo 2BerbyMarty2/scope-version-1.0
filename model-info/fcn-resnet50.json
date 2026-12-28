@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "order": 27,
+  "id": "fcn-resnet50",
+  "name": "FCN (ResNet-50)",
+  "type": "segmentation",
+  "description": "Pre-trained · Semantic",
+  "size": "135.0 MB",
+  "family": "FCN",
+  "support": {
+    "status": "unsupported",
+    "reason": "Segmentation isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "A fully convolutional network, one of the first models to label every pixel of an image.",
+    "architecture": "FCN, ResNet-50",
+    "parameters": "35.3M",
+    "inputSize": "Variable (resized to 520)",
+    "format": ".pth (PyTorch)",
+    "classes": "21 (20 Pascal VOC categories + background)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Mean IoU (COCO subset, VOC labels)",
+      "value": "60.5"
+    }
+  },
+  "about": {
+    "overview": [
+      "FCN (Fully Convolutional Network) was one of the first networks to label every pixel directly, by replacing the fully connected layers of a classifier with convolutions (Long, Shelhamer and Darrell, 2014).",
+      "This version uses a ResNet-50 backbone, with the same 20 Pascal VOC categories plus background as the other torchvision segmentation weights here."
+    ],
+    "bestFor": [
+      "Learning how pixel labelling works",
+      "A simple baseline for semantic segmentation"
+    ],
+    "strengths": [
+      "A simple, historically important design",
+      "Less compute and fewer parameters than DeepLabV3 (152.72 vs 178.72 GFLOPS; 35.3M vs 42.0M)"
+    ],
+    "limitations": [
+      "Less accurate than DeepLabV3 (60.5 vs 66.4 mean IoU)",
+      "Semantic only: two objects of the same class are not told apart",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2014,
+    "authors": "Jonathan Long, Evan Shelhamer, Trevor Darrell",
+    "trainedOn": "A subset of COCO, using only the 20 categories that are present in Pascal VOC",
+    "paper": {
+      "label": "Fully Convolutional Networks for Semantic Segmentation",
+      "url": "https://arxiv.org/abs/1411.4038"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Pixel accuracy (COCO subset, VOC labels)",
+      "value": "91.4"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "152.72"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (mean IoU and pixel accuracy, parameters, GFLOPS) and its weights metadata (file size), for the COCO_WITH_VOC_LABELS_V1 weights. torchvision marks its segmentation module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/fcn.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/segmentation/fcn.py"
+    }
+  ]
+}

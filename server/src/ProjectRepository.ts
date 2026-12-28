@@ -1,0 +1,417 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { projectFields, projectRecord, type ProjectInput } from '../../client/src/data/projectSchema.ts'
+import { seedProjects } from '../../client/src/data/sampleProjects.ts'
+import { annotationSave, type ImageAnnotations, type ImageIdentity, type ImageSource } from '../../client/src/data/annotationSchema.ts'
+import { parseSteps } from '../../client/src/components/preprocess/types.ts'
+import type { SavedExport } from '../../client/src/data/datasetSchema.ts'
+import type { Recipe } from '../../client/src/data/recipe.ts'
+import type { Project } from '../../client/src/types.ts'
+
+export class ProjectError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+function validate(project: unknown): Project {
+  const result = projectRecord.safeParse(project)
+  if (!result.success) throw new ProjectError(400, 'Check the project name, metadata and directory assignments.')
+  const { defaultImageDirectoryId, ...fields } = result.data
+  if (fields.directories.some((entry, index) => fields.directories.findIndex((d) => d.id === entry.id) !== index)) {
+    throw new ProjectError(400, 'Each directory assignment needs a distinct ID.')
+  }
+  return fields.directories.some((d) => d.id === defaultImageDirectoryId && d.access !== 'write')
+    ? { ...fields, defaultImageDirectoryId: defaultImageDirectoryId! }
+    : fields
+}
+
+function recipeName(value: unknown) {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (!name || name.length > 60) throw new ProjectError(400, 'Give the recipe a name of up to 60 characters.')
+  return name
+}
+
+function recipeSteps(value: unknown) {
+  const steps = parseSteps(value)
+  if (!steps?.length) throw new ProjectError(400, 'Check the preprocessing steps and their settings.')
+  return JSON.stringify(steps)
+}
+
+const SCHEMA_VERSION = 5
+
+export class ProjectRepository {
+  private db: DatabaseSync
+
+  constructor(file: string) {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    this.db = new DatabaseSync(file)
+    this.db.exec('PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON')
+    const previousVersion = Number(this.db.prepare('PRAGMA user_version').get()?.user_version)
+    if (previousVersion > 0 && previousVersion < SCHEMA_VERSION) {
+      this.db.prepare('VACUUM INTO ?').run(file + '.v' + previousVersion + '-' + randomUUID() + '.bak')
+    }
+    this.transaction(() => {
+      const version = Number(this.db.prepare('PRAGMA user_version').get()?.user_version)
+      if (version > SCHEMA_VERSION) throw new ProjectError(503, 'This database requires a different version of S.C.O.P.E.')
+      if (version === 0) {
+        this.db.exec('CREATE TABLE projects (id TEXT PRIMARY KEY, name_key TEXT UNIQUE NOT NULL, record TEXT NOT NULL)')
+        for (const sample of seedProjects) this.write(validate(sample))
+      }
+      if (version < 2) {
+        this.db.exec(`
+          CREATE TABLE annotation_classes (
+            project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+            revision INTEGER NOT NULL, classes TEXT NOT NULL
+          );
+          CREATE TABLE image_annotations (
+            project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            directory_id TEXT NOT NULL, directory_path TEXT NOT NULL, name TEXT NOT NULL,
+            fingerprint TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
+            boxes TEXT NOT NULL,
+            PRIMARY KEY (project_id, directory_id, directory_path, name)
+          );
+        `)
+      }
+      if (version < 3) this.db.exec('ALTER TABLE image_annotations ADD COLUMN source_revision TEXT')
+      if (version < 4) {
+        // Every saved revision is kept, so an export can refer to the exact steps it used.
+        this.db.exec(`
+          CREATE TABLE recipes (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            name TEXT NOT NULL, name_key TEXT NOT NULL, revision INTEGER NOT NULL,
+            UNIQUE (project_id, name_key)
+          );
+          CREATE TABLE recipe_revisions (
+            recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+            revision INTEGER NOT NULL, steps TEXT NOT NULL, saved_at TEXT NOT NULL,
+            PRIMARY KEY (recipe_id, revision)
+          );
+        `)
+      }
+      if (version < 5) {
+        this.db.exec(`CREATE TABLE exports (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          path TEXT UNIQUE NOT NULL, record TEXT NOT NULL
+        )`)
+      }
+      if (version < SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
+    })
+  }
+
+  close() {
+    this.db.close()
+  }
+
+  list(): Project[] {
+    return this.db.prepare('SELECT record FROM projects ORDER BY rowid').all().map((row) => JSON.parse(String(row.record)))
+  }
+
+  private transaction<T>(callback: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = callback()
+      this.db.exec('COMMIT')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  private write(project: Project) {
+    const key = project.name.toLowerCase()
+    const other = this.db.prepare('SELECT id FROM projects WHERE name_key = ?').get(key)
+    if (other && other.id !== project.id) throw new ProjectError(409, 'A project with this name already exists.')
+    this.db.prepare(`INSERT INTO projects (id, name_key, record) VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET name_key = excluded.name_key, record = excluded.record`)
+      .run(project.id, key, JSON.stringify(project))
+    return project
+  }
+
+  create(input: unknown) {
+    const parsed = projectFields.safeParse(input)
+    if (!parsed.success) throw new ProjectError(400, 'Check the project name, metadata and directory assignments.')
+    return this.transaction(() => this.write(validate({ ...parsed.data, id: randomUUID(), createdAt: new Date().toISOString() })))
+  }
+
+  update(id: string, changes: unknown) {
+    const parsed = projectFields.partial().strict().safeParse(changes)
+    if (!parsed.success) throw new ProjectError(400, 'Check the project changes before saving.')
+    return this.transaction(() => {
+      const row = this.db.prepare('SELECT record FROM projects WHERE id = ?').get(id)
+      if (!row) throw new ProjectError(404, 'This project no longer exists.')
+      const current: Project = JSON.parse(String(row.record))
+      const patch: Partial<ProjectInput> = parsed.data
+      return this.write(validate({ ...current, ...patch }))
+    })
+  }
+
+  remove(id: string) {
+    const result = this.db.prepare('DELETE FROM projects WHERE id = ?').run(id)
+    if (result.changes === 0) throw new ProjectError(404, 'This project no longer exists.')
+  }
+
+  private verifyImageDirectory(identity: Omit<ImageIdentity, 'name'>): Project {
+    const row = this.db.prepare('SELECT record FROM projects WHERE id = ?').get(identity.projectId)
+    const project: Project | undefined = row && JSON.parse(String(row.record))
+    if (!project?.directories.some((directory) => directory.id === identity.directoryId &&
+      directory.path === identity.directoryPath && directory.access !== 'write')) {
+      throw new ProjectError(403, 'This folder is no longer assigned for reading in the project.')
+    }
+    return project
+  }
+
+  // The folder's own reviews, plus detached ones: labels saved for a directory that is no longer
+  // assigned under that id and path. The listing matches those to files (see reconnect).
+  imageReviews(identity: Omit<ImageIdentity, 'name'>) {
+    const project = this.verifyImageDirectory(identity)
+    return this.db.prepare(`SELECT rowid AS id, directory_id, directory_path, name, source_revision, boxes = '[]' AS empty
+      FROM image_annotations WHERE project_id = ? ORDER BY rowid`)
+      .all(identity.projectId)
+      .map((row) => ({
+        id: Number(row.id), name: String(row.name), revision: row.source_revision, empty: !!row.empty,
+        own: row.directory_id === identity.directoryId && row.directory_path === identity.directoryPath,
+        detached: !project.directories.some((d) => d.id === row.directory_id && d.path === row.directory_path),
+      }))
+      .filter((review) => review.own || review.detached)
+      .map(({ own: _, ...review }) => review)
+  }
+
+  // The saved labels of some of a project's folders, read together so an export sees one moment.
+  // `source` is the folder's place in the list.
+  dataset(projectId: string, folders: Omit<ImageIdentity, 'name' | 'projectId'>[]) {
+    return this.transaction(() => {
+      const projects = folders.map((folder) => this.verifyImageDirectory({ projectId, ...folder }))
+      const saved = this.db.prepare('SELECT revision, classes FROM annotation_classes WHERE project_id = ?').get(projectId)
+      const rows = this.db.prepare(`SELECT name, fingerprint, source_revision, boxes FROM image_annotations
+        WHERE project_id = ? AND directory_id = ? AND directory_path = ? ORDER BY name`)
+      return {
+        project: { id: projectId, name: projects[0].name },
+        revision: Number(saved?.revision ?? 0),
+        classes: (saved ? JSON.parse(String(saved.classes)) : []) as ImageAnnotations['classes'],
+        images: folders.flatMap(({ directoryId, directoryPath }, source) => rows.all(projectId, directoryId, directoryPath).map((row) => ({
+          source, name: String(row.name), fingerprint: String(row.fingerprint), revision: row.source_revision,
+          boxes: JSON.parse(String(row.boxes)) as ImageAnnotations['boxes'],
+        }))),
+      }
+    })
+  }
+
+  // Newest first. The files belong to the user, so each is looked up again.
+  exports(projectId: string): SavedExport[] {
+    return this.db.prepare('SELECT record FROM exports WHERE project_id = ? ORDER BY rowid DESC').all(projectId).map((row) => {
+      const record: Omit<SavedExport, 'present'> = JSON.parse(String(row.record))
+      return { ...record, present: existsSync(join(record.path, 'manifest.json')) }
+    })
+  }
+
+  // A version number is used again after its folder was deleted, so the new export takes the old one's place.
+  recordExport(projectId: string, fields: Omit<SavedExport, 'id' | 'createdAt' | 'present'>) {
+    const record = { ...fields, id: randomUUID(), createdAt: new Date().toISOString() }
+    this.db.prepare('INSERT OR REPLACE INTO exports (id, project_id, path, record) VALUES (?, ?, ?, ?)')
+      .run(record.id, projectId, record.path, JSON.stringify(record))
+  }
+
+  // Forgets the export. The files are not touched.
+  removeExport(projectId: string, id: string) {
+    const result = this.db.prepare('DELETE FROM exports WHERE id = ? AND project_id = ?').run(id, projectId)
+    if (result.changes === 0) throw new ProjectError(404, 'This export is no longer in the list.')
+  }
+
+  checkExportDirectory(projectId: string, directoryId: string, directoryPath: string) {
+    const project = this.list().find((entry) => entry.id === projectId)
+    if (!project?.directories.some((d) => d.id === directoryId && d.path === directoryPath && d.access !== 'read')) {
+      throw new ProjectError(403, 'This folder is not assigned for saving in the project.')
+    }
+  }
+
+  // Moves labels to the file they belong to, after the listing recognized it under a new
+  // directory assignment, path or name. Labels already saved for the target are kept.
+  reconnect(identity: Omit<ImageIdentity, 'name'>, moved: [id: number, name: string][]) {
+    if (!moved.length) return
+    this.transaction(() => {
+      this.verifyImageDirectory(identity)
+      const move = this.db.prepare(`UPDATE OR IGNORE image_annotations SET directory_id = ?, directory_path = ?, name = ?
+        WHERE rowid = ? AND project_id = ?`)
+      for (const [id, name] of moved) move.run(identity.directoryId, identity.directoryPath, name, id, identity.projectId)
+    })
+  }
+
+  annotations(identity: ImageIdentity, source: ImageSource): ImageAnnotations {
+    this.copyDetached(identity, source)
+    return this.readAnnotations(identity, source)
+  }
+
+  // A folder copied or moved to another disk has new files, so the listing can't recognize them.
+  // Identical content does: an image without labels gets a copy of the detached ones.
+  private copyDetached(identity: ImageIdentity, source: ImageSource) {
+    const project = this.verifyImageDirectory(identity)
+    const { projectId, directoryId, directoryPath, name } = identity
+    const match = this.db.prepare(`SELECT rowid AS id, directory_id, directory_path FROM image_annotations
+      WHERE project_id = ? AND fingerprint = ? ORDER BY name = ? DESC, rowid DESC`)
+      .all(projectId, source.fingerprint, name)
+      .find((row) => !project.directories.some((d) => d.id === row.directory_id && d.path === row.directory_path))
+    if (!match) return
+    this.db.prepare(`INSERT OR IGNORE INTO image_annotations
+      (project_id, directory_id, directory_path, name, fingerprint, width, height, boxes, source_revision)
+      SELECT project_id, ?, ?, ?, fingerprint, width, height, boxes, ? FROM image_annotations WHERE rowid = ?`)
+      .run(directoryId, directoryPath, name, source.sourceRevision, match.id)
+  }
+
+  private readAnnotations(identity: ImageIdentity, source: ImageSource): ImageAnnotations {
+    this.verifyImageDirectory(identity)
+    const { projectId, directoryId, directoryPath, name } = identity
+    const classes = this.db.prepare('SELECT revision, classes FROM annotation_classes WHERE project_id = ?').get(projectId)
+    const image = this.db.prepare(`SELECT fingerprint, boxes, source_revision FROM image_annotations
+      WHERE project_id = ? AND directory_id = ? AND directory_path = ? AND name = ?`).get(projectId, directoryId, directoryPath, name)
+    const reviewed = image?.fingerprint === source.fingerprint
+    if (reviewed && image.source_revision !== source.sourceRevision) {
+      this.db.prepare(`UPDATE image_annotations SET source_revision = ?
+        WHERE project_id = ? AND directory_id = ? AND directory_path = ? AND name = ? AND fingerprint = ?`)
+        .run(source.sourceRevision, projectId, directoryId, directoryPath, name, source.fingerprint)
+    }
+    return {
+      ...source,
+      revision: Number(classes?.revision ?? 0),
+      classes: classes ? JSON.parse(String(classes.classes)) : [],
+      boxes: reviewed ? JSON.parse(String(image.boxes)) : [],
+      reviewed,
+      sourceChanged: !!image && !reviewed,
+    }
+  }
+
+  saveAnnotations(identity: ImageIdentity, source: ImageSource, input: unknown) {
+    const parsed = annotationSave.safeParse(input)
+    if (!parsed.success) throw new ProjectError(400, 'Check the annotation classes and box coordinates.')
+    const { revision, fingerprint, classes, boxes, reviewed } = parsed.data
+    const classIds = new Set(classes.map((entry) => entry.id))
+    if (classIds.size !== classes.length || new Set(boxes.map((box) => box.id)).size !== boxes.length ||
+      boxes.some((box) => !classIds.has(box.classId) || box.x + box.width > 1.000000001 || box.y + box.height > 1.000000001)) {
+      throw new ProjectError(400, 'Each box must fit the image and refer to an existing class.')
+    }
+    const { projectId, directoryId, directoryPath, name } = identity
+    return this.transaction(() => {
+      const current = this.readAnnotations(identity, source)
+      if (current.revision !== revision || source.fingerprint !== fingerprint) {
+        throw new ProjectError(409, 'The annotations or source image changed. Reload the image before saving again.')
+      }
+      if (!reviewed && (current.reviewed || boxes.length)) {
+        throw new ProjectError(400, 'Mark the image as reviewed when saving boxes.')
+      }
+      const removed = current.classes.filter((entry) => !classIds.has(entry.id))
+      if (removed.length) {
+        const referenced = this.db.prepare(`SELECT DISTINCT json_extract(box.value, '$.classId') AS id
+          FROM image_annotations AS a, json_each(a.boxes) AS box
+          WHERE a.project_id = ? AND NOT (a.directory_id = ? AND a.directory_path = ? AND a.name = ?)`)
+          .all(projectId, directoryId, directoryPath, name)
+        if (referenced.some(({ id }) => removed.some((entry) => entry.id === id))) {
+          throw new ProjectError(409, 'A removed class is still used by boxes on another image. Reload the saved classes to keep it.')
+        }
+      }
+      const next = revision + 1
+      this.db.prepare(`INSERT INTO annotation_classes VALUES (?, ?, ?)
+        ON CONFLICT(project_id) DO UPDATE SET revision = excluded.revision, classes = excluded.classes`)
+        .run(projectId, next, JSON.stringify(classes))
+      if (reviewed) this.db.prepare(`INSERT INTO image_annotations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(project_id, directory_id, directory_path, name) DO UPDATE SET
+          fingerprint = excluded.fingerprint, width = excluded.width, height = excluded.height, boxes = excluded.boxes, source_revision = excluded.source_revision`)
+        .run(projectId, directoryId, directoryPath, name, fingerprint, source.width, source.height, JSON.stringify(boxes), source.sourceRevision)
+      return { revision: next }
+    })
+  }
+
+  recipes(projectId: string): Recipe[] {
+    return this.db.prepare(`SELECT id, name, recipes.revision, steps FROM recipes JOIN recipe_revisions AS r
+      ON r.recipe_id = recipes.id AND r.revision = recipes.revision WHERE project_id = ? ORDER BY name_key`)
+      .all(projectId)
+      .map((row) => ({ id: String(row.id), name: String(row.name), revision: Number(row.revision), steps: JSON.parse(String(row.steps)) }))
+  }
+
+  private recipe(projectId: string, id: string): Recipe {
+    const found = this.recipes(projectId).find((entry) => entry.id === id)
+    if (!found) throw new ProjectError(404, 'This recipe no longer exists. Your steps are still here, so you can save them as a new recipe.')
+    return found
+  }
+
+  private checkRecipeName(projectId: string, name: string, id = '') {
+    const other = this.db.prepare('SELECT id FROM recipes WHERE project_id = ? AND name_key = ?').get(projectId, name.toLowerCase())
+    if (other && other.id !== id) throw new ProjectError(409, 'A recipe with this name already exists in the project.')
+  }
+
+  private saveRevision(id: string, revision: number, steps: string) {
+    this.db.prepare('INSERT INTO recipe_revisions (recipe_id, revision, steps, saved_at) VALUES (?, ?, ?, ?)')
+      .run(id, revision, steps, new Date().toISOString())
+  }
+
+  createRecipe(projectId: string, input: unknown): Recipe {
+    const fields = Object(input)
+    const name = recipeName(fields.name)
+    const steps = recipeSteps(fields.steps)
+    return this.transaction(() => {
+      if (!this.db.prepare('SELECT 1 FROM projects WHERE id = ?').get(projectId)) throw new ProjectError(404, 'This project no longer exists.')
+      this.checkRecipeName(projectId, name)
+      const id = randomUUID()
+      this.db.prepare('INSERT INTO recipes (id, project_id, name, name_key, revision) VALUES (?, ?, ?, ?, 1)').run(id, projectId, name, name.toLowerCase())
+      this.saveRevision(id, 1, steps)
+      return this.recipe(projectId, id)
+    })
+  }
+
+  // Takes a new name, or new steps with the revision they were based on. Only steps make a new revision.
+  updateRecipe(projectId: string, id: string, input: unknown): Recipe {
+    const fields = Object(input)
+    const name = fields.name === undefined ? undefined : recipeName(fields.name)
+    const steps = fields.steps === undefined ? undefined : recipeSteps(fields.steps)
+    return this.transaction(() => {
+      const current = this.recipe(projectId, id)
+      if (name !== undefined) {
+        this.checkRecipeName(projectId, name, id)
+        this.db.prepare('UPDATE recipes SET name = ?, name_key = ? WHERE id = ?').run(name, name.toLowerCase(), id)
+      }
+      if (steps !== undefined) {
+        if (fields.revision !== current.revision) {
+          throw new ProjectError(409, 'This recipe changed in another tab. Your steps are still here. Save them as a new recipe, or choose the recipe again to load its latest version.')
+        }
+        this.db.prepare('UPDATE recipes SET revision = ? WHERE id = ?').run(current.revision + 1, id)
+        this.saveRevision(id, current.revision + 1, steps)
+      }
+      return this.recipe(projectId, id)
+    })
+  }
+
+  removeRecipe(projectId: string, id: string) {
+    const result = this.db.prepare('DELETE FROM recipes WHERE id = ? AND project_id = ?').run(id, projectId)
+    if (result.changes === 0) throw new ProjectError(404, 'This recipe no longer exists.')
+  }
+
+  importProjects(input: unknown) {
+    if (!Array.isArray(input) || input.length > 500) throw new ProjectError(400, 'Invalid browser project list.')
+    const records = input.map(validate)
+    return this.transaction(() => {
+      let imported = 0
+      const skipped: string[] = []
+      const samples = new Map(seedProjects.map((sample) => [sample.id, JSON.stringify(validate(sample))]))
+      const lookup = this.db.prepare('SELECT id, record FROM projects WHERE id = ? OR name_key = ?')
+      for (const project of records) {
+        const conflicts = lookup.all(project.id, project.name.toLowerCase())
+        const replaceSample = conflicts.length === 1 && conflicts[0].id === project.id &&
+          conflicts[0].record === samples.get(project.id) && conflicts[0].record !== JSON.stringify(project)
+        if (conflicts.length && !replaceSample) {
+          skipped.push(project.name)
+          continue
+        }
+        this.write(project)
+        imported++
+      }
+      return { imported, skipped }
+    })
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "order": 25,
+  "id": "maskrcnn-resnet50-fpn",
+  "name": "Mask R-CNN (ResNet-50 FPN)",
+  "type": "segmentation",
+  "description": "Pre-trained · Instance masks",
+  "size": "169.8 MB",
+  "family": "Mask R-CNN",
+  "support": {
+    "status": "unsupported",
+    "reason": "Segmentation isn't supported yet — and this model needs a torchvision (PyTorch) runtime, not Ultralytics."
+  },
+  "details": {
+    "summary": "Extends Faster R-CNN with a mask branch: a pixel mask for each detected object (instance segmentation).",
+    "architecture": "Mask R-CNN, ResNet-50 FPN",
+    "parameters": "44.4M",
+    "inputSize": "Variable (short side 800)",
+    "format": ".pth (PyTorch)",
+    "classes": "91 (COCO)",
+    "license": "BSD-3-Clause (code)",
+    "source": "torchvision (PyTorch)",
+    "metric": {
+      "label": "Mask AP (COCO)",
+      "value": "34.6"
+    }
+  },
+  "about": {
+    "overview": [
+      "Mask R-CNN extends Faster R-CNN with a third output: a pixel mask for each detected object (He, Gkioxari, Dollár and Girshick, 2017). That makes it an instance-segmentation model, so it tells apart two objects of the same class.",
+      "It uses a ResNet-50 backbone with an FPN and scores 34.6 mask AP and 37.9 box AP on COCO at 134.38 GFLOPS."
+    ],
+    "bestFor": [
+      "Instance segmentation with torchvision",
+      "A reference to compare newer models against"
+    ],
+    "strengths": [
+      "A separate mask, box and class for every object",
+      "A standard reference model for instance segmentation"
+    ],
+    "limitations": [
+      "Heavy: 134.38 GFLOPS per image, while YOLO11n-seg gets 32.0 mask AP with 9.8 GFLOPs (each figure uses its own source's input size)",
+      "torchvision's newer Mask R-CNN V2 reaches 41.8 mask AP",
+      "torchvision marks its detection and segmentation modules as Beta, with no backward-compatibility guarantee"
+    ]
+  },
+  "origin": {
+    "year": 2017,
+    "authors": "Kaiming He, Georgia Gkioxari, Piotr Dollár, Ross Girshick",
+    "trainedOn": "COCO",
+    "paper": {
+      "label": "Mask R-CNN",
+      "url": "https://arxiv.org/abs/1703.06870"
+    }
+  },
+  "benchmarks": [
+    {
+      "label": "Box AP (COCO)",
+      "value": "37.9"
+    },
+    {
+      "label": "GFLOPS",
+      "value": "134.38"
+    }
+  ],
+  "figuresFrom": "torchvision documentation (box and mask AP on COCO, parameters, GFLOPS) and its weights metadata (file size), for the COCO_V1 weights. torchvision marks its detection module as Beta.",
+  "licenseNote": "torchvision's code is BSD-3-Clause. Its documentation adds: “The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.”",
+  "links": [
+    {
+      "label": "torchvision documentation",
+      "url": "https://docs.pytorch.org/vision/stable/models/mask_rcnn.html"
+    },
+    {
+      "label": "Source code (torchvision)",
+      "url": "https://github.com/pytorch/vision/blob/main/torchvision/models/detection/mask_rcnn.py"
+    }
+  ]
+}

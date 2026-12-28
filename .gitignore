@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -149,14 +149,18 @@ cython_debug/
 ehthumbs.db
 Thumbs.db
 
-# S.C.O.P.E custom settings and data folder
-annotator/data/settings.json
-
 # Intermediate YOLO training run output (final weights are copied out by the app)
 runs/
 
-# Node tooling used only to compile static/ts/*.ts -> static/js/*.js (run `npm run build`).
-# Compiled .js output IS committed so the app runs without Node at runtime; only
-# the toolchain and debug source maps are ignored.
+# Node packages
 node_modules/
-static/js/*.js.map
+
+# A saved computer_diagnostics report (ComputerDiagnostics.save_json, or `--output` to this name) can hold
+# machine details, so it is never committed.
+computer_diagnostics.json
+
+# Local v2 project database
+/data/.scope/
+
+# v1's project list: it holds local folder paths, and v2 doesn't read it
+/data/projects.json

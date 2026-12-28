@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { directoryName } from '../data/directories'
+import { useProjectsStore } from '../store/projects'
+import { btnSecondary } from '../styles'
+import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type Project } from '../types'
+import { AssignDirectoriesDialog } from './AssignDirectoriesDialog'
+import { FolderIcon, PlusIcon } from './icons'
+
+// The directories assigned to a project, shown on its Overview tab under the models.
+export function ProjectDirectories({ project }: { project: Project }) {
+  const updateProject = useProjectsStore((s) => s.updateProject)
+  const [assigning, setAssigning] = useState(false)
+
+  const { directories } = project
+
+  return (
+    <section aria-labelledby="project-directories-heading" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 id="project-directories-heading" className="text-base font-semibold tracking-tight">
+            Directories
+          </h2>
+          <p className="text-sm text-muted">
+            {directories.length === 0 ? 'No directories assigned yet' : `${directories.length} assigned`}
+          </p>
+        </div>
+        <button type="button" onClick={() => setAssigning(true)} className={btnSecondary}>
+          <PlusIcon />
+          Assign directories
+        </button>
+      </div>
+
+      {directories.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted">
+          Assign directories to take data from, such as a folder of images, or to save to, such as where labels and
+          exports go.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+          {directories.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 px-3 py-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-field text-muted">
+                <FolderIcon />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-semibold" title={d.path}>
+                  {directoryName(d.path)}
+                </h3>
+                <p className="truncate font-mono text-xs text-muted" title={d.path}>
+                  {d.path}
+                </p>
+              </div>
+              <span
+                title={DIRECTORY_ACCESS_HINTS[d.access]}
+                className="shrink-0 rounded border border-line bg-field px-1.5 py-px text-xs text-muted"
+              >
+                {DIRECTORY_ACCESS_LABELS[d.access]}
+                <span className="sr-only">: {DIRECTORY_ACCESS_HINTS[d.access]}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <AssignDirectoriesDialog
+        open={assigning}
+        initial={directories}
+        onClose={() => setAssigning(false)}
+        onSave={async (next) => {
+          const saved = await updateProject(project.id, { directories: next })
+          if (saved) setAssigning(false)
+          return saved
+        }}
+      />
+    </section>
+  )
+}
