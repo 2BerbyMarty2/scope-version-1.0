@@ -278,16 +278,18 @@ describe('training runs and the MCP program', { skip: !python }, () => {
   const calls = () => [
     ['list_projects', {}], ['get_project', { projectId: project }], ['list_datasets', {}], ['list_models', {}],
     ['list_training_runs', {}], ['get_training_run', { projectId: project, runId: run, includeLog: true }],
+    ['check_dataset', { projectId: project }],
   ] as const
   const textOf = (result: any) => result.content[0].text as string
   const reads = () => calls().map(([name]) => name)
   const changes = () => [
+    ['propose_dataset_export', { projectId: project }],
     ['start_training', { projectId: project, datasetId: 'x', modelId: 'leaf' }],
     ['cancel_training', { projectId: project, runId: run }],
     ['publish_model', { projectId: project, runId: run, name: 'Better' }],
   ] as const
 
-  test('the MCP program answers the six reading tools and marks the three that change things', async () => {
+  test('the MCP program answers the seven reading tools and marks the four that need Look and train', async () => {
     const client = await connect()
     try {
       const { tools } = await client.listTools()

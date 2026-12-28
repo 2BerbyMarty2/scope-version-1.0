@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { datasetExportRequest, exportFormat } from './datasetSchema.ts'
 import { epochMetricsSchema, runStarter, runState, trainingRequest } from './trainingSchema.ts'
 
 // What an agent app gets from /api/agent/*, and the setting that allows it. Replies are built field by
@@ -102,6 +103,43 @@ export const agentPublishedModel = z.object({
   ...projectRef, runId: z.string(), modelId: z.string(), name: z.string(),
 })
 
+// What an export of the project would hold now, from the folders that are remembered for reading.
+// Counts only. Null when no folder could be counted, never zero.
+export const agentDatasetCheck = z.object({
+  ...projectRef,
+  labeled: maybeCount, empty: maybeCount, unreviewed: maybeCount, problemCount: maybeCount,
+  classes: z.array(z.object({ name: z.string(), images: count, boxes: count })).nullable(),
+  folders: z.object({ counted: count, notRemembered: count, notCounted: count }),
+  // What is left out and why, when something is.
+  message: z.string().nullable(),
+})
+
+// Export settings an agent app may suggest. No folders: the person chooses those in the app.
+const { seed, split } = datasetExportRequest.shape
+export const exportProposalRequest = z.strictObject({
+  format: exportFormat.default('yolo-detect'),
+  split: split.strict().default({ train: 80, val: 20, test: 0 }),
+  seed: seed.default(0),
+  keepFrames: z.boolean().default(false),
+  skipProblems: z.boolean().default(false),
+  recipe: z.strictObject({ id: z.string().min(1).max(160), revision: z.number().int().positive() }).nullable().default(null),
+})
+export type ExportProposalSettings = z.infer<typeof exportProposalRequest>
+
+// A proposal as the app's page lists it.
+export const exportProposal = z.object({
+  id: z.string(), projectId: z.string(), settings: exportProposalRequest,
+  createdAt: z.string(), expiresAt: z.string(),
+})
+export type ExportProposal = z.infer<typeof exportProposal>
+
+export const agentExportProposal = z.object({
+  ...projectRef, id: z.string(), expiresAt: z.string(), settings: exportProposalRequest,
+  message: z.string(),
+})
+
+export type AgentDatasetCheck = z.infer<typeof agentDatasetCheck>
+export type AgentExportProposal = z.infer<typeof agentExportProposal>
 export type AgentStartedRun = z.infer<typeof agentStartedRun>
 export type AgentCancelledRun = z.infer<typeof agentCancelledRun>
 export type AgentPublishedModel = z.infer<typeof agentPublishedModel>

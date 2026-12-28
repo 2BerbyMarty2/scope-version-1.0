@@ -1,6 +1,5 @@
-import { realpathSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
 import type { FolderSummary, ProjectSummary } from '@scope/shared/summarySchema'
+import { stillLeadsThere } from './folderGrants.ts'
 import { ProjectError, type ProjectRepository } from './ProjectRepository.ts'
 
 type Reviews = ReturnType<ProjectRepository['imageReviews']>
@@ -25,7 +24,7 @@ async function countFolder(db: ProjectRepository, projectId: string, directoryId
   const unknown = { directoryId, images: null, reviewed: null, needsCheck: null }
   try {
     const saved = db.rememberedFolder(projectId, directoryId)
-    if (!saved || !stillThere(saved)) return unknown
+    if (!saved || !stillLeadsThere(saved)) return unknown
     const reviews = db.imageReviews({ projectId, directoryId, directoryPath: saved.path })
     const value = await list(saved.root, reviews) as Record<'total' | 'reviewed' | 'needsCheck', unknown> | null
     const { total, reviewed, needsCheck } = value ?? {}
@@ -38,14 +37,3 @@ async function countFolder(db: ProjectRepository, projectId: string, directoryId
 }
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
-
-// The same check as the `restore` operation in routes/project-images.ts: the saved root and the
-// assigned path must both still lead there.
-function stillThere({ path, root }: { path: string; root: string }) {
-  try {
-    const assigned = path.replace(/^~(?=$|[/\\])/, homedir())
-    return realpathSync(root) === root && realpathSync(assigned) === root && statSync(root).isDirectory()
-  } catch {
-    return false
-  }
-}

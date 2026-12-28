@@ -25,9 +25,25 @@ def progress():
     return report
 
 
+def _cancel(*_):
+    # A second signal must not interrupt the clean-up that the first one started.
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    sys.exit(1)
+
+
+_cancel.cancels = True
+
+
 def main():
     # A cancelled export must still remove its unfinished folder, which a plain SIGTERM would leave.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    signal.signal(signal.SIGTERM, _cancel)
+    signal.signal(signal.SIGINT, _cancel)
+    # Closing the server's terminal; Windows has no such signal.
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, _cancel)
     [operation] = sys.argv[1:]
     request = json.load(sys.stdin)
     try:

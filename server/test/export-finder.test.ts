@@ -56,7 +56,7 @@ test('reads the datasets in a folder and its subfolders, oldest first', () => wi
   assert.deepEqual(found.map((entry) => entry.name), ['z-older', 'b-renamed'])
   assert.deepEqual({ ...found[1] }, {
     name: 'b-renamed', path: path.join(out, 'b-renamed'), counts: manifest().counts, classes: ['leaf'],
-    leftOut: 1, cutBoxes: 1, droppedBoxes: 0, createdAt: '2026-01-02T03:04:05.000Z',
+    format: 'yolo-detect', leftOut: 1, cutBoxes: 1, droppedBoxes: 0, createdAt: '2026-01-02T03:04:05.000Z',
     split: { train: 50, val: 50, test: 0 }, seed: 7, recipe: { name: 'Gray', revision: 2 },
   })
   assert.equal(found[0].recipe, null)
@@ -87,6 +87,31 @@ test('skips and counts datasets it cannot use', () => withFolder(async (base) =>
   assert.deepEqual([found.length, found.skipped], [0, bad.length + 4])
 }))
 
+test('reads COCO and Pascal VOC datasets and wants their files', () => withFolder(async (base) => {
+  const out = path.join(base, 'out')
+  const layouts = {
+    'coco-detect': ['images/train', 'images/val', 'annotations/instances_train.json', 'annotations/instances_val.json'],
+    'voc-detect': ['JPEGImages/', 'Annotations/', 'ImageSets/Main/train.txt', 'ImageSets/Main/val.txt'],
+  }
+  const write = async (folder: string, format: string, entries: string[]) => {
+    for (const entry of entries) {
+      const isFile = /\.(json|txt)$/.test(entry)
+      await mkdir(path.join(folder, isFile ? path.dirname(entry) : entry), { recursive: true })
+      if (isFile) await writeFile(path.join(folder, entry), '')
+    }
+    await writeFile(path.join(folder, 'manifest.json'), JSON.stringify(manifest({ format })))
+  }
+  for (const [format, entries] of Object.entries(layouts)) {
+    await write(path.join(out, format), format, entries)
+    await write(path.join(out, `${format}-incomplete`), format, entries.slice(0, -1))
+  }
+  await write(path.join(out, 'unknown'), 'tfrecord', layouts['coco-detect'])
+
+  const found = await findExports(out, 'p1')
+  assert.deepEqual(found.map((entry) => [entry.name, entry.format]).sort(), [['coco-detect', 'coco-detect'], ['voc-detect', 'voc-detect']])
+  assert.equal(found.skipped, 3)
+}))
+
 test('does not follow links out of the folder', { skip: process.platform === 'win32' && 'Needs symbolic links' }, () => withFolder(async (base) => {
   const out = path.join(base, 'out')
   const outside = path.join(base, 'outside')
@@ -106,7 +131,7 @@ test('does not follow links out of the folder', { skip: process.platform === 'wi
   await assert.rejects(findExports(path.join(base, 'gone'), 'p1'), { status: 404 })
 }))
 
-test('finds a dataset written by the Python exporter after it was moved', {
+for (const format of ['yolo-detect', 'coco-detect', 'voc-detect']) test(`finds a ${format} dataset written by the Python exporter after it was moved`, {
   skip: !existsSync(python) && 'Requires the workspace Python environment with Pillow',
 }, () => withFolder(async (base) => {
   const photos = path.join(base, 'photos')
@@ -118,7 +143,7 @@ import json, sys
 from PIL import Image
 from file_manager import Directory, project_images
 from dataset_export.dataset import export
-photos, out = sys.argv[1:]
+photos, out, layout = sys.argv[1:]
 items = []
 for i, color in enumerate(("red", "green", "blue", "white")):
     name = f"{i}.png"
@@ -126,11 +151,11 @@ for i, color in enumerate(("red", "green", "blue", "white")):
     source = project_images.run("inspect", photos, "read", name)["value"]
     items.append({"source": 0, "name": name, "fingerprint": source["fingerprint"], "revision": source["sourceRevision"],
                   "boxes": [[i % 2, 0.1, 0.2, 0.4, 0.3]] if i < 3 else []})
-print(json.dumps(export({"sources": [photos], "destination": out, "items": items, "project": {"id": "p1", "name": "Leaves"},
+print(json.dumps(export({"format": layout, "sources": [photos], "destination": out, "items": items, "project": {"id": "p1", "name": "Leaves"},
     "classes": [{"id": "a", "name": "leaf"}, {"id": "b", "name": "stem"}], "annotationRevision": 4, "recipe": None, "steps": [],
     "split": {"train": 50, "val": 50, "test": 0}, "seed": 3, "keepFrames": False, "skipProblems": False})))
 `
-  const reply = JSON.parse(execFileSync(python, ['-c', script, photos, out], { cwd: root, encoding: 'utf8' }))
+  const reply = JSON.parse(execFileSync(python, ['-c', script, photos, out, format], { cwd: root, encoding: 'utf8' }))
   assert.equal(reply.status, 'ok', reply.message)
   const moved = path.join(base, 'elsewhere', 'renamed')
   await mkdir(path.dirname(moved))
@@ -139,6 +164,7 @@ print(json.dumps(export({"sources": [photos], "destination": out, "items": items
   const found = await findExports(path.dirname(moved), 'p1')
   assert.equal(found.skipped, 0)
   const [entry] = found
+  assert.equal(entry.format, format)
   assert.deepEqual([entry.name, entry.path, entry.counts, entry.classes, entry.seed, entry.recipe, entry.leftOut, entry.cutBoxes],
     ['renamed', moved, reply.value.counts, ['leaf', 'stem'], 3, null, 0, 0])
   assert.equal(JSON.parse(await readFile(path.join(moved, 'manifest.json'), 'utf8')).createdAt.slice(0, 19), entry.createdAt.slice(0, 19))

@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { z } from 'zod'
 import {
-  agentCancelledRun, agentDatasetList, agentModelList, agentProject, agentProjectList, agentPublishedModel, agentRun,
+  agentCancelledRun, agentDatasetCheck, agentExportProposal, agentDatasetList, exportProposalRequest, agentModelList, agentProject, agentProjectList, agentPublishedModel, agentRun,
   agentRunList, agentStartedRun,
 } from '@scope/shared/agentSchema'
 import { publishRequest, trainingDefaults, trainingRequest } from '@scope/shared/trainingSchema'
@@ -14,7 +14,8 @@ import { loadConfig } from '../config.ts'
 
 const config = loadConfig()
 
-const UNKNOWN = 'S.C.O.P.E. did not answer, so it is not known whether this was done. Don\'t send it again: check list_training_runs first.'
+const UNKNOWN = 'S.C.O.P.E. did not answer, so it is not known whether this was done. Don\'t send it again: check list_training_runs, ' +
+  'or ask the person whether a proposed export is shown in the app.'
 
 // A body makes the request a change (POST), which must not be sent again blindly when no answer comes.
 async function ask(path: string, query: Record<string, string | undefined> = {}, body?: object) {
@@ -103,6 +104,28 @@ serveStdio(() => {
     outputSchema: agentRun, annotations,
   }, ({ projectId, runId, includeLog }) =>
     reply(`runs/${encodeURIComponent(runId)}`, { project: projectId, log: includeLog ? '1' : undefined }))
+
+  server.registerTool('check_dataset', {
+    description: 'Counts what a dataset export of a project would hold now: images with boxes, confirmed empty, unreviewed, with problems, ' +
+      'and per class. Only folders opened before in the app are counted. A null count means nothing could be counted, not zero.',
+    inputSchema: z.object({ projectId }),
+    outputSchema: agentDatasetCheck, annotations,
+  }, ({ projectId }) => reply(`projects/${encodeURIComponent(projectId)}/dataset-check`))
+
+  server.registerTool('propose_dataset_export', {
+    description: 'Suggests settings for a dataset export. It does not export anything: the person reviews the suggestion on the ' +
+      'project\'s Overview in S.C.O.P.E., chooses the folder and starts it. Replaces an earlier suggestion for the project, and expires.',
+    inputSchema: z.strictObject({
+      projectId,
+      format: exportProposalRequest.shape.format.describe('Only yolo-detect can be trained here. Default yolo-detect.'),
+      split: exportProposalRequest.shape.split.describe('Percentages adding up to 100; train and val at least 1. Default 80/20/0.'),
+      seed: exportProposalRequest.shape.seed.describe('Default 0.'),
+      keepFrames: exportProposalRequest.shape.keepFrames.describe('Keep images whose names differ only in their last number in one split.'),
+      skipProblems: exportProposalRequest.shape.skipProblems.describe('Leave out images that are missing, changed or unreadable.'),
+      recipe: exportProposalRequest.shape.recipe.describe('A saved preprocessing recipe, by id and revision. Leave out to export the originals.'),
+    }),
+    outputSchema: agentExportProposal, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ projectId, ...settings }) => reply(`projects/${encodeURIComponent(projectId)}/export-proposals`, {}, settings))
 
   server.registerTool('start_training', {
     description: 'Starts a training run and returns at once, without waiting for it. Training uses this computer heavily and can take hours. ' +

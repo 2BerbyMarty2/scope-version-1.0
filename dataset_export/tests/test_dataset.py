@@ -8,11 +8,12 @@ import tempfile
 import time
 import unittest
 from unittest import mock
+from xml.etree import ElementTree
 
 import numpy as np
 from PIL import Image
 
-from dataset_export import dataset
+from dataset_export import dataset, formats
 from file_manager import project_images
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -88,6 +89,109 @@ class DatasetTests(unittest.TestCase):
         self.assertTrue(self.label("leaf-disease-v1", images[0]))
         self.assertEqual(sorted(os.listdir(self.out)), ["leaf-disease-v1", "leaf-disease-v2"])
 
+    def read_json(self, *parts):
+        with open(os.path.join(self.out, *parts), encoding="utf-8") as file:
+            return json.load(file)
+
+    def voc(self, name, image):
+        stem = os.path.splitext(image["file"])[0]
+        return ElementTree.parse(os.path.join(self.out, name, "Annotations", stem + ".xml")).getroot()
+
+    def voc_boxes(self, root):
+        return [(entry.findtext("name"), [int(entry.findtext(f"bndbox/{tag}")) for tag in ("xmin", "ymin", "xmax", "ymax")])
+                for entry in root.findall("object")]
+
+    def test_coco_and_voc_hold_the_same_pixels_and_split(self):
+        odd = 'a<b & "c" \'d\' ]]> \u8449'
+        classes = [{"id": "x", "name": odd}, {"id": "y", "name": "stem"}]
+        # On 100 x 50 pixels: (10, 10) to (50, 25), and (50, 25) to the far corner.
+        self.add("photo.png", boxes=(BOX, [1, 0.5, 0.5, 0.5, 0.5]))
+        self.add("empty.jpg", boxes=())
+        for index in range(8):
+            self.add(f"{index}.png")
+        split = {"train": 60, "val": 20, "test": 20}
+        members, names = {}, {}
+        for layout in formats.WRITERS:
+            result = dataset.export(self.request(format=layout, classes=classes, split=split))
+            self.assertEqual(result["status"], "ok", result)
+            names[layout] = result["value"]["name"]
+            manifest = self.manifest(names[layout])
+            self.assertEqual(manifest["format"], layout)
+            members[layout] = {image["source"]["name"]: image["split"] for image in manifest["images"]}
+        self.assertEqual(members["yolo-detect"], members["coco-detect"])
+        self.assertEqual(members["yolo-detect"], members["voc-detect"])
+
+        name = names["coco-detect"]
+        annotations, ids, image_ids = {}, [], []
+        for part in split:
+            content = self.read_json(name, "annotations", f"instances_{part}.json")
+            self.assertEqual(content["categories"], [{"id": 1, "name": odd}, {"id": 2, "name": "stem"}])
+            self.assertEqual(sorted(entry["file_name"] for entry in content["images"]),
+                             sorted(os.listdir(os.path.join(self.out, name, "images", part))))
+            ids += [entry["id"] for entry in content["annotations"]]
+            image_ids += [entry["id"] for entry in content["images"]]
+            for entry in content["images"]:
+                self.assertEqual((entry["width"], entry["height"]), (100, 50))
+                annotations[entry["file_name"][7:]] = [
+                    (one["category_id"], one["bbox"], one["area"], one["iscrowd"])
+                    for one in content["annotations"] if one["image_id"] == entry["id"]]
+        self.assertEqual(sorted(image_ids), list(range(1, 11)))
+        self.assertEqual(sorted(ids), list(range(1, 11)))
+        self.assertEqual(annotations["photo.png"], [(1, [10, 10, 40, 15], 600, 0), (2, [50, 25, 50, 25], 1250, 0)])
+        self.assertEqual(annotations["empty.jpg"], [])
+
+        name = names["voc-detect"]
+        images = {image["source"]["name"]: image for image in self.manifest(name)["images"]}
+        root = self.voc(name, images["photo.png"])
+        self.assertEqual(root.findtext("filename"), images["photo.png"]["file"])
+        self.assertEqual([root.findtext(f"size/{tag}") for tag in ("width", "height", "depth")], ["100", "50", "3"])
+        self.assertEqual(self.voc_boxes(root), [(odd, [10, 10, 50, 25]), ("stem", [50, 25, 100, 50])])
+        self.assertEqual({entry.findtext("difficult") for entry in root.findall("object")}, {"0"})
+        self.assertEqual(self.voc(name, images["empty.jpg"]).findall("object"), [])
+        for part in split:
+            with open(os.path.join(self.out, name, "ImageSets", "Main", f"{part}.txt"), encoding="utf-8") as file:
+                self.assertEqual(sorted(file.read().splitlines()), sorted(
+                    os.path.splitext(image["file"])[0] for image in images.values() if image["split"] == part))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.out, name, "JPEGImages"))),
+                         sorted(image["file"] for image in images.values()))
+
+    def test_every_format_is_read_back(self):
+        self.add("a.png")
+        self.add("b.png")
+        # Each one damages a finished label file before the folder is read back.
+        damage = {
+            "yolo-detect": lambda writer: os.remove(writer.path("labels", "train", os.listdir(writer.path("labels", "train"))[0])),
+            "coco-detect": lambda writer: formats._write(writer.path("annotations", "instances_val.json"), json.dumps(
+                {"images": [], "annotations": [], "categories": writer.categories})),
+            "voc-detect": lambda writer: formats._write(
+                writer.path("Annotations", os.listdir(writer.path("Annotations"))[0]), "<annotation>"),
+        }
+        for layout, break_it in damage.items():
+            with self.subTest(layout):
+                writer = formats.WRITERS[layout]
+                finish = writer.finish
+
+                def finish_then_break(self, finish=finish, break_it=break_it):
+                    finish(self)
+                    break_it(self)
+
+                with mock.patch.object(writer, "finish", finish_then_break):
+                    self.assertEqual(dataset.export(self.request(format=layout))["status"], "error")
+                self.assertEqual(os.listdir(self.out), [])
+                self.items[0]["boxes"] = [[0, 0.5, 0.5, -0.1, 0.1]]
+                if layout != "voc-detect":  # VOC rounds a box up to one pixel.
+                    self.assertEqual(dataset.export(self.request(format=layout))["status"], "error")
+                    self.assertEqual(os.listdir(self.out), [])
+                self.items[0]["boxes"] = [list(BOX)]
+
+    def test_formats_that_cannot_be_written(self):
+        self.add("a.png")
+        self.add("b.png")
+        self.assertEqual(dataset.export(self.request(format="tfrecord"))["status"], "error")
+        bad = [{"id": "x", "name": "bad\x0bname"}]
+        self.assertEqual(dataset.export(self.request(format="voc-detect", classes=bad))["status"], "error")
+        self.assertEqual(os.listdir(self.out), [])
+
     def test_the_split_repeats_and_keeps_copies_together(self):
         items = [{"source": 0, "name": f"clip{i // 10}_{i:03}.png", "fingerprint": str(i % 90)} for i in range(100)]
         percent = {"train": 70, "val": 20, "test": 10}
@@ -161,17 +265,34 @@ class DatasetTests(unittest.TestCase):
         for index in range(60):
             self.add(f"{index}.png")
         steps = [{"op": "resize", "width": 3000, "height": 3000}]
-        process = subprocess.Popen([sys.executable, "-m", "dataset_export", "export"], cwd=ROOT, text=True,
-                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        process.stdin.write(json.dumps(self.request(steps=steps)))
-        process.stdin.close()
-        limit = time.monotonic() + 20
-        while not os.listdir(self.out) and time.monotonic() < limit:
-            time.sleep(0.01)
-        self.assertTrue(os.listdir(self.out)[0].startswith(".scope-export-"))
-        process.send_signal(signal.SIGTERM)
-        process.wait(20)
-        self.assertEqual(os.listdir(self.out), [])
+        for number, layout in ((signal.SIGTERM, "yolo-detect"), (signal.SIGINT, "coco-detect"), (signal.SIGTERM, "voc-detect")):
+            with self.subTest(layout):
+                process = subprocess.Popen([sys.executable, "-m", "dataset_export", "export"], cwd=ROOT, text=True,
+                                           stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                process.stdin.write(json.dumps(self.request(steps=steps, format=layout)))
+                process.stdin.close()
+                limit = time.monotonic() + 20
+                while not os.listdir(self.out) and time.monotonic() < limit:
+                    time.sleep(0.01)
+                self.assertTrue(os.listdir(self.out)[0].startswith(".scope-export-"))
+                process.send_signal(number)
+                process.wait(20)
+                self.assertEqual(os.listdir(self.out), [])
+
+
+    def test_a_stop_is_ignored_once_publishing_starts(self):
+        def stop(*_):
+            raise AssertionError("cancelled")
+
+        def plain(*_):
+            pass
+
+        stop.cancels = True
+        for handler, ignored in ((stop, True), (plain, False)):
+            earlier = signal.signal(signal.SIGTERM, handler)
+            self.addCleanup(signal.signal, signal.SIGTERM, earlier)
+            dataset._ignore_cancelling()
+            self.assertEqual(signal.getsignal(signal.SIGTERM) == signal.SIG_IGN, ignored)
 
 
 if __name__ == "__main__":

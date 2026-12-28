@@ -136,7 +136,8 @@ export function TrainingForm({ project, ready, activeRun, onStarted, onRefused }
   } else if (!datasets.length) {
     body = (
       <p className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted">
-        Training needs an exported dataset that is still in its folder and has both training and validation images.{' '}
+        Training needs a YOLO export that is still in its folder and has both training and validation images. COCO and
+        Pascal VOC exports can’t be trained on here.{' '}
         <Link to={`/project/${project.id}`} className="text-accent-soft underline">Export one on the project Overview</Link>.
       </p>
     )

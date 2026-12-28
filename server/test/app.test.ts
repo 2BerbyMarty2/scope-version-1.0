@@ -157,48 +157,94 @@ test('a large body is read up to the limit of the API, not of the framework', as
   assert.equal(over.json().error, 'The project data is too large.')
 })
 
-describe('a streamed response', { skip: !python }, () => {
+describe('a background job', { skip: !python }, () => {
+  const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
+  async function until<T>(read: () => Promise<T> | T, done: (value: T) => boolean): Promise<T> {
+    for (let tries = 0; ; tries++) {
+      const value = await read()
+      if (done(value) || tries >= 300) return value
+      await sleep(20)
+    }
+  }
+  const job = async (id: string) => (await call(`/api/exports/jobs/${id}`)).json()
+
+  // A project with its folders confirmed, and the request that preprocesses one into the other.
   async function prepare(name: string) {
     const source = path.join(root, 'images', name)
     mkdirSync(source, { recursive: true })
     const directories = [{ id: 'in', path: source, access: 'read' }, { id: 'out', path: `${source}-out`, access: 'write' }]
+    mkdirSync(`${source}-out`, { recursive: true })
     const project = (await write('/api/projects', { name, modelIds: [], directories })).json()
-    const grants = []
-    for (const directory of directories.slice(0, 1)) {
-      const query = new URLSearchParams({ path: directory.path, project: project.id, directory: directory.id })
-      const reply = await write(`/api/project-images/choose?${query}`, {})
-      grants.push({ directory: directory.id, grant: reply.json().grant })
-    }
+    const query = new URLSearchParams({ path: source, project: project.id, directory: 'in' })
+    const grant = (await write(`/api/project-images/choose?${query}`, {})).json().grant
     const save = await write(`/api/project-images/choose-destination?${new URLSearchParams({ start: `${source}-out` })}`, {})
-    const destination = { grant: save.json().grant }
-    const body = JSON.stringify({ project: project.id, source: grants[0], destination, steps: [createStep(OP_DEFINITIONS[0])] })
-    const sent = open('/api/project-images/preprocess-folder', {
-      method: 'POST', body, headers: { 'content-type': 'application/json', origin: `http://localhost:${port}` },
-    })
-    const res = await sent.response
-    res.setEncoding('utf8')
-    const chunks = res[Symbol.asyncIterator]()
-    return { source, sent, res, chunks }
+    const body = {
+      project: project.id, source: { directory: 'in', grant }, destination: { grant: save.json().grant },
+      steps: [createStep(OP_DEFINITIONS[0])],
+    }
+    const pid = () => until(() => existsSync(path.join(source, 'pid')) ? Number(readFileSync(path.join(source, 'pid'), 'utf8')) : 0, Boolean)
+    return { source, project, body, pid, finish: () => writeFileSync(path.join(source, 'go'), '') }
+  }
+  const startRun = async (body: unknown) => {
+    const reply = await write('/api/exports/folder-runs', body)
+    assert.equal(reply.status, 202, reply.text)
+    return reply.json()
   }
 
-  test('sends each line as it happens', { timeout: 20_000 }, async () => {
-    const { source, res, chunks } = await prepare('stream')
-    assert.equal(res.headers['content-type'], 'application/x-ndjson')
-    // The program is still waiting, so this line cannot have been held back for the end.
-    assert.deepEqual(JSON.parse((await chunks.next()).value), { progress: { done: 1, total: 2 } })
-    writeFileSync(path.join(source, 'go'), '')
-    assert.equal(JSON.parse((await chunks.next()).value).result.written, 2)
-    assert.equal((await chunks.next()).done, true)
+  test('goes on after its request, one at a time, and reports its progress', { timeout: 20_000 }, async () => {
+    const { project, body, finish } = await prepare('goes-on')
+    // The reply comes while the program is still waiting.
+    const started = await startRun(body)
+    assert.deepEqual([started.state, started.kind, started.projectId], ['running', 'preprocess', project.id])
+    const progressed = await until(() => job(started.id), (value) => value.done === 1)
+    assert.deepEqual([progressed.done, progressed.total, progressed.state], [1, 2, 'running'])
+
+    assert.equal((await write('/api/exports/folder-runs', body)).status, 409)
+    const deleted = await write(`/api/projects/${project.id}`, {}, 'DELETE')
+    assert.equal(deleted.status, 409)
+    assert.match(deleted.json().error, /preprocessing/)
+    // Letting go of the folder doesn't take it from a run that was started with it.
+    await write(`/api/project-images/grant?grant=${body.source.grant}`, {}, 'DELETE')
+
+    finish()
+    const ended = await until(() => job(started.id), (value) => value.state !== 'running')
+    assert.deepEqual([ended.state, ended.result.written, ended.error], ['completed', 2, null])
+    assert.deepEqual((await call(`/api/exports/jobs?project=${project.id}`)).json(), [ended])
+    assert.deepEqual((await call('/api/exports/jobs?project=other')).json(), [])
+    assert.equal((await write(`/api/exports/jobs/${started.id}/cancel`, {})).json().state, 'completed')
+    // That grant is gone, so it can't start another.
+    assert.equal((await write('/api/exports/folder-runs', body)).status, 403)
+    assert.equal((await write(`/api/projects/${project.id}`, {}, 'DELETE')).status, 200)
   })
 
-  test('stops the program when the request is dropped', { timeout: 20_000 }, async () => {
-    const { source, sent, chunks } = await prepare('dropped')
-    await chunks.next()
-    const pid = Number(readFileSync(path.join(source, 'pid'), 'utf8'))
-    sent.req.destroy()
-    const alive = () => { try { process.kill(pid, 0); return true } catch { return false } }
-    for (let i = 0; i < 200 && alive(); i++) await sleep(20)
-    assert.equal(alive(), false)
+  test('cancelling stops the program', { timeout: 20_000 }, async () => {
+    const { body, pid } = await prepare('cancelled')
+    const started = await startRun(body)
+    const running = await pid()
+    assert.ok(['cancelling', 'cancelled'].includes((await write(`/api/exports/jobs/${started.id}/cancel`, {})).json().state))
+    const ended = await until(() => job(started.id), (value) => value.state === 'cancelled')
+    assert.deepEqual([ended.state, ended.result, ended.error], ['cancelled', null, null])
+    assert.equal(alive(running), false)
+  })
+
+  test('is only for the app itself', async () => {
+    for (const url of ['/api/exports/jobs', '/api/exports/folder-runs', '/api/exports/jobs/x/cancel']) {
+      assert.equal((await write(url, {}, 'POST', { origin: 'http://attacker.example' })).status, 403, url)
+      assert.equal((await call(url, { method: 'POST' })).status, 403, url)
+    }
+    assert.equal((await call('/api/exports/jobs?project=x', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403)
+    assert.equal((await call('/api/exports/jobs/unknown')).status, 404)
+    assert.equal((await write('/api/exports/nothing', {})).status, 404)
+  })
+
+  // Last: it closes the server, and starts another for the tests after.
+  test('closing the server stops the program', { timeout: 20_000 }, async () => {
+    const { body, pid } = await prepare('closed')
+    await startRun(body)
+    const running = await pid()
+    await close()
+    assert.equal(alive(running), false)
+    ;({ port, close } = await startServer(loadConfig({ SCOPE_ROOT: root, SCOPE_PORT: '0' })))
   })
 })
 

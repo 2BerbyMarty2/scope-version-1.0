@@ -1,5 +1,6 @@
 import { findOpDefinition, parseSteps, toPipeline } from '@scope/shared/preprocessSteps'
 import { folderRunRequest, type FolderRunProgress, type FolderRunResult } from '@scope/shared/batchSchema'
+import { removingStaging } from './ExportJobs.ts'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 
@@ -32,7 +33,7 @@ export function batchPreprocess(projectRoot: string, run: Runner = defaultRunner
     const name = checkProject(request.project)
 
     return async (onProgress?: (progress: FolderRunProgress) => void, signal?: AbortSignal): Promise<FolderRunResult> => {
-      const reply = await runImageModule(projectRoot, run, ['vision.project_batch'], {
+      const reply = await removingStaging(destination.root, '.scope-batch-', signal, () => runImageModule(projectRoot, run, ['vision.project_batch'], {
         timeout: 12 * HOUR, maxBuffer: 29 * 1024 * 1024, signal,
         input: JSON.stringify({ source: source.root, destination: destination.root, steps: toPipeline(steps), name: name || request.project }),
         onErrorLine: (line) => {
@@ -46,7 +47,7 @@ export function batchPreprocess(projectRoot: string, run: Runner = defaultRunner
         // Python counts only the enabled steps.
         const step = typeof failure.step === 'number' ? steps.filter((entry) => entry.enabled)[failure.step] : undefined
         return step ? `${failure.message} (step ${steps.indexOf(step) + 1}, ${findOpDefinition(step.op)?.label})` : undefined
-      }) as Partial<FolderRunResult> | undefined
+      })) as Partial<FolderRunResult> | undefined
       if (typeof reply?.name !== 'string' || typeof reply.path !== 'string' || !Number.isSafeInteger(reply.written) ||
         !Array.isArray(reply.failed) || !reply.failed.every((entry) => typeof entry?.name === 'string' && typeof entry.reason === 'string')) {
         throw new ImageRequestError(502, 'The local image service returned an invalid reply.')

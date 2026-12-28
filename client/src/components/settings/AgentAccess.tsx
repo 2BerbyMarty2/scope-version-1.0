@@ -8,10 +8,10 @@ import { CopyButton } from '../os/parts'
 
 const CHOICES = [
   { level: 'off', label: 'Off', hint: 'No agent app can read or change anything through S.C.O.P.E.' },
-  { level: 'look', label: 'Look only', hint: 'Agent apps can list projects, datasets, models and training runs, and count images.' },
+  { level: 'look', label: 'Look only', hint: 'Agent apps can list projects, datasets, models and training runs, count images, and check what an export would hold.' },
   {
     level: 'train', label: 'Look and train',
-    hint: 'Also lets them start, cancel and publish training, without asking in S.C.O.P.E. Whether the agent app asks you first depends on that app.',
+    hint: 'Also lets them start, cancel and publish training, without asking in S.C.O.P.E. Whether the agent app asks you first depends on that app. They can propose a dataset export too, which you review and start yourself on the project’s Overview.',
   },
 ] as const
 

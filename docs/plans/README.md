@@ -30,7 +30,7 @@ Built on top of Phases 01–09. Pick in order, or jump straight to [16](16-verif
 
 ## Start here
 
-The labeling, export, training and history path works. [10](10-training-lifecycle.md) and [11](11-directory-workflows-and-backups.md) are built. What is left is extensions ([12](12-background-exports-and-formats.md) through [15](15-graph-execution.md)) and verification on real data ([16](16-verification-and-polish.md)).
+The labeling, export, training and history path works. [10](10-training-lifecycle.md), [11](11-directory-workflows-and-backups.md) and [12](12-background-exports-and-formats.md) are built. What is left is extensions ([13](13-polygons-and-segmentation.md) through [15](15-graph-execution.md)) and verification on real data ([16](16-verification-and-polish.md)).
 
 ## Completion checklist for each phase
 

@@ -6,6 +6,7 @@ This baseline describes the working tree reviewed on 2026-12-28. It does not ass
 
 - Stopped training runs can be resumed, old runs can be deleted, deleting a project clears its run folders, and the Training form warns when this computer may struggle.
 - Folders can be picked with Browse…, projects exported and imported as files, the database backed up from Settings, and earlier recipe versions opened.
+- Dataset exports and folder runs keep going when the page is left and can be cancelled, datasets can be written as COCO JSON or Pascal VOC, and an agent can check a dataset and propose an export for you to start.
 - Agent access: an agent app can read projects and training runs through MCP and, if Look and train is chosen in Settings, start, cancel and publish training.
 - The web client now uses React, TypeScript and Vite. Projects and their assignments persist in a local SQLite database. Projects from earlier browser storage can be imported.
 - The model library combines catalog descriptions with local weight file information.

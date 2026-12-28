@@ -139,3 +139,5 @@ Then run the server tests and `corepack pnpm build`, and update [Features](../FE
 
 1. Is an access level enough, or should each agent-started run also wait for a click in the app? The plan assumes the level is enough.
 2. May project and class names go to a cloud model? The plan assumes yes once access is on.
+
+Plan [12](12-background-exports-and-formats.md) added `check_dataset` (Look only) and `propose_dataset_export` (Look and train).

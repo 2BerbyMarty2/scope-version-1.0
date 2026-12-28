@@ -5,6 +5,8 @@ import path from 'node:path'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
+import { exportProposals } from './ExportProposals.ts'
+import { projectImages } from './ProjectImages.ts'
 import { agentRoutes } from './routes/agent.ts'
 import { backupRoutes } from './routes/backup.ts'
 import { isLocalHost, sendJson, type Routes } from './routes/http.ts'
@@ -21,15 +23,20 @@ import { trainingRoutes } from './routes/training.ts'
 // parses, limits or times out their bodies, and they stream as they like. Fastify serves the files.
 export async function buildApp(config: Config): Promise<{ app: FastifyInstance; listener: RequestListener }> {
   const training = trainingRoutes(config.root, config.database)
+  const proposals = exportProposals()
+  const images = projectImageRoutes(config.root, config.database, projectImages(config.root), proposals)
+  // Why a project can't be deleted right now, if it can't.
+  const busy = (id: string) => training.busy(id) ? 'This project is training a model. Cancel the run first.'
+    : images.busy(id) ? 'This project is exporting or preprocessing images. Cancel that first, or wait for it to finish.' : undefined
   const routes: Routes[] = [
     modelFolderRoutes(config.modelsDir),
     systemInfo({ projectRoot: config.root, modelsDir: config.modelsDir }),
-    projectImageRoutes(config.root, config.database),
-    projectRoutes(config.database, training.busy, training.runs.discardFolders),
+    images,
+    projectRoutes(config.database, busy, training.runs.discardFolders),
     backupRoutes(config.root, config.database),
     modelRoutes(config.root, config.database),
     training,
-    agentRoutes(config, training),
+    agentRoutes(config, training, proposals),
   ]
 
   let listener!: RequestListener
@@ -81,7 +88,7 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
       : { error: 'The app is not built. Run "corepack pnpm build" in client/, or "corepack pnpm dev" there.' }
   })
 
-  // Dropping the connections is what stops exports and previews that are under way.
+  // Dropping the connections is what stops previews that are under way.
   app.addHook('preClose', async () => { app.server.closeAllConnections() })
   app.addHook('onClose', async () => { await Promise.all(routes.map((route) => route.close())) })
 

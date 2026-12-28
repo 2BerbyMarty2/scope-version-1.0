@@ -6,6 +6,11 @@ const folder = z.object({ directory: z.string().min(1).max(160), grant: z.string
 const destination = folder.pick({ grant: true })
 const share = z.number().int().min(0).max(100)
 
+// The layout a dataset is written in. Exports and manifests from before there was a choice are YOLO.
+export const exportFormat = z.enum(['yolo-detect', 'coco-detect', 'voc-detect'])
+export type ExportFormat = z.infer<typeof exportFormat>
+export const FORMAT_LABELS: Record<ExportFormat, string> = { 'yolo-detect': 'YOLO', 'coco-detect': 'COCO JSON', 'voc-detect': 'Pascal VOC' }
+
 export const datasetCheckRequest = z.object({
   project: z.string().min(1).max(160),
   sources: z.array(folder).min(1).max(50)
@@ -16,6 +21,7 @@ export const findExportsRequest = z.object({ project: z.string().min(1).max(160)
 
 export const datasetExportRequest = datasetCheckRequest.extend({
   destination,
+  format: exportFormat.default('yolo-detect'),
   split: z.object({ train: share.min(1), val: share.min(1), test: share })
     .refine(({ train, val, test }) => train + val + test === 100),
   seed: z.number().int().min(0).max(2 ** 31 - 1),
@@ -24,6 +30,8 @@ export const datasetExportRequest = datasetCheckRequest.extend({
   // Leave out images that are missing, changed or unreadable, instead of stopping.
   skipProblems: z.boolean(),
   recipe: z.object({ id: z.string().min(1).max(160), revision: z.number().int().positive() }).nullable(),
+  // The agent's proposal this export was reviewed from, which starting it clears.
+  proposal: z.string().max(160).optional(),
 })
 
 export type DatasetExportRequest = z.infer<typeof datasetExportRequest>
@@ -47,6 +55,8 @@ export interface DatasetResult {
   // `boxes` has one count per class, in the project's class order.
   counts: Partial<Record<DatasetSplit, { images: number; boxes: number[] }>>
   classes: string[]
+  // Missing means YOLO.
+  format?: ExportFormat
   leftOut: number
   cutBoxes: number
   droppedBoxes: number
@@ -70,4 +80,24 @@ export interface DatasetProgress {
   phase: 'check' | 'write'
   done: number
   total: number
+}
+
+// A dataset export or whole-folder preprocessing run that goes on in the server after the page is left.
+// Jobs are kept in the server's memory: a restart ends and forgets them.
+export type ExportJobKind = 'dataset' | 'preprocess'
+export type ExportJobState = 'running' | 'cancelling' | 'cancelled' | 'failed' | 'completed'
+
+export interface ExportJob<Result = unknown> {
+  id: string
+  projectId: string
+  kind: ExportJobKind
+  state: ExportJobState
+  // Null until the first progress report.
+  phase: string | null
+  done: number
+  total: number
+  result: Result | null
+  error: string | null
+  startedAt: string
+  finishedAt: string | null
 }

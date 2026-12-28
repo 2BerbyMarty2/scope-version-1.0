@@ -19,8 +19,8 @@ export const DEVICE_LABELS = { cpu: 'CPU', mps: 'Apple GPU', cuda: 'NVIDIA GPU' 
 export const DEVICE_CHOICES = { auto: 'Auto', cpu: 'CPU', gpu: 'GPU' }
 
 // Only a dataset that is still on disk and has images to train on and to check against.
-export const trainable = (entry: Pick<SavedExport, 'present' | 'counts'>) =>
-  entry.present && !!entry.counts.train?.images && !!entry.counts.val?.images
+export const trainable = (entry: Pick<SavedExport, 'present' | 'counts' | 'format'>) =>
+  (entry.format ?? 'yolo-detect') === 'yolo-detect' && entry.present && !!entry.counts.train?.images && !!entry.counts.val?.images
 
 export const NUMBER_FIELDS = {
   epochs: { label: 'Epochs', hint: 'A whole number from 1 to 1000.' },

@@ -11,21 +11,28 @@ export type RunResult =
   | { ok: false; reason: 'not-found' | 'timeout' | 'failed'; message: string }
 
 // `cwd` is where the program starts (computer_diagnostics is run with `python -m`, which finds the package
-// from the folder it starts in). Aborting `signal` stops the program. `onErrorLine` gets each
+// from the folder it starts in). Aborting `signal` stops the program, and the run ends once it has gone. `onErrorLine` gets each
 // line of stderr as it comes, for progress. A runner that has no use for it can ignore it.
 export type Runner = (file: string, args: string[], timeoutMs: number, cwd?: string, maxBuffer?: number, input?: string, signal?: AbortSignal, onErrorLine?: (line: string) => void) => Promise<RunResult>
 
 export const defaultRunner: Runner = (file, args, timeoutMs, cwd, maxBuffer = 2 * 1024 * 1024, input, signal, onErrorLine) =>
   new Promise((resolve) => {
-    const child = execFile(file, args, { timeout: timeoutMs, maxBuffer, windowsHide: true, cwd, signal }, (error, stdout, stderr) => {
+    if (signal?.aborted) return resolve({ ok: false, reason: 'failed', message: `${file} was stopped` })
+    const stop = () => child.kill('SIGTERM')
+    const child = execFile(file, args, { timeout: timeoutMs, maxBuffer, windowsHide: true, cwd }, (error, stdout, stderr) => {
+      signal?.removeEventListener('abort', stop)
       if (!error) return resolve({ ok: true, stdout: String(stdout) })
       const e = error as NodeJS.ErrnoException & { killed?: boolean; signal?: string }
       if (e.code === 'ENOENT') return resolve({ ok: false, reason: 'not-found', message: `${file} isn't installed` })
+      if (signal?.aborted) return resolve({ ok: false, reason: 'failed', message: `${file} was stopped` })
       if (e.killed || e.signal === 'SIGTERM') return resolve({ ok: false, reason: 'timeout', message: `${file} took too long` })
       // What the program itself said last (Python: "No module named ...") tells more than execFile's own message.
       const said = String(stderr).trim().split('\n').pop()
       resolve({ ok: false, reason: 'failed', message: `${file} failed: ${said || e.message.split('\n')[0]}` })
     })
+    // Not execFile's own `signal`, which answers before the program has ended. A program that cleans up
+    // when told to stop must have done so by the time this resolves.
+    signal?.addEventListener('abort', stop, { once: true })
     if (onErrorLine) {
       let rest = ''
       child.stderr?.on('data', (chunk) => {

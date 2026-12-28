@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import type { SavedExport } from '@scope/shared/datasetSchema'
+import type { ExportFormat, SavedExport } from '@scope/shared/datasetSchema'
 import { manifestSchema } from '@scope/shared/manifestSchema'
 import { ImageRequestError } from './ProjectImages.ts'
 
@@ -16,6 +16,19 @@ export const MAX_SUBFOLDERS = 1000
 export const MAX_MANIFEST_BYTES = 32 * 1024 * 1024
 
 const kind = (file: string) => lstat(file).catch(() => undefined)
+
+// What a dataset of each format must hold besides its manifest, to be trained on or read elsewhere.
+const LAYOUTS: Record<ExportFormat, { folders: string[]; files: string[] }> = {
+  'yolo-detect': { folders: ['images', 'images/train', 'images/val', 'labels', 'labels/train', 'labels/val'], files: ['data.yaml'] },
+  'coco-detect': {
+    folders: ['images', 'images/train', 'images/val', 'annotations'],
+    files: ['annotations/instances_train.json', 'annotations/instances_val.json'],
+  },
+  'voc-detect': {
+    folders: ['JPEGImages', 'Annotations', 'ImageSets', 'ImageSets/Main'],
+    files: ['ImageSets/Main/train.txt', 'ImageSets/Main/val.txt'],
+  },
+}
 
 // The manifest's text, or nothing when it is too large or not a plain file.
 async function readManifest(file: string): Promise<string | undefined> {
@@ -38,19 +51,24 @@ async function inspect(folder: string, projectId: string): Promise<FoundExport |
   if (!info) return undefined
   if (!info.isFile()) return 'bad'
   try {
-    if (!(await kind(path.join(folder, 'data.yaml')))?.isFile()) return 'bad'
-    for (const needed of ['images', 'images/train', 'images/val', 'labels', 'labels/train', 'labels/val']) {
-      if (!(await kind(path.join(folder, needed)))?.isDirectory()) return 'bad'
-    }
     const text = await readManifest(manifestFile)
     const parsed = text === undefined ? undefined : manifestSchema.safeParse(JSON.parse(text))
     if (!parsed?.success || parsed.data.project.id !== projectId) return 'bad'
     const manifest = parsed.data
+    const format = manifest.format ?? 'yolo-detect'
+    // Folders first, parents before children, so a linked folder is refused before anything inside it.
+    for (const needed of LAYOUTS[format].folders) {
+      if (!(await kind(path.join(folder, needed)))?.isDirectory()) return 'bad'
+    }
+    for (const needed of LAYOUTS[format].files) {
+      if (!(await kind(path.join(folder, needed)))?.isFile()) return 'bad'
+    }
     const total = (key: 'cutBoxes' | 'droppedBoxes') => manifest.images.reduce((sum, image) => sum + image[key], 0)
     return {
       // The folder's name now, which may not be the one it was saved under.
       name: path.basename(folder),
       path: folder,
+      format,
       counts: manifest.counts,
       classes: manifest.classes.map((entry) => entry.name),
       leftOut: manifest.leftOut.length,

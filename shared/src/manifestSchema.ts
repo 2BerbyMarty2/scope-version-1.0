@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { DatasetSplit } from './datasetSchema.ts'
+import { exportFormat, type DatasetSplit } from './datasetSchema.ts'
 
 const count = z.number().int().nonnegative()
 const share = count.max(100)
@@ -10,6 +10,8 @@ const splitCount = z.strictObject({ images: count, boxes: z.array(count) })
 // What dataset_export/dataset.py writes.
 export const manifestSchema = z.strictObject({
   manifestVersion: z.literal(1),
+  // Missing in manifests from before there was a choice, which are all YOLO.
+  format: exportFormat.optional(),
   createdAt: z.string().max(40).refine((value) => Number.isFinite(Date.parse(value))),
   project: z.strictObject({ id: z.string().min(1).max(160), name: z.string().max(200) }),
   classes: z.array(z.strictObject({ id: z.string().max(160), name: z.string().max(200) })).min(1).max(10_000),

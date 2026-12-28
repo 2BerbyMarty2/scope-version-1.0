@@ -60,6 +60,9 @@ const spawnDetached: SpawnWorker = (python, args, cwd, logFile) => {
 
 // Why a dataset can't be trained on, if it can't.
 export function datasetProblem(dataset: SavedExport): { status: number; message: string } | undefined {
+  if ((dataset.format ?? 'yolo-detect') !== 'yolo-detect') {
+    return { status: 422, message: 'Training currently requires a YOLO detection dataset.' }
+  }
   if (!dataset.present) return { status: 409, message: 'This dataset is no longer where it was saved. Export it again.' }
   if (!dataset.counts.train?.images || !dataset.counts.val?.images) {
     return { status: 422, message: 'Training needs images to learn from and images to check against. Export the dataset again with a training and a validation share.' }

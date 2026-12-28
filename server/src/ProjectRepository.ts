@@ -351,6 +351,8 @@ export class ProjectRepository {
     }
     const same = (a: Omit<SavedExport, 'id' | 'present'>, b: Omit<SavedExport, 'id' | 'present'>) =>
       Math.abs(Date.parse(a.createdAt) - Date.parse(b.createdAt)) < 60 * 60_000 &&
+      // Records from before there was a choice of format are YOLO.
+      (a.format ?? 'yolo-detect') === (b.format ?? 'yolo-detect') &&
       (['seed', 'split', 'counts', 'classes', 'recipe', 'cutBoxes', 'droppedBoxes'] as const)
         .every((key) => isDeepStrictEqual(a[key], b[key]))
     return this.transaction(() => {

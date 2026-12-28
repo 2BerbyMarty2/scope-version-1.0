@@ -91,7 +91,7 @@ const topics: Topic[] = [
     id: 'training', label: 'Training', title: 'Train a model on your labels',
     intro: 'Training teaches a copy of a base model to find the classes you labeled. It learns from an exported dataset and leaves the base model and your images as they are.',
     steps: [
-      ['Export a dataset', 'Review your images, then open the project’s Overview and choose Export dataset. Training needs a training and a validation share.'],
+      ['Export a dataset', 'Review your images, then open the project’s Overview and choose Export dataset. Pick YOLO, COCO JSON or Pascal VOC; only YOLO can be trained here. The export goes on if you leave the page. Training needs a training and a validation share.'],
       ['Choose the settings', 'Open Training, pick the export and a base model, and set epochs, image size and batch. Choose Review, check the settings and choose Start training.'],
       ['Follow the run', 'The page shows progress, losses, accuracy and the log. Training keeps running if you close the page or the app. Cancel run stops it and keeps the checkpoints saved so far.'],
     ],
@@ -136,11 +136,12 @@ const topics: Topic[] = [
   },
   {
     id: 'agent', label: 'Connect an agent', title: 'Ask an agent about your projects',
-    intro: 'An agent app on this computer, such as Claude Code or Claude Desktop, can look through your projects and training runs, and, if you allow it, train models.',
+    intro: 'An agent app on this computer, such as Claude Code or Claude Desktop, can look through your projects and training runs, check what a dataset export would hold, and, if you allow it, train models and propose exports.',
     steps: [
-      ['Turn access on', 'Open Settings and, under Agent access, read what is shared and choose Look only, or Look and train to also let it start, cancel and publish training. It is off until you do.'],
+      ['Turn access on', 'Open Settings and, under Agent access, read what is shared and choose Look only, or Look and train to also let it start, cancel and publish training and propose a dataset export. It is off until you do.'],
       ['Set up the agent app', 'Copy the command for Claude Code, or the settings for Claude Desktop, from the same place. They are made for this computer.'],
       ['Ask a question', 'With S.C.O.P.E. running, try “Which projects do I have, and how many images are in each?” A folder is only counted after you have opened it once in Annotation & Preprocessing.'],
+      ['Review a proposed export', 'An export the agent proposes waits on the project’s Overview for half an hour. Choose Review & choose folder, pick where to save and press Export, or choose Dismiss. Nothing is written before that.'],
     ],
     note: 'With a cloud model, names, counts and cleaned training logs leave this computer; pictures and full paths are not sent. Choose Off to stop access at once.',
     action: 'Open Settings', path: '/settings',

@@ -3,6 +3,7 @@
 A request has `sources` (confirmed folders) and `items`, one per reviewed image:
 {"source": index, "name", "fingerprint", "revision", "boxes": [[class, x, y, width, height], ...]},
 with boxes as fractions of the upright image, measured from its top left corner.
+An export request may name a `format` from formats.py; without one it is "yolo-detect".
 """
 
 import base64
@@ -13,9 +14,12 @@ import json
 import os
 import re
 import shutil
+import signal
 import uuid
 
 from file_manager import Directory, project_images, status
+
+from .formats import WRITERS
 
 SPLITS = ("train", "val", "test")
 
@@ -120,13 +124,6 @@ def assign(items, percent, seed, keep_frames=False):
     return result
 
 
-def yolo_row(label, x, y, width, height):
-    """Top-left fractions to YOLO's centre, width and height. The box is cut to the image."""
-    x2, y2 = min(1.0, x + width), min(1.0, y + height)
-    x, y = max(0.0, x), max(0.0, y)
-    return f"{label} {(x + x2) / 2:.6f} {(y + y2) / 2:.6f} {x2 - x:.6f} {y2 - y:.6f}"
-
-
 def _picture(source, name, steps, boxes):
     """The file to write: (bytes, extension, width, height, boxes, cut, dropped)."""
     from PIL import Image, ImageOps
@@ -153,41 +150,41 @@ def _picture(source, name, steps, boxes):
         return file.getvalue(), ".png", *image.size, kept, cut, len(boxes) - len(kept)
 
 
-def _verify(folder, images, classes):
+def _verify(folder, images, writer):
     """Reads the finished folder back. Raises ValueError when anything is not as recorded."""
     from PIL import Image
 
-    for split in SPLITS:
-        expected = {os.path.splitext(i["file"])[0] for i in images if i["split"] == split}
-        for kind in ("images", "labels"):
-            place = os.path.join(folder, kind, split)
-            found = [os.path.splitext(name)[0] for name in os.listdir(place)] if os.path.isdir(place) else []
-            if len(found) != len(expected) or set(found) != expected:
-                raise ValueError(f"The {split} {kind} are incomplete.")
+    places = {}
     for image in images:
-        path = os.path.join(folder, "images", image["split"], image["file"])
-        with open(path, "rb") as file:
+        places.setdefault(writer.image_folder(image["split"]), set()).add(image["file"])
+    for place, expected in places.items():
+        if set(os.listdir(os.path.join(folder, place))) != expected:
+            raise ValueError(f"The images in {place} are incomplete.")
+    for image in images:
+        with open(os.path.join(folder, writer.image_folder(image["split"]), image["file"]), "rb") as file:
             data = file.read()
         if hashlib.sha256(data).hexdigest() != image["sha256"]:
             raise ValueError(f"{image['file']} was not written correctly.")
         with Image.open(io.BytesIO(data)) as opened:
             if opened.size != (image["width"], image["height"]):
                 raise ValueError(f"{image['file']} has the wrong size.")
-        label = os.path.join(folder, "labels", image["split"], os.path.splitext(image["file"])[0] + ".txt")
-        with open(label, encoding="utf-8") as file:
-            rows = [line.split() for line in file.read().splitlines()]
-        if len(rows) != image["boxes"]:
-            raise ValueError(f"The labels of {image['file']} are incomplete.")
-        for row in rows:
-            x, y, width, height = map(float, row[1:])
-            if not (0 <= int(row[0]) < classes and width > 0 and height > 0 and
-                    x - width / 2 >= -2e-6 and y - height / 2 >= -2e-6 and
-                    x + width / 2 <= 1 + 2e-6 and y + height / 2 <= 1 + 2e-6):
-                raise ValueError(f"{image['source']['name']} has a box that is too small or outside the image.")
+    writer.verify(images)
+
+
+def _ignore_cancelling():
+    """From publishing on, a stop must not report that nothing was saved about a folder that is there.
+
+    Only the handlers that the export programs mark as cancelling are switched off.
+    """
+    for name in ("SIGTERM", "SIGINT", "SIGHUP"):
+        number = getattr(signal, name, None)
+        if number is not None and getattr(signal.getsignal(number), "cancels", False):
+            signal.signal(number, signal.SIG_IGN)
 
 
 def _publish(stage, destination, project):
     """Give the finished folder the next free version. Existing folders are never touched."""
+    _ignore_cancelling()
     slug = re.sub(r"[^a-z0-9]+", "-", project.lower()).strip("-")[:60] or "dataset"
     taken = [re.fullmatch(re.escape(slug) + r"-v(\d+)", name.lower()) for name in os.listdir(destination)]
     version = max((int(match[1]) for match in taken if match), default=0) + 1
@@ -206,6 +203,11 @@ def export(request, report=_silent):
         return status.missing("The export directory is no longer available.")
     if os.path.realpath(destination) != destination:
         return status.denied("The export directory changed. Confirm it again.")
+    layout = request.get("format") or "yolo-detect"
+    if layout not in WRITERS:
+        return status.error("This export format is not known.")
+    if layout == "voc-detect" and (problem := WRITERS[layout].problem(classes)):
+        return status.error(problem)
     folders, failure = _folders(request["sources"])
     if failure:
         return failure
@@ -229,9 +231,7 @@ def export(request, report=_silent):
     images = []
     counts = {split: {"images": 0, "boxes": [0] * len(classes)} for split in SPLITS if split in splits}
     try:
-        for split in counts:
-            os.makedirs(os.path.join(stage, "images", split))
-            os.makedirs(os.path.join(stage, "labels", split))
+        writer = WRITERS[layout](stage, counts, classes)
         for index, (item, split) in enumerate(zip(items, splits), 1):
             read = project_images.run("image", request["sources"][item["source"]], "read", item["name"], item["fingerprint"])
             if read["status"] != "ok":
@@ -245,10 +245,9 @@ def export(request, report=_silent):
                 return {**status.error(f"{item['name']}: {error}"), "step": error.step}
             stem = re.sub(r"[^A-Za-z0-9_-]+", "_", os.path.splitext(item["name"])[0])[:60]
             name = f"{index:06d}_{stem}"
-            with open(os.path.join(stage, "images", split, name + extension), "wb") as file:
+            with open(os.path.join(stage, writer.image_folder(split), name + extension), "wb") as file:
                 file.write(data)
-            with open(os.path.join(stage, "labels", split, name + ".txt"), "w", encoding="utf-8", newline="\n") as file:
-                file.writelines(yolo_row(*box) + "\n" for box in boxes)
+            writer.add(split, name + extension, width, height, data, boxes)
             counts[split]["images"] += 1
             for box in boxes:
                 counts[split]["boxes"][box[0]] += 1
@@ -262,14 +261,10 @@ def export(request, report=_silent):
             })
             report("write", index, len(items))
 
-        # Without `path`, Ultralytics looks beside this file, so the folder can be moved.
-        # A JSON string is also a valid quoted YAML string.
-        lines = [f"{split}: images/{split}" for split in counts]
-        lines += ["names:"] + [f"  {index}: {json.dumps(entry['name'])}" for index, entry in enumerate(classes)]
-        with open(os.path.join(stage, "data.yaml"), "w", encoding="utf-8", newline="\n") as file:
-            file.write("\n".join(lines) + "\n")
+        writer.finish()
         manifest = {
             "manifestVersion": 1,
+            "format": layout,
             "createdAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "project": request["project"], "classes": classes,
             "annotationRevision": request["annotationRevision"], "recipe": request["recipe"],
@@ -279,7 +274,7 @@ def export(request, report=_silent):
         }
         with open(os.path.join(stage, "manifest.json"), "w", encoding="utf-8") as file:
             json.dump(manifest, file, indent=2, ensure_ascii=False)
-        _verify(stage, images, len(classes))
+        _verify(stage, images, writer)
         name = _publish(stage, destination, request["project"]["name"])
     except ValueError as error:
         return status.error(str(error))

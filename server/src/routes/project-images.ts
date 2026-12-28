@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { realpathSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { realpathSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ImageRequestError, projectImages } from '../ProjectImages.ts'
@@ -8,6 +7,9 @@ import { projectSummary } from '../ProjectSummary.ts'
 import { findExports } from '../ExportFinder.ts'
 import { batchPreprocess } from '../BatchPreprocess.ts'
 import { datasetExport } from '../DatasetExport.ts'
+import { exportJobs } from '../ExportJobs.ts'
+import { exportProposals } from '../ExportProposals.ts'
+import { assignedPath, stillLeadsThere } from '../folderGrants.ts'
 import { imagePreview } from '../ImagePreview.ts'
 import { modelInference } from '../ModelInference.ts'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
@@ -15,14 +17,19 @@ import { findExportsRequest } from '@scope/shared/datasetSchema'
 import type { ImageSource } from '@scope/shared/annotationSchema'
 import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
-export function projectImageRoutes(projectRoot: string, databasePath: string, read = projectImages(projectRoot)): Routes {
+// /api/project-images/* reads and writes the folders the user confirmed. /api/exports/* runs dataset
+// exports and folder preprocessing as jobs, and is here because it needs the same folder grants.
+export function projectImageRoutes(
+  projectRoot: string, databasePath: string, read = projectImages(projectRoot),
+  // Shared with the agent routes, which add to it. The app's page lists and dismisses.
+  proposals = exportProposals(),
+): Routes & { busy(projectId: string): boolean } {
   const preview = imagePreview(projectRoot)
   const dataset = datasetExport(projectRoot)
   const batch = batchPreprocess(projectRoot)
-  let preprocessing = false
+  const jobs = exportJobs()
   const predict = modelInference(projectRoot)
   let predicting = false
-  let exporting = false
   let activePreviews = 0
   // A restored grant came from a remembered folder. It is for reading only: saving needs the picker.
   type Grant = { root: string; path: string; project?: string; directory?: string; restored?: boolean }
@@ -38,13 +45,66 @@ export function projectImageRoutes(projectRoot: string, databasePath: string, re
   // Folders chosen with pick-directory, as real paths. One that is then assigned to a project for reading
   // is remembered when the project first opens it, once. A path the page only typed is never in here.
   const picked = new Set<string>()
-  const assignedPath = (path: string) => realpathSync(path.replace(/^~(?=$|[/\\])/, homedir()))
   function unpick(path: string) {
     try { picked.delete(assignedPath(path)) } catch { /* gone */ }
   }
   let repository: ProjectRepository | undefined
   let choosing = false
   let activeReads = 0
+
+  // POST /api/exports/jobs              starts a dataset export
+  // POST /api/exports/folder-runs       starts preprocessing a whole folder
+  // GET  /api/exports/jobs?project=     the project's jobs, newest first
+  // GET  /api/exports/jobs/:id          one job, with its progress
+  // POST /api/exports/jobs/:id/cancel   stops it
+  // GET  /api/exports/proposals?project=            what an agent app suggested for the project
+  // DELETE /api/exports/proposals/:id?project=      dismisses it
+  async function handleJobs(req: IncomingMessage, res: ServerResponse, url: URL) {
+    if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to export.')
+    const path = url.pathname.slice('/api/exports/'.length)
+    const project = url.searchParams.get('project') ?? ''
+    if (req.method === 'GET' && path === 'proposals') return sendJson(res, 200, proposals.list(project))
+    const dismissed = /^proposals\/([^/]+)$/.exec(path)?.[1]
+    if (dismissed) {
+      if (req.method !== 'DELETE') throw new ImageRequestError(405, 'Method not allowed.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Dismiss proposals from the app.')
+      }
+      proposals.remove(dismissed, project)
+      return sendJson(res, 200, {})
+    }
+    if (req.method === 'GET') {
+      if (path === 'jobs') return sendJson(res, 200, jobs.list(url.searchParams.get('project') ?? ''))
+      const id = /^jobs\/([^/]+)$/.exec(path)?.[1]
+      if (id) return sendJson(res, 200, jobs.get(id))
+    }
+    const cancelled = /^jobs\/([^/]+)\/cancel$/.exec(path)?.[1]
+    if (path !== 'jobs' && path !== 'folder-runs' && !cancelled) throw new ImageRequestError(404, 'Unknown export request.')
+    if (req.method !== 'POST') throw new ImageRequestError(405, 'Method not allowed.')
+    if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+      throw new ImageRequestError(403, 'Export from the app.')
+    }
+    if (cancelled) return sendJson(res, 200, jobs.cancel(cancelled))
+
+    const input = await readJson(req)
+    repository ??= new ProjectRepository(databasePath)
+    const db = repository
+    // Nothing is awaited from here to the start, so the folders and the project are still as checked.
+    jobs.assertFree()
+    if (path === 'jobs') {
+      const run = dataset.prepare(db, input, (id) => grants.get(id), (id) => destinations.get(id))
+      const job = jobs.start(input.project, 'dataset', run)
+      // The export a proposal asked for has started, so the proposal is done with.
+      if (typeof input.proposal === 'string') proposals.remove(input.proposal, job.projectId)
+      return sendJson(res, 202, job)
+    }
+    const run = batch.prepare(input, (id) => grants.get(id), (id) => destinations.get(id), (project) => {
+      // Also refuses a source folder that is no longer assigned for reading.
+      const source = grants.get(input.source.grant)!
+      return db.dataset(project, [{ directoryId: String(input.source.directory), directoryPath: source.path }]).project.name
+    })
+    return sendJson(res, 202, jobs.start(input.project, 'preprocess', run))
+  }
 
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to access images.')
@@ -140,13 +200,7 @@ export function projectImageRoutes(projectRoot: string, databasePath: string, re
         }
       }
       if (!saved) return sendJson(res, 200, {})
-      // A folder that was moved, or became a link to somewhere else, needs the picker again.
-      let same = false
-      try {
-        // The assigned path must still lead there too: it may be a link that was pointed elsewhere.
-        same = realpathSync(saved.root) === saved.root && assignedPath(saved.path) === saved.root && statSync(saved.root).isDirectory()
-      } catch { /* gone */ }
-      if (!same) return sendJson(res, 200, {})
+      if (!stillLeadsThere(saved)) return sendJson(res, 200, {})
       return sendJson(res, 200, { grant: addGrant({ ...saved, project, directory, restored: true }) })
     }
 
@@ -224,8 +278,8 @@ export function projectImageRoutes(projectRoot: string, databasePath: string, re
       return sendJson(res, 200, { added, skipped: found.skipped })
     }
 
-    if (operation === 'dataset-check' || operation === 'dataset-export') {
-      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to export a dataset.')
+    if (operation === 'dataset-check') {
+      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to check a dataset.')
       if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
         throw new ImageRequestError(403, 'Export datasets from the app.')
       }
@@ -234,66 +288,16 @@ export function projectImageRoutes(projectRoot: string, databasePath: string, re
       const db = repository
       const dropped = new AbortController()
       res.once('close', () => dropped.abort())
-      if (operation === 'dataset-check') {
-        // Files moved or renamed since the last visit get their labels back first, as opening the folder does.
-        for (const source of Array.isArray(input?.sources) ? input.sources.slice(0, 50) : []) {
-          const folder = grants.get(source?.grant)
-          if (!folder) continue
-          const identity = { projectId: String(input.project), directoryId: String(source.directory), directoryPath: folder.path }
-          const { moved } = await read('list', folder.root, '0', 'read', '', { reviews: db.imageReviews(identity) }) as { moved: [number, string][] }
-          db.reconnect(identity, moved)
-        }
-        const value = await dataset.check(db, input, (id) => grants.get(id), dropped.signal)
-        if (!res.destroyed) sendJson(res, 200, value)
-        return
+      // Files moved or renamed since the last visit get their labels back first, as opening the folder does.
+      for (const source of Array.isArray(input?.sources) ? input.sources.slice(0, 50) : []) {
+        const folder = grants.get(source?.grant)
+        if (!folder) continue
+        const identity = { projectId: String(input.project), directoryId: String(source.directory), directoryPath: folder.path }
+        const { moved } = await read('list', folder.root, '0', 'read', '', { reviews: db.imageReviews(identity) }) as { moved: [number, string][] }
+        db.reconnect(identity, moved)
       }
-      if (exporting) throw new ImageRequestError(409, 'Another export is running. Wait for it to finish.')
-      const start = dataset.prepare(db, input, (id) => grants.get(id), (id) => destinations.get(id))
-      exporting = true
-      // One JSON object per line: progress while it works, then the result or an error. Closing the page
-      // drops the request, which stops the program and removes the unfinished folder.
-      res.setHeader('Content-Type', 'application/x-ndjson')
-      res.setHeader('Cache-Control', 'no-store')
-      const send = (line: object) => { if (!res.destroyed) res.write(JSON.stringify(line) + '\n') }
-      try {
-        send({ result: await start((progress) => send({ progress }), dropped.signal) })
-      } catch (error) {
-        send({ error: error instanceof ImageRequestError ? error.message : 'The export failed.' })
-      } finally {
-        exporting = false
-        res.end()
-      }
-      return
-    }
-
-    if (operation === 'preprocess-folder') {
-      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to preprocess a folder.')
-      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
-        throw new ImageRequestError(403, 'Preprocess folders from the app.')
-      }
-      const input = await readJson(req)
-      repository ??= new ProjectRepository(databasePath)
-      const db = repository
-      if (preprocessing) throw new ImageRequestError(409, 'A folder is already being preprocessed. Wait for it to finish.')
-      const start = batch.prepare(input, (id) => grants.get(id), (id) => destinations.get(id), (project) => {
-        // Also refuses a source folder that is no longer assigned for reading.
-        const source = grants.get(input.source.grant)!
-        return db.dataset(project, [{ directoryId: String(input.source.directory), directoryPath: source.path }]).project.name
-      })
-      preprocessing = true
-      const dropped = new AbortController()
-      res.once('close', () => dropped.abort())
-      res.setHeader('Content-Type', 'application/x-ndjson')
-      res.setHeader('Cache-Control', 'no-store')
-      const send = (line: object) => { if (!res.destroyed) res.write(JSON.stringify(line) + '\n') }
-      try {
-        send({ result: await start((progress) => send({ progress }), dropped.signal) })
-      } catch (error) {
-        send({ error: error instanceof ImageRequestError ? error.message : 'Preprocessing failed.' })
-      } finally {
-        preprocessing = false
-        res.end()
-      }
+      const value = await dataset.check(db, input, (id) => grants.get(id), dropped.signal)
+      if (!res.destroyed) sendJson(res, 200, value)
       return
     }
 
@@ -404,8 +408,10 @@ export function projectImageRoutes(projectRoot: string, databasePath: string, re
 
   function middleware(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const url = new URL(req.url ?? '/', 'http://localhost')
-    if (!url.pathname.startsWith('/api/project-images/')) return next()
-    const task = handle(req, res, url).catch((error: unknown) => {
+    const answer = url.pathname.startsWith('/api/project-images/') ? handle
+      : url.pathname.startsWith('/api/exports/') ? handleJobs : undefined
+    if (!answer) return next()
+    const task = answer(req, res, url).catch((error: unknown) => {
       if (res.destroyed) return
       if (error instanceof ImageRequestError || error instanceof ProjectError) return sendJson(res, error.status, { error: error.message })
       sendJson(res, 500, { error: 'The local image service failed.' })
@@ -414,13 +420,14 @@ export function projectImageRoutes(projectRoot: string, databasePath: string, re
     void task.finally(() => working.delete(task))
   }
 
-  // The server drops its connections first, which aborts exports and previews. An open folder
-  // picker can stay for minutes, so the wait has a limit.
+  // The server drops its connections first, which aborts previews; jobs are stopped here, so no program
+  // is left writing. An open folder picker can stay for minutes, so the wait has a limit.
   async function close() {
-    await Promise.race([Promise.all(working), new Promise((done) => setTimeout(done, 3000).unref())])
+    const stopped = jobs.close()
+    await Promise.race([Promise.all([...working, stopped]), new Promise((done) => setTimeout(done, 5000).unref())])
     repository?.close()
     repository = undefined
   }
 
-  return { handler: middleware, close }
+  return { handler: middleware, close, busy: jobs.busy }
 }

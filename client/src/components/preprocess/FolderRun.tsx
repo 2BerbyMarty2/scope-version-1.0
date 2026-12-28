@@ -1,43 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { FolderRunProgress, FolderRunRequest, FolderRunResult } from '@scope/shared/batchSchema'
+import type { FolderRunRequest, FolderRunResult } from '@scope/shared/batchSchema'
 import { btnPrimary, btnSecondary } from '../../styles'
 import type { Project } from '@scope/shared/types'
 import { imageUrl } from '../annotate/ProjectImageList'
 import { chooseDestination, SaveFolder, type Destination } from '../export/SaveFolder'
+import { useExportJob } from '../export/useExportJob'
 import { parseSteps, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 const MAX_LISTED = 100
 
 const release = (grant: string) => void fetch(imageUrl('grant', { grant }), { method: 'DELETE', keepalive: true }).catch(() => {})
-
-// Reads the reply line by line: progress while it works, then its result.
-async function runFolder(
-  request: FolderRunRequest, signal: AbortSignal, onProgress: (progress: FolderRunProgress) => void, onDenied: () => void,
-) {
-  const response = await fetch(imageUrl('preprocess-folder', {}), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal,
-  })
-  if (!response.headers.get('content-type')?.includes('ndjson') || !response.body) {
-    if (response.status === 403) onDenied()
-    const body = await response.json().catch(() => undefined)
-    throw new Error(body?.error ?? 'The local image service is unavailable.')
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let rest = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) throw new Error('The run stopped before it finished.')
-    const lines = (rest + value).split('\n')
-    rest = lines.pop()!
-    for (const line of lines) {
-      const reply = JSON.parse(line) as { progress?: FolderRunProgress; result?: FolderRunResult; error?: string }
-      if (reply.error) throw new Error(reply.error)
-      if (reply.result) return reply.result
-      if (reply.progress) onProgress(reply.progress)
-    }
-  }
-}
 
 interface FolderRunProps {
   project: Project
@@ -51,11 +24,10 @@ interface FolderRunProps {
 export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: FolderRunProps) {
   const [destination, setDestination] = useState<Destination>()
   const [choosing, setChoosing] = useState(false)
-  const [running, setRunning] = useState(false)
-  const [progress, setProgress] = useState<FolderRunProgress>()
-  const [result, setResult] = useState<FolderRunResult>()
   const [error, setError] = useState('')
-  const job = useRef<AbortController>(undefined)
+  const run = useExportJob<FolderRunResult>(project.id, 'preprocess')
+  const { job } = run
+  const running = run.running || run.starting
   const active = useRef(true)
   const held = useRef<string>(undefined)
 
@@ -68,27 +40,9 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
     active.current = true
     return () => {
       active.current = false
-      job.current?.abort()
       hold(undefined)
     }
   }, [])
-
-  // Leaving the page stops the run, so ask first.
-  useEffect(() => {
-    if (!running) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    const warnLink = (event: MouseEvent) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-      const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if (link && link.getAttribute('target') !== '_blank' && !window.confirm('Stop preprocessing and leave this page?')) event.preventDefault()
-    }
-    window.addEventListener('beforeunload', warn)
-    document.addEventListener('click', warnLink, true)
-    return () => {
-      window.removeEventListener('beforeunload', warn)
-      document.removeEventListener('click', warnLink, true)
-    }
-  }, [running])
 
   function forget() {
     hold(undefined)
@@ -102,7 +56,6 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
       const chosen = await chooseDestination(start)
       if (!chosen) return // cancelled: the folder chosen before stays
       if (!active.current) return release(chosen.grant)
-      setResult(undefined)
       hold(chosen.grant)
       setDestination(chosen)
     } catch (failure) {
@@ -121,25 +74,13 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
 
   async function start() {
     if (!sourceGrant || !destination) return
-    const controller = new AbortController()
-    job.current = controller
-    setRunning(true)
-    setProgress(undefined)
-    setResult(undefined)
     setError('')
-    try {
-      const value = await runFolder({
-        project: project.id, source: { directory: sourceDirectoryId, grant: sourceGrant },
-        destination: { grant: destination.grant }, steps,
-      }, controller.signal,
-      (next) => { if (!controller.signal.aborted) setProgress(next) },
-      () => { if (active.current) forget() })
-      if (active.current) setResult(value)
-    } catch (failure) {
-      if (active.current && !controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Preprocessing failed.')
-    } finally {
-      if (active.current) setRunning(false)
+    const request: FolderRunRequest = {
+      project: project.id, source: { directory: sourceDirectoryId, grant: sourceGrant },
+      destination: { grant: destination.grant }, steps,
     }
+    // Refused access means the confirmed folder is no longer known to the server.
+    if (await run.start('folder-runs', request) === 403 && active.current) forget()
   }
 
   return (
@@ -152,13 +93,15 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
         assignLink={<Link to={`/project/${project.id}`} className="text-fg underline">Assign directories</Link>}
         onChoose={(start) => void choose(start)} />
       {choosing && <p role="status" className="text-xs text-muted">Choose the folder in the system picker…</p>}
-      {error && <p role="alert" className="break-words text-xs text-danger-soft">{error}</p>}
+      {(error || run.error) && <p role="alert" className="break-words text-xs text-danger-soft">{error || run.error}</p>}
       {running ? (
         <>
-          <p role="status" className="text-xs text-muted">Preprocessing images… Keep this tab open.</p>
-          {progress && <p className="text-xs text-faint">{progress.done} of {progress.total}</p>}
-          <progress aria-label="Preprocessing progress" value={progress?.done} max={progress?.total} className="block h-1.5 w-full accent-accent" />
-          <div><button type="button" className={btnSecondary} onClick={() => job.current?.abort()}>Cancel</button></div>
+          <p role="status" className="text-xs text-muted">
+            {job?.state === 'cancelling' ? 'Cancelling…' : 'Preprocessing images… You can leave this page; the run goes on.'}
+          </p>
+          {!!job?.total && <p className="text-xs text-faint">{job.done} of {job.total}</p>}
+          <progress aria-label="Preprocessing progress" value={job?.total ? job.done : undefined} max={job?.total || undefined} className="block h-1.5 w-full accent-accent" />
+          <div><button type="button" className={btnSecondary} disabled={!job || job.state === 'cancelling'} onClick={run.cancel}>Cancel</button></div>
         </>
       ) : (
         <>
@@ -169,7 +112,9 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
           {blocked && <p id="folder-run-blocked" className="text-xs text-muted">{blocked}</p>}
         </>
       )}
-      {result && !running && <Result result={result} />}
+      {job?.state === 'completed' && job.result && <Result result={job.result} />}
+      {job?.state === 'cancelled' && <p role="status" className="text-xs text-muted">Run cancelled. Nothing was saved.</p>}
+      {job?.state === 'failed' && <p role="alert" className="break-words text-xs text-danger-soft">{job.error}</p>}
     </section>
   )
 }

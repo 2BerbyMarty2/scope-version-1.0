@@ -30,7 +30,9 @@ async function readBundleRequest(req: IncomingMessage) {
 }
 
 export function projectRoutes(
-  databasePath: string, busy?: (projectId: string) => boolean, discardRuns?: (runIds: string[]) => Promise<void>,
+  databasePath: string,
+  // Why a project can't be deleted right now, if it can't.
+  busy?: (projectId: string) => string | undefined, discardRuns?: (runIds: string[]) => Promise<void>,
 ): Routes {
   let repository: ProjectRepository | undefined
 
@@ -85,7 +87,8 @@ export function projectRoutes(
       const id = decodeURIComponent(path.slice('/api/projects/'.length))
       if (req.method === 'PATCH') return sendJson(res, 200, db.update(id, await readJson(req)))
       if (req.method === 'DELETE') {
-        if (busy?.(id)) throw new ProjectError(409, 'This project is training a model. Cancel the run first.')
+        const reason = busy?.(id)
+        if (reason) throw new ProjectError(409, reason)
         const runIds = db.runs(id).map((run) => run.id)
         db.remove(id)
         // Not waited for: the project is gone either way, and the Trash can be slow.

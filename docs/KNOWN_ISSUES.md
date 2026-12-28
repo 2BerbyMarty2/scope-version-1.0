@@ -16,6 +16,8 @@
 - Model suggestions are not saved. Changing the image, reloading or running again discards them, and dismissed ones come back on the next run.
 - A suggestion counts as already labeled only if a box of the same class nearly matches it (overlap of 0.8 or more).
 - Every run starts Python and loads the model again, so it takes a few seconds.
+- Export and preprocessing jobs are forgotten when the server restarts. Cancelling one removes unfinished export folders that appeared in the destination during the run, which could include another S.C.O.P.E. server's.
+- Only YOLO exports can be trained on.
 - 16-bit grayscale images are contrast-stretched in the preprocessing preview only, before the steps, so steps such as thresholds see different input than a folder run or export. Folder runs, exports and thumbnails still show them almost white.
 - After importing a project file, labels return only as each image is opened; dataset export does not count them until then. Remove an old folder path that differs first.
 - A run can only be resumed if it finished an epoch and its dataset export is unchanged.

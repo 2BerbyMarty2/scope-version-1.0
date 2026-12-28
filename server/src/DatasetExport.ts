@@ -3,6 +3,7 @@ import {
   datasetCheckRequest, datasetExportRequest,
   type DatasetCheck, type DatasetExportRequest, type DatasetProblem, type DatasetProgress, type DatasetReply, type DatasetResult,
 } from '@scope/shared/datasetSchema'
+import { removingStaging } from './ExportJobs.ts'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
@@ -13,7 +14,7 @@ type Snapshot = ReturnType<ProjectRepository['dataset']>
 const HOUR = 60 * 60_000
 const MAX_LISTED = 100
 
-// Checks and writes a YOLO dataset from a project's reviewed images, with the dataset_export Python module.
+// Checks and writes a dataset from a project's reviewed images, with the dataset_export Python module.
 // Folders come from grants, so only ones confirmed in the system picker are read or written. The folder to
 // save to has a grant of its own kind, given for saving, which `saveGrant` looks up.
 export function datasetExport(projectRoot: string, run: Runner = defaultRunner) {
@@ -102,13 +103,14 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
     }
 
     return async (onProgress?: (progress: DatasetProgress) => void, signal?: AbortSignal): Promise<DatasetReply> => {
-      const reply = await runImageModule(projectRoot, run, ['dataset_export', 'export'], {
+      const reply = await removingStaging(destination.root, '.scope-export-', signal, () => runImageModule(projectRoot, run, ['dataset_export', 'export'], {
         timeout: 12 * HOUR, maxBuffer: 29 * 1024 * 1024, signal,
         input: JSON.stringify({
           sources: roots, destination: destination.root, items: good.map((entry) => entry.item),
           project: snapshot.project, classes: snapshot.classes.map(({ id, name }) => ({ id, name })),
           annotationRevision: snapshot.revision, recipe: recipe || null, steps: recipe ? toPipeline(recipe.steps) : [],
           split: request.split, seed: request.seed, keepFrames: request.keepFrames, skipProblems: request.skipProblems,
+          format: request.format,
         }),
         onErrorLine: (line) => {
           let progress
@@ -118,12 +120,12 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
       }, (failure) => {
         const step = typeof failure.step === 'number' ? recipe?.steps.filter((entry) => entry.enabled)[failure.step] : undefined
         return step ? `${failure.message} (step ${recipe!.steps.indexOf(step) + 1} of the recipe, ${findOpDefinition(step.op)?.label})` : undefined
-      }) as Partial<DatasetResult> | undefined
+      })) as Partial<DatasetResult> | undefined
       if (typeof reply?.name !== 'string' || typeof reply.path !== 'string' || !reply.counts) {
         throw new ImageRequestError(502, 'The local image service returned an invalid reply.')
       }
       const result: DatasetResult = {
-        ...reply as DatasetResult, leftOut: Number(reply.leftOut) + invalid.length, classes: snapshot.classes.map((entry) => entry.name),
+        ...reply as DatasetResult, format: request.format, leftOut: Number(reply.leftOut) + invalid.length, classes: snapshot.classes.map((entry) => entry.name),
       }
       try {
         db.recordExport(request.project, {

@@ -176,9 +176,24 @@ def progress():
     return report
 
 
+def _stop_cleanly():
+    """A stopped run must still remove its unfinished folder, which a plain signal would leave."""
+    # SIGHUP (the terminal closing) is not on Windows.
+    names = [signal.SIGTERM, signal.SIGINT, getattr(signal, "SIGHUP", None)]
+
+    def stop(*_):
+        # Only the first counts: another must not cut the removal short.
+        for number in filter(None, names):
+            signal.signal(number, signal.SIG_IGN)
+        sys.exit(1)
+
+    stop.cancels = True
+    for number in filter(None, names):
+        signal.signal(number, stop)
+
+
 def main():
-    # A cancelled run must still remove its unfinished folder, which a plain SIGTERM would leave.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    _stop_cleanly()
     request = json.load(sys.stdin)
     try:
         result = batch(request, progress())

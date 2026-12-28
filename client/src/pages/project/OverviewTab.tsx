@@ -1,14 +1,24 @@
+import { useState } from 'react'
+import type { ExportProposal } from '@scope/shared/agentSchema'
 import { Dashboard } from '../../components/dashboard/Dashboard'
 import { DatasetExport } from '../../components/export/DatasetExport'
+import { ExportProposalBanner, useExportProposal } from '../../components/export/ExportProposalBanner'
 import { ProjectDirectories } from '../../components/projects/ProjectDirectories'
 import { ProjectModels } from '../../components/projects/ProjectModels'
 import { useProject } from './useProject'
 
 export function OverviewTab() {
   const project = useProject()
+  const { proposal, refresh, dismiss } = useExportProposal(project.id)
+  // The one being reviewed in the export form, which keeps its settings after the banner is gone.
+  const [reviewing, setReviewing] = useState<ExportProposal>()
 
   return (
     <div className="flex flex-col gap-8">
+      {proposal && (
+        <ExportProposalBanner proposal={proposal} onReview={() => setReviewing({ ...proposal })}
+          onDismiss={() => void dismiss(proposal.id)} />
+      )}
       {(project.description || project.purpose || !!project.tags?.length) && (
         <section aria-label="Project details" className="space-y-3 rounded-lg border border-line bg-panel p-4">
           <h2 className="text-base font-semibold">Project details</h2>
@@ -24,7 +34,8 @@ export function OverviewTab() {
       <Dashboard project={project} />
       <ProjectModels project={project} />
       <ProjectDirectories project={project} />
-      <DatasetExport project={project} />
+      <DatasetExport key={project.id} project={project} proposal={reviewing?.projectId === project.id ? reviewing : undefined}
+        onClose={() => setReviewing(undefined)} onStarted={() => void refresh()} />
     </div>
   )
 }

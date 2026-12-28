@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, userInfo } from 'node:os'
 import path from 'node:path'
 import {
-  agentAccessSetting, type AgentCancelledRun, type AgentDatasetList, type AgentModelList, type AgentProject,
+  agentAccessSetting, exportProposalRequest, type AgentCancelledRun, type AgentDatasetCheck, type AgentExportProposal,
+  type AgentDatasetList, type AgentModelList, type AgentProject,
   type AgentProjectList, type AgentPublishedModel, type AgentRun, type AgentRunList, type AgentStartedRun,
 } from '@scope/shared/agentSchema'
 import { hasWeights } from '@scope/shared/modelFilesSchema'
@@ -12,6 +13,9 @@ import { bestEpoch, epochMetricsSchema, trainingDefaults, type EpochMetrics, typ
 import type { Project } from '@scope/shared/types'
 import { agentAccess, setupFor } from '../AgentAccess.ts'
 import type { Config } from '../config.ts'
+import { datasetExport } from '../DatasetExport.ts'
+import type { exportProposals } from '../ExportProposals.ts'
+import { stillLeadsThere } from '../folderGrants.ts'
 import { readJsonFile } from '../ModelFiles.ts'
 import { ImageRequestError, projectImages } from '../ProjectImages.ts'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
@@ -23,13 +27,18 @@ import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // What an agent app may use: GET /api/agent/*, with the key from agent.json, and only when the level
 // set through /api/agent-access (the app's own page) isn't off. At "train" it may also POST to start,
-// cancel and publish training runs; nothing else here changes anything.
+// cancel and publish training runs, and to propose an export for the person to review. A proposal is only
+// held in memory: nothing here starts an export or writes a dataset.
 
 const LOG_LINES = 40
 
-export function agentRoutes(config: Config, training: { runs: ReturnType<typeof trainingRuns>; runsDir: string }): Routes {
+export function agentRoutes(
+  config: Config, training: { runs: ReturnType<typeof trainingRuns>; runsDir: string },
+  proposals: ReturnType<typeof exportProposals>,
+): Routes {
   const access = agentAccess(config.database)
   const read = projectImages(config.root)
+  const dataset = datasetExport(config.root)
   let repository: ProjectRepository | undefined
   const db = () => repository ??= new ProjectRepository(config.database)
 
@@ -96,6 +105,75 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
       labeledImages: summary.labeledImages, emptyImages: summary.emptyImages, boxes: summary.boxes,
       classes: db().classNames(id),
       models: project.modelIds.map((modelId) => ({ id: modelId, name: modelInfo(modelId).name ?? null })),
+    }
+  }
+
+  // What the app's export screen counts, over the folders that may be read without the picker. Nothing
+  // is written, so files moved since the last visit are not reconnected to their labels here.
+  async function checkDataset(id: string, signal: AbortSignal): Promise<AgentDatasetCheck> {
+    findProject(id)
+    return oneAtATime(async () => {
+      const project = findProject(id)
+      const checks: Awaited<ReturnType<typeof dataset.check>>[] = []
+      let notRemembered = 0
+      let notCounted = 0
+      // One folder at a time, so that one that can't be read doesn't hide the others.
+      for (const directory of project.directories) {
+        if (directory.access === 'write') continue
+        try {
+          const saved = db().rememberedFolder(id, directory.id)
+          if (!saved || !stillLeadsThere(saved)) {
+            notRemembered++
+            continue
+          }
+          checks.push(await dataset.check(db(), { project: id, sources: [{ directory: directory.id, grant: directory.id }] },
+            () => saved, signal))
+        } catch (error) {
+          // The reason stays here: it could name a file or a folder.
+          console.error('A folder could not be checked for an agent', error)
+          notCounted++
+        }
+      }
+      const total = (key: 'labeled' | 'empty' | 'unreviewed' | 'problemCount') =>
+        checks.length ? checks.reduce((sum, check) => sum + check[key], 0) : null
+      const notes = [
+        notRemembered && `${notRemembered} folder(s) not counted because they are not remembered: open each once in the Annotation tab.`,
+        notCounted && `${notCounted} folder(s) could not be read or checked, and are not counted.`,
+        !checks.length && !notRemembered && !notCounted && 'The project has no folder assigned for reading.',
+      ].filter(Boolean)
+      return {
+        projectId: id, projectName: project.name,
+        labeled: total('labeled'), empty: total('empty'), unreviewed: total('unreviewed'), problemCount: total('problemCount'),
+        classes: checks.length ? checks[0].classes.map((entry) => {
+          const all = checks.flatMap((check) => check.classes.filter((other) => other.id === entry.id))
+          return {
+            name: entry.name,
+            images: all.reduce((sum, other) => sum + other.images, 0), boxes: all.reduce((sum, other) => sum + other.boxes, 0),
+          }
+        }) : null,
+        folders: { counted: checks.length, notRemembered, notCounted },
+        message: notes.join(' ') || null,
+      }
+    })
+  }
+
+  async function proposeExport(projectId: string, req: IncomingMessage): Promise<AgentExportProposal> {
+    const parsed = exportProposalRequest.safeParse(await readJson(req))
+    if (!parsed.success) {
+      throw new ProjectError(400, 'Check the export settings. The split must add up to 100, with a share for training and validation, ' +
+        'and no other fields are accepted.')
+    }
+    const project = findProject(projectId)
+    const { recipe } = parsed.data
+    if (recipe && db().recipes(project.id).find((entry) => entry.id === recipe.id)?.revision !== recipe.revision) {
+      throw new ProjectError(409, 'This recipe changed or was deleted.')
+    }
+    const proposal = proposals.add(project.id, parsed.data)
+    return {
+      projectId: project.id, projectName: project.name, id: proposal.id, expiresAt: proposal.expiresAt,
+      settings: proposal.settings,
+      message: 'Nothing was exported. The person can review this on the project\'s Overview in S.C.O.P.E., choose where to save ' +
+        'and press Export. It replaces any earlier proposal for this project and expires.',
     }
   }
 
@@ -195,7 +273,7 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
     return (text) => redact(text, folders, [...names], user)
   }
 
-  async function answer(url: URL): Promise<unknown> {
+  async function answer(url: URL, signal: AbortSignal): Promise<unknown> {
     const [kind, id, extra] = url.pathname.slice('/api/agent/'.length).split('/').map(decodeURIComponent)
     const project = url.searchParams.get('project')
     if (extra === undefined) {
@@ -206,13 +284,18 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
         return id ? getRun(project ?? '', id, url.searchParams.get('log') === '1') : listRuns(project)
       }
     }
+    if (kind === 'projects' && extra === 'dataset-check' && url.pathname.split('/').length === 6) {
+      return checkDataset(id, signal)
+    }
     throw new ProjectError(404, 'There is nothing at this address.')
   }
 
-  // The three things an agent may change, all through the same TrainingRuns the app uses.
+  // The things an agent may ask for beyond looking: training runs, through the same TrainingRuns the app
+  // uses, and export proposals.
   function action(url: URL): ((req: IncomingMessage) => Promise<unknown>) | undefined {
     const [kind, id, verb, extra] = url.pathname.slice('/api/agent/'.length).split('/').map(decodeURIComponent)
     const projectId = url.searchParams.get('project') ?? ''
+    if (kind === 'projects' && verb === 'export-proposals' && extra === undefined) return (req) => proposeExport(id, req)
     if (kind !== 'runs' || extra !== undefined) return
     if (id === undefined) return (req) => startRun(projectId, req)
     if (verb === 'cancel') return async () => cancelRun(projectId, id)
@@ -281,11 +364,16 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
     if (!access.accepts(/^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '')) {
       throw new ProjectError(401, 'The agent key is missing or wrong. Check that the agent program uses the same database as S.C.O.P.E.')
     }
-    if (req.method === 'GET') return sendJson(res, 200, await answer(url))
+    if (req.method === 'GET') {
+      // A check can run Python for a while; it stops if the program that asked goes away.
+      const dropped = new AbortController()
+      res.once('close', () => dropped.abort())
+      return sendJson(res, 200, await answer(url, dropped.signal))
+    }
     const change = req.method === 'POST' ? action(url) : undefined
     if (!change) throw new ProjectError(405, 'This is not available to agent apps.')
     if (access.level() !== 'train') {
-      throw new ProjectError(403, 'Agent access is "Look only", so agents can\'t start, cancel or publish training. ' +
+      throw new ProjectError(403, 'Agent access is "Look only", so agents can\'t start, cancel or publish training, or propose an export. ' +
         'The person who runs S.C.O.P.E. can choose "Look and train" in Settings.')
     }
     sendJson(res, 200, await change(req))

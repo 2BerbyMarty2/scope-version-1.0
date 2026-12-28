@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type {
-  DatasetCheck, DatasetExportRequest, DatasetProblem, DatasetProgress, DatasetReply,
+  DatasetCheck, DatasetExportRequest, DatasetProblem, DatasetReply, ExportFormat,
 } from '@scope/shared/datasetSchema'
+import { exportFormat, FORMAT_LABELS } from '@scope/shared/datasetSchema'
 import { directoryName } from '@scope/shared/directories'
+import type { ExportProposal } from '@scope/shared/agentSchema'
 import type { Recipe } from '@scope/shared/recipe'
 import { projectRequest } from '../../store/projects'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
@@ -13,6 +15,7 @@ import { chooseDestination, SaveFolder, type Destination } from './SaveFolder'
 import { ExportList } from './ExportList'
 import { FindExports } from './FindExports'
 import { count, SPLITS } from './labels'
+import { useExportJob } from './useExportJob'
 
 const REASONS: Record<DatasetProblem, string> = {
   missing: 'File not found', changed: 'Changed since it was labeled', unreadable: 'Cannot be read', invalid: 'Has an invalid box or class',
@@ -21,57 +24,83 @@ const REASONS: Record<DatasetProblem, string> = {
 const json = (body: unknown, signal: AbortSignal): RequestInit =>
   ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
 
-// Reads the export's reply line by line: progress while it works, then its result.
-async function runExport(request: DatasetExportRequest, signal: AbortSignal, onProgress: (progress: DatasetProgress) => void) {
-  const response = await fetch(imageUrl('dataset-export', {}), json(request, signal))
-  if (!response.headers.get('content-type')?.includes('ndjson') || !response.body) {
-    const body = await response.json().catch(() => undefined)
-    throw new Error(body?.error ?? 'The local image service is unavailable.')
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let rest = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) throw new Error('The export stopped before it finished.')
-    const lines = (rest + value).split('\n')
-    rest = lines.pop()!
-    for (const line of lines) {
-      const reply = JSON.parse(line) as { progress?: DatasetProgress; result?: DatasetReply; error?: string }
-      if (reply.error) throw new Error(reply.error)
-      if (reply.result) return reply.result
-      if (reply.progress) onProgress(reply.progress)
-    }
-  }
-}
+type Job = ReturnType<typeof useExportJob<DatasetReply>>
 
-// Shown on a project's Overview: writes the reviewed images and boxes as a YOLO dataset.
-export function DatasetExport({ project }: { project: Project }) {
+// Shown on a project's Overview: writes the reviewed images and boxes as a dataset.
+export function DatasetExport({ project, proposal, onClose, onStarted }: {
+  project: Project
+  // An agent's proposal the user chose to review: the form opens with its settings.
+  proposal?: ExportProposal
+  onClose?: () => void
+  onStarted?: () => void
+}) {
   const [open, setOpen] = useState(false)
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!proposal) return
+    setOpen(true)
+    section.current?.scrollIntoView({ block: 'start' })
+    document.getElementById('dataset-export-heading')?.focus({ preventScroll: true })
+  }, [proposal])
   const [saved, setSaved] = useState(0)
   function changed() {
     setSaved((value) => value + 1)
     // The dashboard above reads the same list.
     window.dispatchEvent(new Event('scope-exports-changed'))
   }
+  const job = useExportJob<DatasetReply>(project.id, 'dataset', changed)
   return (
-    <section aria-labelledby="dataset-export-heading" className="flex flex-col gap-3">
+    <section ref={section} aria-labelledby="dataset-export-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 id="dataset-export-heading" className="text-base font-semibold tracking-tight">Dataset export</h2>
-          <p className="text-sm text-muted">Save your reviewed images and boxes as a YOLO dataset for training.</p>
+          <h2 id="dataset-export-heading" tabIndex={-1} className="text-base font-semibold tracking-tight">Dataset export</h2>
+          <p className="text-sm text-muted">Save your reviewed images and boxes as a dataset.</p>
         </div>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={btnSecondary}>
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) onClose?.() }} className={btnSecondary}>
           {open ? 'Close' : 'Export dataset'}
         </button>
       </div>
-      {open && <ExportForm key={JSON.stringify(project.directories)} project={project} onSaved={changed} />}
+      {open && (
+        <ExportForm key={JSON.stringify(project.directories) + (proposal?.id ?? '')} project={project} job={job}
+          proposal={proposal} onStarted={onStarted} />
+      )}
+      <JobStatus job={job} />
       <ExportList projectId={project.id} version={saved} />
       <FindExports key={project.id} project={project} onFound={changed} />
     </section>
   )
 }
 
-function ExportForm({ project, onSaved }: { project: Project; onSaved: () => void }) {
+// The export under way, or how the last one ended. Shown whether or not the form is open.
+function JobStatus({ job: { job, running, error, cancel } }: { job: Job }) {
+  if (!job && !error) return null
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-panel p-4">
+      {error && <p role="alert" className="break-words text-sm text-danger-soft">{error}</p>}
+      {running && job && (
+        <>
+          <p role="status" className="text-sm text-muted">
+            {job.state === 'cancelling' ? 'Cancelling' : job.phase === 'write' ? 'Writing images' : 'Reading images'}…
+            You can leave this page; the export goes on.
+          </p>
+          <progress aria-label="Export progress" value={job.total ? job.done : undefined} max={job.total || undefined} className="block h-1.5 w-full accent-accent" />
+          <div><button type="button" className={btnSecondary} disabled={job.state === 'cancelling'} onClick={cancel}>Cancel</button></div>
+        </>
+      )}
+      {job?.state === 'completed' && job.result && <ResultReport result={job.result} />}
+      {job?.state === 'cancelled' && <p role="status" className="text-sm text-muted">Export cancelled. Nothing was saved.</p>}
+      {job?.state === 'failed' && <p role="alert" className="break-words text-sm text-danger-soft">{job.error}</p>}
+    </div>
+  )
+}
+
+function ExportForm({ project, job, proposal, onStarted }: {
+  project: Project
+  job: Job
+  proposal?: ExportProposal
+  onStarted?: () => void
+}) {
+  const suggested = proposal?.settings
   const readable = project.directories.filter((entry) => entry.access !== 'write')
   // Directory id to its grant, for reading.
   const [grants, setGrants] = useState<Record<string, string>>({})
@@ -82,16 +111,15 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
   const [checking, setChecking] = useState(false)
   const [recheck, setRecheck] = useState(0)
   const [recipes, setRecipes] = useState<Recipe[]>([])
-  const [recipeId, setRecipeId] = useState('')
-  const [split, setSplit] = useState({ train: 80, val: 20, test: 0 })
-  const [seed, setSeed] = useState(0)
-  const [keepFrames, setKeepFrames] = useState(false)
-  const [skipProblems, setSkipProblems] = useState(false)
+  const [recipeId, setRecipeId] = useState(suggested?.recipe?.id ?? '')
+  // The proposed recipe's version, until the user picks for themselves.
+  const [proposed, setProposed] = useState(suggested?.recipe ?? null)
+  const [split, setSplit] = useState(suggested?.split ?? { train: 80, val: 20, test: 0 })
+  const [seed, setSeed] = useState(suggested?.seed ?? 0)
+  const [keepFrames, setKeepFrames] = useState(suggested?.keepFrames ?? false)
+  const [skipProblems, setSkipProblems] = useState(suggested?.skipProblems ?? false)
   const [error, setError] = useState('')
-  const [running, setRunning] = useState(false)
-  const [progress, setProgress] = useState<DatasetProgress>()
-  const [result, setResult] = useState<DatasetReply>()
-  const job = useRef<AbortController>(undefined)
+  const [format, setFormat] = useState<ExportFormat>(suggested?.format ?? 'yolo-detect')
   const active = useRef(true)
   const held = useRef(new Set<string>())
 
@@ -100,11 +128,28 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     active.current = true
     return () => {
       active.current = false
-      job.current?.abort()
       for (const grant of held.current) release(grant)
       held.current.clear()
     }
   }, [])
+
+  // A proposal is reviewed with the folders that can be read without the picker already ticked.
+  useEffect(() => {
+    if (!proposal) return
+    let current = true
+    void (async () => {
+      const { directories } = await requestProjectImage<{ directories: string[] }>('remembered', { project: project.id })
+      for (const directory of readable.filter((entry) => directories.includes(entry.id))) {
+        const { grant } = await requestProjectImage<{ grant?: string }>('restore', { project: project.id, directory: directory.id }, { method: 'POST' })
+        if (!grant) continue
+        if (!current) return release(grant)
+        held.current.add(grant)
+        setGrants((all) => ({ ...all, [directory.id]: grant }))
+        setIncluded((list) => list.includes(directory.id) ? list : [...list, directory.id])
+      }
+    })().catch(() => { /* Ticking a folder still works, and says what is wrong. */ })
+    return () => { current = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let current = true
@@ -132,23 +177,6 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     return () => controller.abort()
     // Grants are set together with `included`, and confirming the export folder must not check again.
   }, [included, project.id, recheck]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Leaving the page stops the export, so ask first.
-  useEffect(() => {
-    if (!running) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    const warnLink = (event: MouseEvent) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-      const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-      if (link && link.getAttribute('target') !== '_blank' && !window.confirm('Stop the export and leave this page?')) event.preventDefault()
-    }
-    window.addEventListener('beforeunload', warn)
-    document.addEventListener('click', warnLink, true)
-    return () => {
-      window.removeEventListener('beforeunload', warn)
-      document.removeEventListener('click', warnLink, true)
-    }
-  }, [running])
 
   async function confirm(directory: ProjectDirectory) {
     setError('')
@@ -202,31 +230,24 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     : check.problemCount && !skipProblems ? 'Fix the images with problems, or leave them out.'
     : total !== 100 ? `The split adds up to ${total}%. It must be 100%.`
     : !split.train || !split.val ? 'Training and validation both need a share.'
+    : proposed && recipe?.revision !== proposed.revision ? 'The proposed recipe changed or is gone. Choose a recipe, or none.'
     : !destination ? 'Choose where to save the dataset.'
     : ''
 
+  const running = job.running || job.starting
+
   async function start() {
     if (!destination) return
-    const controller = new AbortController()
-    job.current = controller
-    setRunning(true)
-    setProgress(undefined)
-    setResult(undefined)
     setError('')
-    try {
-      const value = await runExport({
-        project: project.id, sources: included.map((directory) => ({ directory, grant: grants[directory] })),
-        destination: { grant: destination.grant },
-        split, seed, keepFrames, skipProblems, recipe: recipe ? { id: recipe.id, revision: recipe.revision } : null,
-      }, controller.signal, (next) => { if (!controller.signal.aborted) setProgress(next) })
-      if (!active.current) return
-      setResult(value)
-      onSaved()
-    } catch (failure) {
-      if (active.current && !controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The export failed.')
-    } finally {
-      if (active.current) setRunning(false)
+    const request: DatasetExportRequest = {
+      project: project.id, sources: included.map((directory) => ({ directory, grant: grants[directory] })),
+      destination: { grant: destination.grant }, format,
+      split, seed, keepFrames, skipProblems, recipe: recipe ? { id: recipe.id, revision: recipe.revision } : null,
+      proposal: proposal?.id,
     }
+    await job.start('jobs', request)
+    // The server cleared the proposal if the export started.
+    if (proposal) onStarted?.()
   }
 
   if (!readable.length) {
@@ -286,9 +307,17 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
         </Group>
 
         <Group title="Preprocessing" hint="Apply a saved recipe to every image, or export the originals.">
-          <select aria-label="Recipe" value={recipe ? recipeId : ''} onChange={(e) => setRecipeId(e.target.value)} className={`${inputField} w-full max-w-sm truncate`}>
+          <select aria-label="Recipe" value={recipe || proposed ? recipeId : ''}
+            onChange={(e) => { setProposed(null); setRecipeId(e.target.value) }} className={`${inputField} w-full max-w-sm truncate`}>
             <option value="">None, export originals</option>
+            {proposed && !recipe && <option value={proposed.id}>Proposed recipe (not available)</option>}
             {recipes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} (version {entry.revision})</option>)}
+          </select>
+        </Group>
+
+        <Group title="Format" hint="Only YOLO datasets can be trained here.">
+          <select aria-label="Format" value={format} onChange={(e) => setFormat(exportFormat.parse(e.target.value))} className={`${inputField} w-full max-w-sm`}>
+            {exportFormat.options.map((value) => <option key={value} value={value}>{FORMAT_LABELS[value]}</option>)}
           </select>
         </Group>
 
@@ -303,21 +332,10 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
       <div className="flex flex-col gap-3 border-t border-line pt-4">
         {choosing && <p role="status" className="text-sm text-muted">Choose the folder in the system picker…</p>}
         {error && <p role="alert" className="break-words text-sm text-danger-soft">{error}</p>}
-        {running ? (
-          <>
-            <p role="status" className="text-sm text-muted">
-              {progress?.phase === 'write' ? 'Writing images' : 'Reading images'}… Keep this page open.
-            </p>
-            <progress aria-label="Export progress" value={progress ? progress.done : undefined} max={progress?.total} className="block h-1.5 w-full accent-accent" />
-            <div><button type="button" className={btnSecondary} onClick={() => job.current?.abort()}>Cancel</button></div>
-          </>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className={btnPrimary} disabled={!!blocked || checking || choosing} onClick={() => void start()}>Export dataset</button>
-            {blocked && <p className="text-sm text-muted">{blocked}</p>}
-          </div>
-        )}
-        {result && !running && <ResultReport result={result} />}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={btnPrimary} disabled={!!blocked || checking || choosing || running} onClick={() => void start()}>Export dataset</button>
+          {blocked && !running && <p className="text-sm text-muted">{blocked}</p>}
+        </div>
       </div>
     </div>
   )
@@ -410,7 +428,7 @@ function ResultReport({ result }: { result: DatasetReply }) {
   ].filter(Boolean)
   return (
     <div role="status" className="space-y-2 rounded-md border border-line bg-field p-3 text-sm">
-      <p className="font-medium">Saved {result.name}</p>
+      <p className="font-medium">Saved {result.name} ({FORMAT_LABELS[result.format ?? 'yolo-detect']})</p>
       <p className="break-all font-mono text-xs text-muted">{result.path}</p>
       <p className="text-muted">{splits.map(({ label, images }) => `${label}: ${count(images, 'image')}`).join(' · ')}</p>
       {notes.length > 0 && <p className="text-muted">{notes.join(' ')}</p>}

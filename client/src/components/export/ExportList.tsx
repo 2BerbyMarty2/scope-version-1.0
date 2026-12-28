@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { SavedExport } from '@scope/shared/datasetSchema'
+import { FORMAT_LABELS, type SavedExport } from '@scope/shared/datasetSchema'
 import { projectRequest } from '../../store/projects'
 import { btnSecondary } from '../../styles'
 import { requestProjectImage } from '../annotate/ProjectImageList'
@@ -46,7 +46,10 @@ export function ExportList({ projectId, version }: { projectId: string; version:
             return (
               <li key={entry.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1 basis-60">
-                  <h3 className="truncate text-sm font-semibold" title={entry.path}>{entry.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate text-sm font-semibold" title={entry.path}>{entry.name}</h3>
+                    <span className="shrink-0 rounded-md border border-line px-1.5 text-xs text-muted">{FORMAT_LABELS[entry.format ?? 'yolo-detect']}</span>
+                  </div>
                   <p className="text-xs text-muted">
                     {new Date(entry.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
                     {' · '}{count(images, 'image')}, {count(boxes, 'box', 'boxes')}
