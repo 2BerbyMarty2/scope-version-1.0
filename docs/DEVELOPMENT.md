@@ -5,7 +5,9 @@
 The baseline used Node.js 24.18.1 and pnpm 10.11.0. [package.json](../client/package.json) pins pnpm. With Corepack available, start at the repository root.
 
 ```sh
-cd client
+cd server
+corepack pnpm install --frozen-lockfile
+cd ../client
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
@@ -17,14 +19,14 @@ In a second terminal, run these checks from `client/`.
 ```sh
 corepack pnpm typecheck
 corepack pnpm build
-corepack pnpm preview
+cd ../server && corepack pnpm start   # after a build: http://localhost:5174/
 ```
 
-The build runs TypeScript checks before writing `dist/`. Preview serves the existing build with the local diagnostics middleware.
+The build runs TypeScript checks before writing `dist/`. `pnpm start` in `server/` serves that build and the API.
 
 ## Project database
 
-Node 24 provides SQLite for the development and preview servers. Project records,
+Node 24 provides SQLite for the server. Project records,
 annotations, preprocessing recipes and the list of exports are stored in the ignored `data/.scope/projects.sqlite` file. Set `SCOPE_PROJECT_DB` to an
 absolute path to use a separate database, such as for a disposable browser test.
 Stop the app before copying the database for a backup. The Projects page can import

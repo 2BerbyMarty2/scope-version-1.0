@@ -3,21 +3,19 @@ import { realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin } from 'vite'
-import { ImageRequestError, projectImages } from '../../server/src/ProjectImages.ts'
-import { projectSummary } from '../../server/src/ProjectSummary.ts'
-import { findExports } from '../../server/src/ExportFinder.ts'
-import { batchPreprocess } from '../../server/src/BatchPreprocess.ts'
-import { datasetExport } from '../../server/src/DatasetExport.ts'
-import { imagePreview } from '../../server/src/ImagePreview.ts'
-import { modelInference } from '../../server/src/ModelInference.ts'
-import { ProjectError, ProjectRepository } from '../../server/src/ProjectRepository.ts'
-import { findExportsRequest } from '../src/data/datasetSchema'
-import type { ImageSource } from '../src/data/annotationSchema'
-import { readJson } from './projects'
-import { isOwnPage, sendJson } from './system-info'
+import { ImageRequestError, projectImages } from '../ProjectImages.ts'
+import { projectSummary } from '../ProjectSummary.ts'
+import { findExports } from '../ExportFinder.ts'
+import { batchPreprocess } from '../BatchPreprocess.ts'
+import { datasetExport } from '../DatasetExport.ts'
+import { imagePreview } from '../ImagePreview.ts'
+import { modelInference } from '../ModelInference.ts'
+import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
+import { findExportsRequest } from '../../../client/src/data/datasetSchema.ts'
+import type { ImageSource } from '../../../client/src/data/annotationSchema.ts'
+import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
-export function projectImageRoutes(projectRoot: string, databasePath: string): Plugin {
+export function projectImageRoutes(projectRoot: string, databasePath: string): Routes {
   const read = projectImages(projectRoot)
   const preview = imagePreview(projectRoot)
   const dataset = datasetExport(projectRoot)
@@ -354,21 +352,28 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
     }
   }
 
+  // Requests still being answered, so closing can wait for them to stop their programs.
+  const working = new Set<Promise<void>>()
+
   function middleware(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (!url.pathname.startsWith('/api/project-images/')) return next()
-    void handle(req, res, url).catch((error: unknown) => {
+    const task = handle(req, res, url).catch((error: unknown) => {
       if (res.destroyed) return
       if (error instanceof ImageRequestError || error instanceof ProjectError) return sendJson(res, error.status, { error: error.message })
       sendJson(res, 500, { error: 'The local image service failed.' })
     })
+    working.add(task)
+    void task.finally(() => working.delete(task))
   }
 
-  const close = () => { repository?.close(); repository = undefined }
-
-  return {
-    name: 'scope-project-images',
-    configureServer(server) { server.middlewares.use(middleware); server.httpServer?.once('close', close) },
-    configurePreviewServer(server) { server.middlewares.use(middleware); server.httpServer?.once('close', close) },
+  // The server drops its connections first, which aborts exports and previews. An open folder
+  // picker can stay for minutes, so the wait has a limit.
+  async function close() {
+    await Promise.race([Promise.all(working), new Promise((done) => setTimeout(done, 3000).unref())])
+    repository?.close()
+    repository = undefined
   }
+
+  return { handler: middleware, close }
 }

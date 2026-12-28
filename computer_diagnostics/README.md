@@ -53,7 +53,7 @@ The Device page shows it as the **Detailed report**. The path a request takes:
 | State (`diagnosticsAllowed`, `diagnosticsPlan`, `diagnostics`, `readingDiagnostics`, `speedNote`) and `useEffective()` | `client/src/store/device.ts` |
 | Fetch and check | `client/src/device/DeviceInspector.ts` (`readDiagnosticsPlan`, `readDiagnostics`, `readModelSpeed`) and `client/src/device/diagnostics.ts` (Zod schemas, one per section) |
 | Which source wins for each figure | `client/src/device/merge.ts` (pure functions; `server/test/merge.test.ts`) |
-| HTTP: `GET /api/diagnostics/plan`, `GET /api/diagnostics?part=quick\|slow`, `GET /api/diagnostics/speed` | `client/vite/system-info.ts` |
+| HTTP: `GET /api/diagnostics/plan`, `GET /api/diagnostics?part=quick\|slow`, `GET /api/diagnostics/speed` | `server/src/routes/system-info.ts` |
 | Runs this module | `server/src/DiagnosticsRunner.ts` (`--plan`; `--only <names> --disk-of <models folder>`; `--only inference_benchmark --inference-benchmark` for the speed test; never `--cameras`, `--private` or `--raw`) |
 
 How it behaves, so a change here keeps it that way:

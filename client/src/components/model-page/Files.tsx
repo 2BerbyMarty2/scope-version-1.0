@@ -16,7 +16,7 @@ export function Files({ model }: { model: Model }) {
     return (
       <p role="status" className="text-sm text-muted">
         Moved to the Trash.{' '}
-        {import.meta.env.DEV ? 'Reload the page if this doesn’t update.' : 'Rebuild and restart S.C.O.P.E. to update the list.'}
+        {import.meta.env.DEV ? 'Reload the page if this doesn’t update.' : 'Reload the page to update the list.'}
       </p>
     )
   }

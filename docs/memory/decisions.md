@@ -8,4 +8,4 @@
 
 ## Pending
 
-Project and annotation storage, browser import and image access are decided and recorded in [the decision record](../DECISIONS.md). Still open are durable folder grants and when the [Fastify server](../plans/08-project-restructure.md) replaces the Vite plugins.
+Project and annotation storage, browser import and image access are decided and recorded in [the decision record](../DECISIONS.md). The Fastify server has replaced the Vite plugins.

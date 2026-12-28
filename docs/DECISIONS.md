@@ -19,6 +19,6 @@ These choices are visible in the current implementation. Their tradeoffs explain
 
 - How should project records move between browsers or machines?
 - Should folder grants outlive the editor, and how are they revoked?
-- When should the [Fastify server](plans/08-project-restructure.md) replace the Vite plugins? Long-running jobs need it.
+- The [Fastify server](plans/08-project-restructure.md) replaced the Vite plugins; the other phases of plan 08 are not scheduled.
 
 Record the chosen approach, date, rationale and migration impact here when a decision is made. The [roadmap](ROADMAP.md) lists proposed sequencing.

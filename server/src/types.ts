@@ -152,3 +152,14 @@ export interface DiagnosticsPlan {
 // The quick sections are read first, so the page has something to show; the slow ones after.
 export type DiagnosticsPart = 'quick' | 'slow'
 
+
+// One folder in models/, as GET /api/model-folders gives it.
+export interface ModelFolder {
+  // The folder's name, which is the model's id.
+  id: string
+  files: { name: string; size: number }[]
+  // The parsed contents of the folder's model.json, or null if it has none.
+  info: unknown
+  // Set when model.json exists but isn't valid JSON.
+  error: string | null
+}

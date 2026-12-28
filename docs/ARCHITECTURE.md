@@ -1,6 +1,6 @@
 # Architecture
 
-S.C.O.P.E. v2 runs locally. [Vite](../client/vite.config.ts) serves the React client and registers custom plugins for project storage, project images, device checks and the model folder scan. The Node modules in [server](../server/README.md) run through Vite. There is no separate Fastify process to start.
+S.C.O.P.E. v2 runs locally. A [Fastify server](../server/src/app.ts) on this computer serves the `/api` routes and the built React client; in development [Vite](../client/vite.config.ts) serves the client and proxies `/api` to it. The Node modules in [server](../server/README.md) run through Vite. There is no separate Fastify process to start.
 
 ## Data paths
 
@@ -25,7 +25,7 @@ The [project repository](../server/src/ProjectRepository.ts) seeds two sample pr
 
 The [settings store](../client/src/store/settings.ts) saves app preferences separately under `scope-settings` and listens for changes from other tabs. Restoring defaults only resets this store.
 
-Directory records hold an ID, path and access mode. The Annotation editor uses the [local image routes](../client/vite/project-images.ts) to confirm a readable directory in the native picker. Those routes hold a temporary grant and call the [Python file manager](../file_manager/README.md) for lists, thumbnails and image bytes. Annotation saves use the confirmed folder, project and image identity to store boxes in SQLite. The server compares the image fingerprint and project annotation revision before committing a save. The Preprocess panel sends its steps to the [preview module](../server/src/ImagePreview.ts), which checks them against the panel’s own definitions and runs the [vision package](../vision/README.md) on the open image. Nothing is written to disk. A newer edit cancels the run before it.
+Directory records hold an ID, path and access mode. The Annotation editor uses the [local image routes](../server/src/routes/project-images.ts) to confirm a readable directory in the native picker. Those routes hold a temporary grant and call the [Python file manager](../file_manager/README.md) for lists, thumbnails and image bytes. Annotation saves use the confirmed folder, project and image identity to store boxes in SQLite. The server compares the image fingerprint and project annotation revision before committing a save. The Preprocess panel sends its steps to the [preview module](../server/src/ImagePreview.ts), which checks them against the panel’s own definitions and runs the [vision package](../vision/README.md) on the open image. Nothing is written to disk. A newer edit cancels the run before it.
 
 | Request | Result |
 | --- | --- |
@@ -49,11 +49,11 @@ Annotations are keyed by project, directory ID, directory path and filename. Lab
 
 ### Models
 
-[The model loader](../client/src/data/models.ts) imports the [catalog](../model-info/README.md) and combines it with metadata from [the Vite plugin](../client/vite/model-folders.ts). A local `models/<id>/model.json` takes precedence for that ID. Zod checks metadata. The presence of a recognized weights file determines download status. The browser receives metadata without bundling the weights.
+[The model loader](../client/src/data/models.ts) imports the [catalog](../model-info/README.md) and combines it with metadata from [`GET /api/model-folders`](../server/src/routes/model-folders.ts). A local `models/<id>/model.json` takes precedence for that ID. Zod checks metadata. The presence of a recognized weights file determines download status. The browser receives metadata without bundling the weights.
 
 ### Device checks
 
-[The local middleware](../client/vite/system-info.ts) handles GET requests during development and preview. A static copy of `dist/` alone cannot provide these endpoints or the project routes above.
+[The local middleware](../server/src/routes/system-info.ts) handles GET requests. A static copy of `dist/` alone cannot provide these endpoints or the project routes above.
 
 | Request | Result |
 | --- | --- |

@@ -9,7 +9,7 @@ import { PencilIcon } from '../icons'
 export function RenameModel({ model }: { model: Model }) {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Set in a built app, which can't read the new name until it is rebuilt.
+  // Set in a built app, which doesn't reload by itself to show the new name.
   const [renamed, setRenamed] = useState('')
 
   return (
@@ -32,7 +32,7 @@ export function RenameModel({ model }: { model: Model }) {
       </Dialog>
       {renamed && (
         <p role="status" className="w-full text-sm text-muted">
-          Renamed to {renamed}. Rebuild and restart S.C.O.P.E. to see it.
+          Renamed to {renamed}. Reload the page to see it.
         </p>
       )}
     </>

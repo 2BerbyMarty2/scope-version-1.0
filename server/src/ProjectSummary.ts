@@ -39,7 +39,7 @@ async function countFolder(db: ProjectRepository, projectId: string, directoryId
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 
-// The same check as the `restore` operation in client/vite/project-images.ts: the saved root and the
+// The same check as the `restore` operation in routes/project-images.ts: the saved root and the
 // assigned path must both still lead there.
 function stillThere({ path, root }: { path: string; root: string }) {
   try {

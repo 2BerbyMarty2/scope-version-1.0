@@ -142,9 +142,9 @@ export function useTransfer(model: Model): Download | undefined {
     if (!download) return undefined
     if (isActive(download)) return download
     if (model.status === 'downloaded') return undefined
-    // In dev the page reloads once the file lands, so a "complete" found after a load with no
-    // weights on disk is left over from a model removed since.
-    if (download.state === 'complete' && import.meta.env.DEV && !s.finished[model.id]) return undefined
+    // The folders are read on each load, so a "complete" found after a load with no weights on
+    // disk is left over from a model removed since.
+    if (download.state === 'complete' && !s.finished[model.id]) return undefined
     return download
   })
 }

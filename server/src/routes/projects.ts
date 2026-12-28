@@ -1,27 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin } from 'vite'
-import { ProjectError, ProjectRepository } from '../../server/src/ProjectRepository.ts'
-import { isOwnPage, sendJson } from './system-info'
+import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
+import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
-export async function readJson(req: IncomingMessage) {
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
-    throw new ProjectError(415, 'Send project data as JSON.')
-  }
-  const chunks: Buffer[] = []
-  let bytes = 0
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    bytes += chunk.length
-    if (bytes > 2_000_000) throw new ProjectError(413, 'The project data is too large.')
-    chunks.push(chunk)
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } catch {
-    throw new ProjectError(400, 'The project data is invalid JSON.')
-  }
-}
-
-export function projectRoutes(databasePath: string, busy?: (projectId: string) => boolean): Plugin {
+export function projectRoutes(databasePath: string, busy?: (projectId: string) => boolean): Routes {
   let repository: ProjectRepository | undefined
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {
@@ -88,15 +69,5 @@ export function projectRoutes(databasePath: string, busy?: (projectId: string) =
     repository = undefined
   }
 
-  return {
-    name: 'scope-project-storage',
-    configureServer(server) {
-      server.middlewares.use(middleware)
-      server.httpServer?.once('close', close)
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(middleware)
-      server.httpServer.once('close', close)
-    },
-  }
+  return { handler: middleware, close }
 }

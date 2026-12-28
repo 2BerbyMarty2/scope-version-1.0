@@ -9,7 +9,9 @@ Smart Custom Object Project Environment is a local workspace for organizing comp
 Use Node.js 24 with Corepack available. From the repository root, run
 
 ```sh
-cd client
+cd server
+corepack pnpm install --frozen-lockfile
+cd ../client
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```

@@ -1,12 +1,10 @@
 import { dirname, join, resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
-import { modelDownloads } from '../../server/src/ModelDownloads.ts'
-import { modelFiles } from '../../server/src/ModelFiles.ts'
-import { ImageRequestError } from '../../server/src/ProjectImages.ts'
-import { ProjectError, ProjectRepository } from '../../server/src/ProjectRepository.ts'
-import { readJson } from './projects'
-import { isOwnPage, sendJson } from './system-info'
+import { modelDownloads } from '../ModelDownloads.ts'
+import { modelFiles } from '../ModelFiles.ts'
+import { ImageRequestError } from '../ProjectImages.ts'
+import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
+import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // Model files. Errors are {error: message} with a 4xx or 5xx status.
 //
@@ -18,7 +16,7 @@ import { isOwnPage, sendJson } from './system-info'
 //   PATCH  /api/models/<id>             {name} -> {id, name}
 //   GET    /api/models/<id>/usage       ModelUsage
 //   DELETE /api/models/<id>             moves models/<id>/ to the Trash -> {}
-export function modelRoutes(projectRoot: string, databasePath: string): Plugin {
+export function modelRoutes(projectRoot: string, databasePath: string): Routes {
   let repository: ProjectRepository | undefined
   const downloads = modelDownloads(projectRoot, { removing: (id) => files.isRemoving(id) })
   const files = modelFiles(resolve(projectRoot), join(dirname(databasePath), 'runs'),
@@ -68,15 +66,15 @@ export function modelRoutes(projectRoot: string, databasePath: string): Plugin {
     })
   }
 
-  function mount(server: ViteDevServer | PreviewServer) {
-    downloads.cleanUp()
-    server.middlewares.use(middleware)
-    server.httpServer?.once('close', () => {
-      downloads.stop()
-      repository?.close()
-      repository = undefined
-    })
+  downloads.cleanUp()
+
+  // Waits for a stopped download to remove its unfinished file.
+  async function close() {
+    downloads.stop()
+    await downloads.idle()
+    repository?.close()
+    repository = undefined
   }
 
-  return { name: 'scope-models', configureServer: mount, configurePreviewServer: mount }
+  return { handler: middleware, close }
 }

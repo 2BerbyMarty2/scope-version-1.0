@@ -1,11 +1,12 @@
-import folders from 'virtual:model-folders'
 import { modelInfoSchema, type Model, type ModelInfo, type ModelState, type ModelSupport } from '../types'
+import { folders } from './modelFolders'
 
 // Where the models come from:
 //
 //  - model-info/*.json is the catalog: one file for every model that can be
 //    downloaded. It is bundled at build time.
-//  - models/<id>/ holds one folder for each model that has been onboarded. A
+//  - models/<id>/ holds one folder for each model that has been onboarded, as the
+//    server lists them when the page loads. A
 //    folder may also carry its own model.json, which is how a model that isn't
 //    in the catalog (like your own fine-tuned one) describes itself; it wins
 //    over the catalog entry.

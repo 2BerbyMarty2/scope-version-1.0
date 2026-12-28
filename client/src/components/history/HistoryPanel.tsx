@@ -168,7 +168,7 @@ function RunCard({ run, now, selectable, checked, blocked, justAdded, onToggle, 
           In the model library as{' '}
           {inLibrary
             ? <Link ref={link} to={`/models/${run.publishedAs}`} className="text-accent-soft underline">{modelName(run.publishedAs)}</Link>
-            : <>{run.publishedAs}. Reload the page to see it; a built app has to be rebuilt first.</>}
+            : <>{run.publishedAs}. Reload the page to see it.</>}
         </p>
       )}
     </li>

@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin } from 'vite'
-import { DiagnosticsRunner } from '../../server/src/DiagnosticsRunner.ts'
-import { SystemInspector } from '../../server/src/SystemInspector.ts'
-import type { DiagnosticsPart } from '../../server/src/types.ts'
+import { DiagnosticsRunner } from '../DiagnosticsRunner.ts'
+import { SystemInspector } from '../SystemInspector.ts'
+import type { DiagnosticsPart } from '../types.ts'
+import { isOwnPage, sendJson, type Routes } from './http.ts'
 
-// Until the Fastify server exists, the dev (and preview) server answers the calls the Device page makes, using
-// the server's SystemInspector (what a browser can't read) and DiagnosticsRunner (the computer_diagnostics
+// The calls the Device page makes, answered with SystemInspector (what a browser can't read) and
+// DiagnosticsRunner (the computer_diagnostics
 // Python module: load, disks, graphics, displays, installed packages and tools, ...):
 //
 //   GET /api/system/plan               what reading would do (the commands), without doing it
@@ -20,23 +20,8 @@ import type { DiagnosticsPart } from '../../server/src/types.ts'
 // report never includes cameras or private details, and the request can't ask for them.) Only requests from
 // this machine's own page are answered: the Host has to be localhost, and a cross-site request (one the browser
 // marks Sec-Fetch-Site: cross-site or same-site) is refused, so another website can't read this.
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 const CACHE_MS = 30_000
 const PARTS: readonly DiagnosticsPart[] = ['quick', 'slow']
-
-export function isOwnPage(req: IncomingMessage): boolean {
-  const host = (req.headers.host ?? '').replace(/:\d+$/, '')
-  if (!LOCAL_HOSTS.has(host)) return false
-  const site = req.headers['sec-fetch-site']
-  return site === undefined || site === 'same-origin' || site === 'none'
-}
-
-export function sendJson(res: ServerResponse, status: number, body: unknown) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(body))
-}
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 
@@ -56,7 +41,7 @@ class Kept<T> {
   }
 }
 
-export function systemInfo(options: { projectRoot: string; modelsDir: string }): Plugin {
+export function systemInfo(options: { projectRoot: string; modelsDir: string }): Routes {
   const inspector = new SystemInspector(options)
   const diagnostics = new DiagnosticsRunner({ projectRoot: options.projectRoot, modelsDir: options.modelsDir })
   // The speed test is never kept (the user asked for a new measurement), but two at once would only slow each other.
@@ -103,13 +88,5 @@ export function systemInfo(options: { projectRoot: string; modelsDir: string }):
     return answer(res, parts[part].get(() => diagnostics.read(part), fresh), 'The diagnostics could not be read.')
   }
 
-  return {
-    name: 'scope-system-info',
-    configureServer(server) {
-      server.middlewares.use(handler)
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(handler)
-    },
-  }
+  return { handler, close() {} }
 }

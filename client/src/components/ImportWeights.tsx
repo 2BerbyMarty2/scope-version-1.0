@@ -89,7 +89,7 @@ function ImportForm({ busy, setBusy, onClose }: { busy: boolean; setBusy: (busy:
           {name.trim()} was imported.{' '}
           {import.meta.env.DEV
             ? 'The page reloads to show it; reload it yourself if it doesn’t.'
-            : 'Rebuild and restart S.C.O.P.E. to see it.'}
+            : 'Reload the page to see it.'}
         </p>
         <div className="flex justify-end">
           <button type="button" onClick={onClose} className={btnSecondary}>

@@ -1,15 +1,13 @@
 import { dirname, join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugin } from 'vite'
-import { ImageRequestError } from '../../server/src/ProjectImages.ts'
-import { ProjectError, ProjectRepository } from '../../server/src/ProjectRepository.ts'
-import { trainingRuns } from '../../server/src/TrainingRuns.ts'
-import { readJson } from './projects'
-import { isOwnPage, sendJson } from './system-info'
+import { ImageRequestError } from '../ProjectImages.ts'
+import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
+import { trainingRuns } from '../TrainingRuns.ts'
+import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // Training runs. Each is a separate process that keeps going when this server stops; its folder
 // sits beside the database, in `runs/`.
-export function trainingRoutes(projectRoot: string, databasePath: string): Plugin & { busy: (projectId: string) => boolean } {
+export function trainingRoutes(projectRoot: string, databasePath: string): Routes & { busy: (projectId: string) => boolean } {
   let repository: ProjectRepository | undefined
   const runs = trainingRuns(projectRoot, join(dirname(databasePath), 'runs'), () => repository ??= new ProjectRepository(databasePath))
 
@@ -48,10 +46,9 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Plugi
   const close = () => { repository?.close(); repository = undefined }
 
   return {
-    name: 'scope-training',
+    handler: middleware,
+    close,
     // Deleting a project while it trains would leave a run that nothing can show or cancel.
     busy: (projectId) => runs.list(projectId).some((run) => ['queued', 'running', 'cancelling'].includes(run.state)),
-    configureServer(server) { server.middlewares.use(middleware); server.httpServer?.once('close', close) },
-    configurePreviewServer(server) { server.middlewares.use(middleware); server.httpServer?.once('close', close) },
   }
 }

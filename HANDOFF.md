@@ -30,7 +30,7 @@ Finish the path from labeled photos to a trained model: try a model on an image,
 
 Done. It follows the preview: [project_predict.py](vision/project_predict.py), [ModelInference.ts](server/src/ModelInference.ts), the `predict` route and [components/suggest](client/src/components/suggest). Weights are found by model id on the server.
 
-The original notes: a Python module that reads the image through `file_manager.project_images`, a runner in `server/src/`, and a route in [project-images.ts](client/vite/project-images.ts). Take the model by its id and find the weights on the server. Never accept a path from the page, because loading a `.pt` file can run code.
+The original notes: a Python module that reads the image through `file_manager.project_images`, a runner in `server/src/`, and a route in [project-images.ts](server/src/routes/project-images.ts). Take the model by its id and find the weights on the server. Never accept a path from the page, because loading a `.pt` file can run code.
 
 ### 2. Train on an exported dataset ([plan 06.1](docs/plans/06-training.md))
 
@@ -38,7 +38,7 @@ The original notes: a Python module that reads the image through `file_manager.p
 - [x] Show the settings, then start only when the user presses Start. One run at a time.
 - [x] Show progress, metrics and logs. Support cancel, and find the run again after a page reload or server restart.
 
-Done, as a separate process: [train_worker.py](vision/train_worker.py), [TrainingRuns.ts](server/src/TrainingRuns.ts), [training.ts](client/vite/training.ts) and [components/training](client/src/components/training). Resume is not built.
+Done, as a separate process: [train_worker.py](vision/train_worker.py), [TrainingRuns.ts](server/src/TrainingRuns.ts), [training.ts](server/src/routes/training.ts) and [components/training](client/src/components/training). Resume is not built.
 
 ### 3. Run history ([plan 06.2](docs/plans/06-training.md))
 
@@ -67,7 +67,8 @@ Done: see [components/annotate](client/src/components/annotate).
 
 - [x] Save graphs and build the Overview dashboard ([plan 07](docs/plans/07-graph-dashboard.md)).
 - [x] Real model downloads ([plan 04.2](docs/plans/04-models.md)).
-- [ ] Move the server out of Vite and regroup folders ([plan 08](docs/plans/08-project-restructure.md)). It touches nearly every file, so do it alone, never beside other work. Its Python step must also include `dataset_export/`.
+- [x] Move the server out of Vite ([plan 08.2](docs/plans/08-project-restructure.md)).
+- [ ] Regroup folders (plan 08, other phases). It touches nearly every file, so do it alone. Its Python step must also include `dataset_export/`.
 
 ## Decisions for the user
 
@@ -92,7 +93,7 @@ Use subagents for the building. The main session plans, owns the shared files, c
 4. Connect the pieces yourself, then run all the checks.
 5. Send a fresh agent the changed files to review for bugs. Don't tell it what you expect. Check its findings before acting on them.
 
-**Only the main session edits these**, because several tasks need them: `server/src/ProjectRepository.ts`, `client/vite/*.ts`, `client/src/pages/project/*.tsx`, `CLAUDE.md`, `HANDOFF.md` and `docs/`.
+**Only the main session edits these**, because several tasks need them: `server/src/ProjectRepository.ts`, `server/src/routes/*.ts`, `client/src/pages/project/*.tsx`, `CLAUDE.md`, `HANDOFF.md` and `docs/`.
 
 **Put this in every subagent's brief**
 
@@ -148,8 +149,8 @@ The native picker can't be clicked by an agent, so use a stand-in Python and a t
    cd "$R" && exec "$R/.venv/bin/python" "$@"
    ```
 
-2. Create `$T/ui.config.mts` that loads `$R/client/vite.config`, removes the plugins named `scope-project-images` and `scope-project-storage`, and adds `projectImageRoutes('$T/root', '$T/ui.sqlite')` and `projectRoutes('$T/ui.sqlite')`. Set `root` to `$R/client`, a `cacheDir` in `$T`, port 5197 and `strictPort`.
-3. From `client/`, run `node_modules/.bin/vite --config $T/ui.config.mts`. Use resolved paths (`/private/tmp`, not `/tmp`), or the folder check refuses them.
+2. In `$T/root`, make copies of `models/` and links to `model-info/`, the Python packages and `client/dist`. Nothing under it may point at the real `models/` or `data/`.
+3. After `corepack pnpm build` in `client/`, run `SCOPE_ROOT=$T/root SCOPE_PROJECT_DB=$T/ui.sqlite SCOPE_PORT=5197 node server/src/index.ts`. Use resolved paths (`/private/tmp`, not `/tmp`), or the folder check refuses them.
 4. Stop the server and close the tab afterwards.
 
 Write real paths in place of `$R` and `$T` in both files.

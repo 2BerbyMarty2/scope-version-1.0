@@ -104,13 +104,7 @@ scope/
 
 ### 08.2 · Extract standalone Fastify server
 
-- [ ] Create `apps/server` with its own `package.json` and `tsconfig.json` (Fastify + TypeScript).
-- [ ] Move `server/src/` and `server/test/` into `apps/server/`. Move `merge.test.ts` to the web app, since it tests `client/src/device/merge.ts`. Its last group runs the real Python report, so give it a recorded report or keep that group in the server’s contract test.
-- [ ] Port the Vite middleware (`projects.ts`, `project-images.ts`, `system-info.ts`, `model-folders.ts`) into Fastify modules (`projects`, `images`, `annotations`, `models`, `device`) behind a single `localOnly.ts` plugin and a single shared SQLite repository.
-- [ ] Replace `virtual:model-folders` and direct `model-info/` bundling with `GET /api/models`.
-- [ ] Keep the `SCOPE_PROJECT_DB` override, and keep the database files out of anything the web server can serve.
-- [ ] Simplify `vite.config.ts` to React, Tailwind, and an `/api` proxy to Fastify. Add root `pnpm dev` to run web and server together, and configure Fastify to serve `apps/web/dist` in production.
-- [ ] Verify all existing endpoints, localhost origin rejections (403), SQLite persistence, and Device diagnostics consent flows.
+Done in place on 2026-12-28: the server is in `server/`, not `apps/server`; handlers moved unchanged into `server/src/routes/`; folders come from `GET /api/model-folders`; the catalog is still bundled; `corepack pnpm dev` runs from `client/`. A root workspace, one shared database handle and a single local-only plugin are left for 08.1 and later.
 
 ### 08.3 · Feature-slice the frontend
 

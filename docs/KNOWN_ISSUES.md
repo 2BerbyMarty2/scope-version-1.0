@@ -23,7 +23,7 @@
 - Removing the last box, by deleting or undoing, is saved only after you choose "Mark as reviewed (empty)". Until then the saved image keeps that box.
 - Undo does not cover adding or renaming a class.
 - A model added from History can't be renamed or deleted in the app. Delete its folder in `models/` by hand.
-- In a built app (`vite preview`), a model added from History appears only after a rebuild.
+- In a built app, a model added from History appears after a reload.
 - Deleting a project leaves its run folders in `data/.scope/runs`. No screen deletes old runs, and each keeps a copy of its base weights.
 - If CUDA runs out of memory in the first epoch, Ultralytics lowers the batch size by itself. The page still shows the size you asked for; the log says what was used.
 - Just after the computer wakes, a running run can show as interrupted. Switch away from the page and back to read it again.

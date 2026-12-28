@@ -78,7 +78,7 @@ export function ModelAction({ model, detailed = false }: { model: Model; detaile
       <p role="status" className="text-right text-xs text-accent-soft">
         {import.meta.env.DEV
           ? 'Downloaded. Reload the page if this doesn’t update.'
-          : 'Downloaded. Rebuild and restart S.C.O.P.E. to see it.'}
+          : 'Downloaded. Reload the page to see it.'}
       </p>
     )
   }
