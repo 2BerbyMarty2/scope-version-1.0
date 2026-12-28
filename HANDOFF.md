@@ -16,7 +16,7 @@ Finish the path from labeled photos to a trained model: try a model on an image,
 
 ## Before you start
 
-1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is commit `5f96cd8`. Task 2 is on top, not committed; ask the user before committing. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
+1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is commit `5f96cd8`. Task 2 is `09ca5d0`. Task 3 is on top, not committed; ask the user before committing. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
 2. **The user's own app may be running on port 5173 with their real database** (`data/.scope/projects.sqlite`). It restarts when server files change, so a half-written migration would run on real data. Ask the user to stop it before you change the tables. Use a separate database and port for your own checks (see [Testing in the browser](#testing-in-the-browser)).
 3. Read [CLAUDE.md](CLAUDE.md), then only the plan for the task at hand.
 
@@ -40,13 +40,13 @@ The original notes: a Python module that reads the image through `file_manager.p
 
 Done, as a separate process: [train_worker.py](vision/train_worker.py), [TrainingRuns.ts](server/src/TrainingRuns.ts), [training.ts](client/vite/training.ts) and [components/training](client/src/components/training). Resume is not built.
 
-For task 3: run folders are `data/.scope/runs/<id>/` (`status.json`, `train/weights/best.pt`, `manifest.json`), and `runs.list(projectId)` already returns state and metrics per epoch. Cancelled runs can have a `best.pt` too.
-
 ### 3. Run history ([plan 06.2](docs/plans/06-training.md))
 
-- [ ] Fill the History tab: status, duration, dataset version, metrics.
-- [ ] Add finished weights to the model library as a trained model (`models/<id>/model.json` with `kind: "trained"` and `basedOn`).
-- [ ] Compare runs that used the same dataset.
+- [x] Fill the History tab: status, duration, dataset version, metrics.
+- [x] Add finished weights to the model library as a trained model (`models/<id>/model.json` with `kind: "trained"` and `basedOn`).
+- [x] Compare runs that used the same dataset.
+
+Done: [components/history](client/src/components/history) and `publish` in [TrainingRuns.ts](server/src/TrainingRuns.ts). A published model is `models/<id>/` with the run id in its `model.json`.
 
 ### 4. Annotation editor ([plan 02](docs/plans/02-annotation.md))
 
@@ -71,7 +71,7 @@ Independent of tasks 1 to 3, except that task 1 also edits `AnnotationTab.tsx`.
 
 ## Decisions for the user
 
-- Whether to keep `models/yolo11n/yolo11n.pt` (5.4 MB, downloaded 2026-12-28 from the Ultralytics v8.3.0 release) in git.
+- Whether weights in `models/` should stay in git. Each published run adds one.
 
 ## Working with subagents
 
@@ -133,7 +133,7 @@ node --test server/test/*.test.ts
 for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
 ```
 
-On 2026-12-28 these passed: 96 server tests, 139 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
+On 2026-12-28 these passed: 101 server tests, 139 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
 
 ### Testing in the browser
 

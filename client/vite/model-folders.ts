@@ -51,6 +51,8 @@ export function modelFolders(modelsDir: string): Plugin {
       const refresh = (file: string) => {
         const resolved = path.resolve(file)
         if (resolved !== modelsDir && !resolved.startsWith(modelsDir + path.sep)) return
+        // Hidden names are work in progress, such as a model being published.
+        if (path.relative(modelsDir, resolved).split(path.sep).some((part) => part.startsWith('.'))) return
         const mod = server.moduleGraph.getModuleById(RESOLVED_ID)
         if (mod) server.moduleGraph.invalidateModule(mod)
         server.ws.send({ type: 'full-reload' })

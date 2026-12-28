@@ -8,13 +8,15 @@ interface DialogProps {
   title: string
   children: ReactNode
   size?: 'md' | 'lg' | 'xl'
+  // Set while something is in flight that the dialog has to stay open for.
+  locked?: boolean
 }
 
 // A modal built on the native <dialog> element: it traps focus, closes on
 // Escape, and dims the page behind it. Children are only mounted while open,
 // so forms inside start fresh each time. Clicking the dimmed backdrop closes it,
 // except when that click was only dismissing a menu (popover) that was open.
-export function Dialog({ open, onClose, title, children, size = 'md' }: DialogProps) {
+export function Dialog({ open, onClose, title, children, size = 'md', locked = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   // Whether a menu was open when the press began; the browser closes it before the click arrives.
   const menuOpenOnPress = useRef(false)
@@ -30,6 +32,9 @@ export function Dialog({ open, onClose, title, children, size = 'md' }: DialogPr
     <dialog
       ref={ref}
       onClose={onClose}
+      onCancel={(e) => { if (locked) e.preventDefault() }}
+      // A browser lets a second Escape through anyway, so open it again.
+      onKeyDown={(e) => { if (locked && e.key === 'Escape') e.preventDefault() }}
       onPointerDown={() => {
         menuOpenOnPress.current = document.querySelector(':popover-open') !== null
       }}

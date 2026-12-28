@@ -17,7 +17,7 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Plugi
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to train models.')
     if (req.method !== 'GET' && req.headers.origin !== `http://${req.headers.host}` &&
       req.headers.origin !== `https://${req.headers.host}`) {
-      throw new ImageRequestError(403, 'Start and cancel training from the app.')
+      throw new ImageRequestError(403, 'Make training changes from the app.')
     }
     const project = url.searchParams.get('project') ?? ''
     const [id, action] = url.pathname.slice('/api/training/runs/'.length).split('/').map(decodeURIComponent)
@@ -28,6 +28,8 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Plugi
       return sendJson(res, 200, runs.get(project, id))
     } else if (action === 'cancel' && req.method === 'POST') {
       return sendJson(res, 200, runs.cancel(project, id))
+    } else if (action === 'publish' && req.method === 'POST') {
+      return sendJson(res, 200, runs.publish(project, id, await readJson(req)))
     }
     throw new ImageRequestError(405, 'This training operation is unavailable.')
   }

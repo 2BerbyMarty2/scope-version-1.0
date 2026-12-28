@@ -94,7 +94,7 @@ const topics: Topic[] = [
       ['Choose the settings', 'Open Training, pick the export and a base model, and set epochs, image size and batch. Choose Review, check the settings and choose Start training.'],
       ['Follow the run', 'The page shows progress, losses, accuracy and the log. Training keeps running if you close the page or the app. Cancel run stops it and keeps the checkpoints saved so far.'],
     ],
-    note: 'One run can train at a time. A run that was cut off cannot be resumed. Runs are kept in data/.scope/runs; trained weights are not yet added to the model library.',
+    note: 'One run can train at a time. A run that was cut off cannot be resumed. Open History to compare runs that used the same export, and to add a completed run’s best weights to the model library.',
     action: 'Open Training', path: '/training', project: true,
   },
   {

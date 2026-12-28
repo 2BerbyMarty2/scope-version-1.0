@@ -13,6 +13,9 @@ export const trainingRequest = z.object({
 
 export type TrainingRequest = z.infer<typeof trainingRequest>
 
+// Adding a finished run's weights to the model library. The name also gives the model its id.
+export const publishRequest = z.object({ name: z.string().trim().min(1).max(60) }).strict()
+
 // What the database keeps about a run. It never changes; progress is in the run's own folder.
 export const runRecordSchema = trainingRequest.extend({
   id: z.string(),
@@ -33,6 +36,15 @@ export const epochMetricsSchema = z.object({
 })
 
 export type EpochMetrics = z.infer<typeof epochMetricsSchema>
+
+// The epoch with the highest mAP50-95, or nothing when no epoch reported one.
+export function bestEpoch(metrics: readonly EpochMetrics[]): EpochMetrics | undefined {
+  let best: EpochMetrics | undefined
+  for (const entry of metrics) {
+    if (entry.map5095 !== null && (!best || entry.map5095 >= best.map5095!)) best = entry
+  }
+  return best
+}
 
 // status.json, written by the Python worker.
 export const workerStatusSchema = z.object({
@@ -60,6 +72,8 @@ export interface Run extends Omit<RunRecord, 'device'>, Omit<WorkerStatus, 'stat
   requestedDevice: TrainingRequest['device']
   state: RunState
   startedAt: string | null
+  // The id of the models/ folder made from this run, if there is one.
+  publishedAs: string | null
 }
 
 export interface RunDetail extends Run {

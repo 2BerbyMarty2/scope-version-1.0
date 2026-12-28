@@ -1,5 +1,6 @@
-import { TabPlaceholder } from '../../components/TabPlaceholder'
+import { HistoryPanel } from '../../components/history/HistoryPanel'
+import { useProject } from './useProject'
 
 export function HistoryTab() {
-  return <TabPlaceholder title="History" description="This project's history will go here." />
+  return <HistoryPanel project={useProject()} />
 }

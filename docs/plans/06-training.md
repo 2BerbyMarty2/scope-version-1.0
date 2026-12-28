@@ -13,9 +13,11 @@ Done 2026-12-28, except resume: a stopped run can only be started again. Device 
 
 ## 06.2 · Review and reuse results
 
-- [ ] Populate History with run status, duration and dataset version. Show loss, precision, recall and mAP when reported. Represent missing values explicitly.
-- [ ] Register successful weights and metadata through the model library. Keep the base model intact. Retry registration independently if publishing fails.
-- [ ] Compare runs on matching tasks, evaluation sets and metrics. Flag differences before displaying side-by-side results.
+- [x] Populate History with run status, duration and dataset version. Show loss, precision, recall and mAP when reported. Represent missing values explicitly.
+- [x] Register successful weights and metadata through the model library. Keep the base model intact. Retry registration independently if publishing fails.
+- [x] Compare runs on matching tasks, evaluation sets and metrics. Flag differences before displaying side-by-side results.
+
+Done 2026-12-28. Publishing is in `TrainingRuns.publish`; only completed runs can be added. Only runs on the same dataset export can be compared.
 
 ## Acceptance
 

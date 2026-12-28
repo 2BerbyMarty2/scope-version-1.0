@@ -1,10 +1,13 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync,
+  realpathSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs'
 import { copyFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import {
-  trainingRequest, workerStatusSchema,
+  bestEpoch, publishRequest, trainingRequest, workerStatusSchema,
   type Run, type RunDetail, type RunRecord, type RunState, type WorkerStatus,
 } from '../../client/src/data/trainingSchema.ts'
 import { findWeights, modelType } from './ModelInference.ts'
@@ -50,7 +53,17 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
   const root = path.resolve(projectRoot)
   const runs = path.resolve(runsDir)
 
-  const view = (record: RunRecord): Run => {
+  const modelsDir = path.join(root, 'models')
+
+  // Which run each model folder was made from, by the `runId` in its model.json.
+  const published = (): Map<string, string> => new Map(entries(modelsDir)
+    .filter((name) => !name.startsWith('.'))
+    .flatMap((name): [string, string][] => {
+      const runId = readJsonFile(path.join(modelsDir, name, 'model.json'))?.runId
+      return typeof runId === 'string' ? [[runId, name]] : []
+    }))
+
+  const view = (record: RunRecord, models = published()): Run => {
     const { state, status, error } = inspect(path.join(runs, record.id))
     return {
       ...record,
@@ -65,6 +78,7 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
       error,
       versions: status?.versions ?? {},
       best: status?.best ?? null,
+      publishedAs: models.get(record.id) ?? null,
     }
   }
 
@@ -95,7 +109,10 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
   }
 
   return {
-    list: (projectId: string): Run[] => repository().runs(projectId).map(view),
+    list(projectId: string): Run[] {
+      const models = published()
+      return repository().runs(projectId).map((record) => view(record, models))
+    },
 
     get(projectId: string, id: string): RunDetail {
       const record = find(projectId, id)
@@ -160,6 +177,61 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
       }
     },
 
+    // Adds a completed run's best weights to models/ and assigns the new model to the project.
+    // All of it is synchronous: nothing else runs in between, so two requests can't take the same
+    // name, and the dev server sees the models folder change only after the work is done.
+    publish(projectId: string, id: string, input: unknown): Run {
+      const parsed = publishRequest.safeParse(input)
+      if (!parsed.success) throw new ImageRequestError(400, 'Give the model a name of up to 60 characters.')
+      const { name } = parsed.data
+      const record = find(projectId, id)
+      const folder = path.join(runs, record.id)
+
+      const existing = published().get(record.id)
+      if (existing) throw new ImageRequestError(409, `This run is already in the model library, as "${existing}".`)
+      const { state, status } = inspect(folder)
+      if (state !== 'completed') throw new ImageRequestError(409, 'Only a completed run can be added to the model library.')
+      const weights = status?.best ? fileInside(folder, status.best) : undefined
+      if (!weights) throw new ImageRequestError(409, 'The best weights of this run are missing.')
+
+      const modelId = slug(name)
+      if (!modelId) throw new ImageRequestError(400, 'Use at least one English letter (a to z) or number in the name.')
+      if (takenIds(root).has(modelId)) {
+        throw new ImageRequestError(409, `A model with the id "${modelId}" already exists. Choose another name.`)
+      }
+      const base = baseModel(root, record.modelId)
+      if (!base) {
+        throw new ImageRequestError(409, 'The model this run was trained from is no longer available, so the new model can\'t be described.')
+      }
+      const manifest = readDataset(path.join(folder, 'manifest.json'))
+      if (!manifest) throw new ImageRequestError(409, 'The list of this run\'s dataset images and classes can\'t be read.')
+
+      // Hidden, so the app's scan skips it until it is complete.
+      const staging = mkdtempSync(path.join(modelsDir, '.publish-'))
+      const target = path.join(modelsDir, modelId)
+      try {
+        const file = path.join(staging, `${modelId}.pt`)
+        copyFileSync(weights, file, constants.COPYFILE_FICLONE)
+        const info = describe({ record, status: status!, modelId, name, base, manifest, bytes: statSync(file).size })
+        writeFileSync(path.join(staging, 'model.json'), JSON.stringify(info, null, 2) + '\n')
+        chmodSync(staging, 0o755)
+        renameSync(staging, target)
+        try {
+          const project = repository().list().find((entry) => entry.id === projectId)!
+          repository().update(projectId, { modelIds: [...new Set([...project.modelIds, modelId])] })
+        } catch (error) {
+          rmSync(target, { recursive: true, force: true })
+          throw error
+        }
+      } catch (error) {
+        console.error('A model could not be added from a training run', error)
+        throw new ImageRequestError(500, 'The model could not be added to the library.')
+      } finally {
+        rmSync(staging, { recursive: true, force: true })
+      }
+      return view(record)
+    },
+
     cancel(projectId: string, id: string): Run {
       const record = find(projectId, id)
       const folder = path.join(runs, record.id)
@@ -174,6 +246,101 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
       }
       return view(record)
     },
+  }
+}
+
+function readJsonFile(file: string): Record<string, any> | undefined {
+  try {
+    const value = JSON.parse(readFileSync(file, 'utf8'))
+    return value && typeof value === 'object' ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// The real path of a non-empty .pt file that stays inside `folder`.
+function fileInside(folder: string, relative: string): string | undefined {
+  try {
+    const real = realpathSync(path.resolve(folder, relative))
+    const inside = path.relative(realpathSync(folder), real)
+    if (!inside || inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) return undefined
+    const stats = statSync(real)
+    return stats.isFile() && stats.size > 0 && real.toLowerCase().endsWith('.pt') ? real : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// A model id that predictionRequest accepts and that works as a folder name. Empty when nothing is left.
+const slug = (name: string) => name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+  .replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+/, '').slice(0, 80).replace(/[._-]+$/, '')
+
+// Every id in models/ and the catalog, in lower case: some disks ignore case.
+function takenIds(root: string): Set<string> {
+  const ids = entries(path.join(root, 'models'))
+  for (const file of entries(path.join(root, 'model-info'))) {
+    if (!file.endsWith('.json')) continue
+    ids.push(file.slice(0, -'.json'.length))
+    const id = readJsonFile(path.join(root, 'model-info', file))?.id
+    if (typeof id === 'string') ids.push(id)
+  }
+  return new Set(ids.map((id) => id.toLowerCase()))
+}
+
+// What the base says about itself: its own model.json wins over the catalog, as in the app.
+const baseModel = (root: string, id: string) =>
+  readJsonFile(path.join(root, 'models', id, 'model.json')) ?? readJsonFile(path.join(root, 'model-info', `${id}.json`))
+
+// The classes and image counts of the export, from the copy of its manifest in the run folder.
+function readDataset(file: string): { classes: string[]; train: number; val: number } | undefined {
+  const manifest = readJsonFile(file)
+  if (!Array.isArray(manifest?.classes) || !Array.isArray(manifest.images)) return undefined
+  const classes = manifest.classes.map((entry: any) => entry?.name)
+  if (!classes.length || !classes.every((entry: unknown) => typeof entry === 'string')) return undefined
+  const count = (split: string) => manifest.images.filter((image: any) => image?.split === split).length
+  return { classes, train: count('train'), val: count('val') }
+}
+
+// The new model's model.json (modelInfoSchema). It has no support block, so it inherits the base's.
+function describe({ record, status, modelId, name, base, manifest, bytes }: {
+  record: RunRecord; status: WorkerStatus; modelId: string; name: string
+  base: Record<string, any>; manifest: { classes: string[]; train: number; val: number }; bytes: number
+}) {
+  const text = (value: unknown) => typeof value === 'string' && value ? value : 'Unknown'
+  const baseName = typeof base.name === 'string' ? base.name : record.modelId
+  const architecture = text(base.details?.architecture)
+  const trainedAt = (status.finishedAt ?? status.updatedAt).slice(0, 10)
+  const map = bestEpoch(status.metrics)?.map5095
+  return {
+    schemaVersion: 1,
+    order: 1,
+    id: modelId,
+    name,
+    type: 'detection',
+    kind: 'trained',
+    basedOn: record.modelId,
+    description: `Fine-tuned from ${baseName}`,
+    size: `${(bytes / (1024 * 1024)).toFixed(1)} MB`,
+    ...(typeof base.family === 'string' ? { family: base.family } : {}),
+    details: {
+      summary: `Your detector, trained from ${baseName} on the dataset ${record.datasetName}.`,
+      architecture: architecture === 'Unknown' || architecture.includes('fine-tuned') ? architecture : `${architecture}, fine-tuned`,
+      parameters: text(base.details?.parameters),
+      inputSize: `${record.imageSize} × ${record.imageSize}`,
+      format: '.pt (PyTorch)',
+      classes: manifest.classes.join(', '),
+      license: text(base.details?.license),
+      source: 'Trained in this app',
+      // As a percentage, like the catalog's figures.
+      ...(typeof map === 'number' ? { metric: { label: 'mAP50-95 (your validation set)', value: (map * 100).toFixed(1) } } : {}),
+    },
+    origin: {
+      year: Number(trainedAt.slice(0, 4)),
+      authors: `Trained by you from ${baseName}`,
+      trainedOn: `Your dataset ${record.datasetName} (${manifest.train} training and ${manifest.val} validation images)`,
+      trainedAt,
+    },
+    runId: record.id,
   }
 }
 
