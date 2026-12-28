@@ -1,6 +1,6 @@
 # 08 · Project restructure
 
-Rewritten 2026-12-28. 08.2 (the standalone server) is built. The rest is three small steps, not started: one install from the root, a `shared/` folder for the contracts, and the loose components sorted into folders. `client/`, `server/`, the Python packages, `model-info/` and `models/` stay where they are.
+Rewritten 2026-12-28. All of it is built: 08.2 (the standalone server) first, then three small steps on 2026-12-28: one install from the root, a `shared/` folder for the contracts, and the loose components sorted into folders. `client/`, `server/`, the Python packages, `model-info/` and `models/` stay where they are.
 
 The three steps were tried in order on a scratch copy of the repository, without `models/` or `data/`. After each one the type check, the build and all 183 server tests passed.
 
@@ -199,4 +199,4 @@ In return the root has three fewer folders. If it is wanted anyway, do it alone 
 
 **08.2 · Standalone server** (2026-12-28), in place in `server/`. The handlers moved unchanged from Vite plugins into `server/src/routes/`, model folders come from `GET /api/model-folders`, and the catalog is still bundled into the app.
 
-When the last step is done, also update [Architecture](../ARCHITECTURE.md), [Decisions](../DECISIONS.md) (its open question about this plan), the [roadmap](../ROADMAP.md), the [plan list](README.md) and the [handoff](../memory/MEMORY.md).
+The last step also updated [Architecture](../ARCHITECTURE.md), [Decisions](../DECISIONS.md) (its open question about this plan), the [roadmap](../ROADMAP.md), the [plan list](README.md) and the [handoff](../memory/MEMORY.md).

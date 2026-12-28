@@ -2,6 +2,8 @@
 
 S.C.O.P.E. v2 runs locally. A [Fastify server](../server/src/app.ts) on this computer serves the `/api` routes and the built React client; in development [Vite](../client/vite.config.ts) serves the client and proxies `/api` to it. The server is its own process (see [server](../server/README.md)); `pnpm dev` starts it together with Vite.
 
+The request, reply and saved-file shapes both sides use live in `shared/src/`, the `@scope/shared` package. `client/src` and `server/src` import from it and never from each other. It holds no React, browser or Node code. One `corepack pnpm install` in the root covers all three.
+
 ## Agent access
 
 An agent app starts [the MCP program](../server/src/mcp/index.ts) over stdio. It calls the running server's read-only `/api/agent/*` routes with a key, and the server decides whether access is on and what is sent. Access is set in the app under Settings, and kept by the server, not the browser. See [server/README.md](../server/README.md#agent-access).
@@ -14,8 +16,8 @@ React routes
   ├─ Annotation → component draft → local API → SQLite
   │                                          └─ ProjectImages → file_manager → image folders
   ├─ Preprocess → steps in component state (saved as recipes in SQLite) → local API → ImagePreview → vision
-  ├─ Graph → component state
-  ├─ Models ← catalog JSON + Vite model folder scan
+  ├─ Graph → component draft → local API → SQLite
+  ├─ Models ← catalog JSON + local API model folder scan
   └─ Device ← browser readings + local HTTP requests
                                   ├─ SystemInspector → OS tools
                                   └─ DiagnosticsRunner → computer_diagnostics

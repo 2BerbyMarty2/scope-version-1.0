@@ -9,6 +9,7 @@ This baseline describes the working tree reviewed on 2026-12-28. It does not ass
 - The Device page combines browser readings, Node system inspection and Python diagnostics.
 - The annotation editor opens real project images and autosaves classes and boxes, with draft recovery and folder review progress. Preprocessing steps run through Python and show the real result on project images, and can be saved as named recipes. Boxes follow crops, flips, resizes and rotations.
 - Project Overview exports reviewed images and boxes as a versioned YOLO dataset, with a repeatable split and an optional recipe. Earlier exports are listed there. The graph editor supports temporary flows.
+- One `corepack pnpm install` in the root now covers the client, the server and the new `shared/` package with their common contracts. Run it once after updating.
 - Added an in-app Guide and app Settings.
 - Python modules provide image processing and directory operations. The editor uses the directory module to read images.
 - Added a [documentation index](README.md), [project memory](docs/memory/MEMORY.md) and [phased plans](docs/plans/README.md).

@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "node client/scripts/dev.mjs",
     "demo": "node client/scripts/demo.mjs",
-    "build": "pnpm --filter scope-client build",
-    "typecheck": "pnpm --filter scope-client typecheck",
+    "build": "corepack pnpm --filter scope-client build",
+    "typecheck": "corepack pnpm --filter scope-client typecheck",
     "start": "node server/src/index.ts",
     "test": "node --test server/test/*.test.ts"
   }

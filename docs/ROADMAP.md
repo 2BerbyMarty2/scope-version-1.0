@@ -20,9 +20,9 @@ Use [model management](plans/04-models.md) to verify one detector on a real pict
 
 [Persist graphs and complete the dashboard](plans/07-graph-dashboard.md). Project storage now exists, so graph storage can begin at any time. Run comparisons require saved history.
 
-## Alongside · Move the backend out of Vite
+## Alongside · Restructure the project
 
-The [project restructure](plans/08-project-restructure.md) adds a standalone server and shared schemas. Its first two parts are best done before model downloads and training, which are long-running jobs. The [handoff](../HANDOFF.md) suggests a way to train without waiting for it.
+**Built.** The [project restructure](plans/08-project-restructure.md) added a standalone server, one install from the root and shared contracts, and sorted the client's components into folders.
 
 ## Later · Connect an agent
 

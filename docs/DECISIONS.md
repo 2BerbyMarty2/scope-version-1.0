@@ -14,11 +14,11 @@ These choices are visible in the current implementation. Their tradeoffs explain
 | Keep catalog facts separate from model weights | Users can inspect a model before obtaining its weights. | The loader must reconcile catalog entries, local metadata and files. |
 | Assign multiple models and directories to a project | One workspace can hold several workflows. | Tools must filter directories by access mode and check model support separately. |
 | Run Python diagnostics through a Node adapter | The Device page can use OS and Python information unavailable in a browser. | The report format is a contract shared with the client. Keep the contract tests current. |
+| One pnpm workspace with the contracts in `shared/` (2026-12-28, [plan 08](plans/08-project-restructure.md)) | One install and one lockfile. Neither side imports the other's source. | Install from the root. The old plan's `apps/`, `features/` and `python/` moves were dropped, because they would break agent setups and demos for little gain. No data was migrated. |
 
 ## Decisions still open
 
 - How should project records move between browsers or machines?
 - Should folder grants outlive the editor, and how are they revoked?
-- The [Fastify server](plans/08-project-restructure.md) replaced the Vite plugins; the other phases of plan 08 are not scheduled.
 
 Record the chosen approach, date, rationale and migration impact here when a decision is made. The [roadmap](ROADMAP.md) lists proposed sequencing.

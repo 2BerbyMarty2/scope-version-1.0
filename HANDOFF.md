@@ -68,7 +68,7 @@ Done: see [components/annotate](client/src/components/annotate).
 - [x] Save graphs and build the Overview dashboard ([plan 07](docs/plans/07-graph-dashboard.md)).
 - [x] Real model downloads ([plan 04.2](docs/plans/04-models.md)).
 - [x] Move the server out of Vite ([plan 08.2](docs/plans/08-project-restructure.md)).
-- [ ] Regroup folders (plan 08, other phases). It touches nearly every file, so do it alone. Its Python step must also include `dataset_export/`.
+- [x] One install from the root, `shared/` for the contracts, and the loose components in folders ([plan 08](docs/plans/08-project-restructure.md), steps 1 to 3). The Python packages stay in the root.
 
 ### 7. Agent access, read-only part ([plan 09.1 and 09.2](docs/plans/09-agent-access.md))
 
@@ -76,9 +76,9 @@ Done: see [components/annotate](client/src/components/annotate).
 - [x] 09.2: the MCP program in `server/src/mcp/` with six read tools, tested by starting the real program.
 - [x] 09.3: the Agent access section in Settings and the Connect an agent topic.
 
-Built on 2026-12-28, not committed. Decided: stdio, always through the running server, own key and routes, off by default. Ruled out: opening SQLite from the MCP program, faking the page's `Origin`, a "confirm" argument, and relying on MCP elicitation. Settings and the Guide topic (09.3) are built too: access is turned on in Settings, which shows the setup text. Training tools (09.4) come later; "Look and train" is not offered until then. No table changes. Not tried from Claude Code or Claude Desktop, only with the SDK's client. Log redaction is best effort: ordinary replies hold no paths, but the log tail is a training library's free text.
+Built on 2026-12-28 (`539a628`). Decided: stdio, always through the running server, own key and routes, off by default. Ruled out: opening SQLite from the MCP program, faking the page's `Origin`, a "confirm" argument, and relying on MCP elicitation. Settings and the Guide topic (09.3) are built too: access is turned on in Settings, which shows the setup text. Training tools (09.4) come later; "Look and train" is not offered until then. No table changes. Not tried from Claude Code or Claude Desktop, only with the SDK's client. Log redaction is best effort: ordinary replies hold no paths, but the log tail is a training library's free text.
 
-Test on demo data ([DEVELOPMENT.md](docs/DEVELOPMENT.md#demo-data)): `createDemo(folder)` in [demo-data.ts](server/scripts/demo-data.ts) makes a separate root anywhere. The demo command, plan 09 and their docs are not committed yet.
+Test on demo data ([DEVELOPMENT.md](docs/DEVELOPMENT.md#demo-data)): `createDemo(folder)` in [demo-data.ts](server/scripts/demo-data.ts) makes a separate root anywhere.
 
 ## Decisions for the user
 
@@ -149,7 +149,7 @@ corepack pnpm test
 for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
 ```
 
-On 2026-12-28 these passed: 135 server tests, 146 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
+On 2026-12-28, after plan 08, these passed: 183 server tests, 146 for `vision`, 78 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
 
 ### Testing in the browser
 

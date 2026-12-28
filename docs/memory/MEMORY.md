@@ -36,7 +36,7 @@ Annotation shows folder review progress and can navigate across thumbnail pages.
 Graph flows are saved per project, and Overview has a dashboard. The [nine plans](../plans/README.md)
 cover the workflow through training and run comparison, plus a project restructure and agent access (09, not started). Phase 01 now reads real images through the Python file manager with Vite.
 [Phase 01.2](../plans/01-project-images.md) tracks durable directory grants. Project storage and metadata are implemented.
-The `/api` routes run in the Fastify server in `server/`.
+The `/api` routes run in the Fastify server in `server/`. The contracts it shares with the client are in `shared/src/` (plan 08, built).
 
 The Preprocess panel shows real Python results on project images. Steps can be saved as named, versioned recipes. Boxes follow the geometry steps in the preview; saved labels never change. Overview exports reviewed images as a versioned YOLO dataset, with or without a recipe. Finished exports are recorded in SQLite and listed there. Training on one remains in [Phase 06](../plans/06-training.md). Standalone batch processing remains in [Phase 03](../plans/03-preprocessing.md).
 Labels now follow reassigned, moved and renamed images. [Known issues](../KNOWN_ISSUES.md) lists the remaining cases.
