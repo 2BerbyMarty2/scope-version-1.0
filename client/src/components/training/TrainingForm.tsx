@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { SavedExport } from '@scope/shared/datasetSchema'
 import { models } from '../../data/models'
-import { trainingRequest, type Run, type TrainingRequest } from '@scope/shared/trainingSchema'
+import { trainingDefaults, trainingRequest, type Run, type TrainingRequest } from '@scope/shared/trainingSchema'
 import { projectRequest } from '../../store/projects'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Project } from '@scope/shared/types'
@@ -32,8 +32,11 @@ export function TrainingForm({ project, ready, activeRun, onStarted, onRefused }
   const [reload, setReload] = useState(0)
   const [exportChoice, setExportChoice] = useState('')
   const [modelChoice, setModelChoice] = useState('')
-  const [numbers, setNumbers] = useState<Record<NumberFieldName, string>>({ epochs: '50', imageSize: '640', batch: '8', seed: '0' })
-  const [device, setDevice] = useState<TrainingRequest['device']>('auto')
+  const [numbers, setNumbers] = useState<Record<NumberFieldName, string>>({
+    epochs: `${trainingDefaults.epochs}`, imageSize: `${trainingDefaults.imageSize}`,
+    batch: `${trainingDefaults.batch}`, seed: `${trainingDefaults.seed}`,
+  })
+  const [device, setDevice] = useState<TrainingRequest['device']>(trainingDefaults.device)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [review, setReview] = useState<Review>()
   const [starting, setStarting] = useState(false)

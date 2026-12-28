@@ -4,12 +4,15 @@ import { claudeCodeCommand, claudeDesktopConfig } from '../../data/agentSetup'
 import { btnSecondary } from '../../styles'
 import { CopyButton } from '../os/parts'
 
-// Whether an agent app may read from S.C.O.P.E. The setting is kept by the server, not by this browser.
-// Starting training (the `train` level) has no tools yet, so it isn't offered; it shows as Look only.
+// What an agent app may do with S.C.O.P.E. The setting is kept by the server, not by this browser.
 
 const CHOICES = [
-  { level: 'off', label: 'Off', hint: 'No agent app can read anything through S.C.O.P.E.' },
+  { level: 'off', label: 'Off', hint: 'No agent app can read or change anything through S.C.O.P.E.' },
   { level: 'look', label: 'Look only', hint: 'Agent apps can list projects, datasets, models and training runs, and count images.' },
+  {
+    level: 'train', label: 'Look and train',
+    hint: 'Also lets them start, cancel and publish training, without asking in S.C.O.P.E. Whether the agent app asks you first depends on that app.',
+  },
 ] as const
 
 async function request(level?: AgentLevel): Promise<AgentAccessReply> {
@@ -50,7 +53,7 @@ export function AgentAccess() {
       <h2 id="agent-access" className="mb-3 text-sm font-semibold">Agent access</h2>
       <div className="divide-y divide-line rounded-lg border border-line bg-panel">
         <div id="agent-access-shared" className="space-y-2 px-5 py-4 text-sm leading-5 text-muted">
-          <p>Let an agent app on this computer, such as Claude Code or Claude Desktop, ask about your work.</p>
+          <p>Let an agent app on this computer, such as Claude Code or Claude Desktop, ask about your work and, if you choose, train models.</p>
           <p>
             With a cloud model, project, tag, folder, class, dataset and model names, counts and cleaned training
             logs <strong className="font-medium text-fg">leave this computer</strong>. Pictures and full paths are not sent.
@@ -77,7 +80,7 @@ export function AgentAccess() {
             {CHOICES.map(({ level, label, hint }) => (
               <label key={level} className="flex cursor-pointer items-start gap-3 px-5 py-2 transition-colors hover:bg-white/5">
                 <input type="radio" name="agent-access" value={level} aria-describedby={`agent-${level}`}
-                  checked={(access.level === 'off') === (level === 'off')} onChange={() => void choose(level)}
+                  checked={access.level === level} onChange={() => void choose(level)}
                   className="mt-0.5 size-4 shrink-0 cursor-pointer accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft" />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{label}</span>

@@ -4,9 +4,11 @@ import { trainingApi } from './api'
 import { isActive } from './runs'
 
 const POLL_MS = 2000
+// With nothing running, a run can still appear: an agent app may start or publish one.
+const IDLE_MS = 10_000
 
-// The project's runs and the one being looked at. Asks again only while a run is active, and only
-// after the last answer arrived. `selectedId` null follows the active run, else the newest.
+// The project's runs and the one being looked at. Asks again often while a run is active, else now and
+// then while the page is visible, and only after the last answer arrived. `selectedId` null follows the active run, else the newest.
 export function useTrainingRuns(projectId: string, selectedId: string | null) {
   const [runs, setRuns] = useState<Run[]>()
   const [detail, setDetail] = useState<RunDetail>()
@@ -34,7 +36,13 @@ export function useTrainingRuns(projectId: string, selectedId: string | null) {
         if (controller.signal.aborted) return
         setError(failure instanceof Error ? failure.message : 'Could not load the training runs.')
       }
-      if (live.current) timer = window.setTimeout(poll, POLL_MS)
+      wait()
+    }
+    function wait() {
+      timer = window.setTimeout(() => {
+        if (!live.current && document.hidden) wait()
+        else void poll()
+      }, live.current ? POLL_MS : IDLE_MS)
     }
     void poll()
     return () => {
@@ -43,8 +51,7 @@ export function useTrainingRuns(projectId: string, selectedId: string | null) {
     }
   }, [projectId, selectedId, version])
 
-  // Polling stops once nothing is running, which can be wrong just after the computer wakes, before
-  // the worker has reported again. So look once more when the page is shown.
+  // Look at once when the page is shown, not at the next turn.
   useEffect(() => {
     const look = () => { if (!document.hidden) setVersion((value) => value + 1) }
     document.addEventListener('visibilitychange', look)

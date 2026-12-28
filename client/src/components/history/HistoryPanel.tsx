@@ -8,6 +8,7 @@ import type { Project } from '@scope/shared/types'
 import { elapsed, formatMetric, isActive, STATE_LABELS } from '../training/runs'
 import { useTrainingRuns } from '../training/useTrainingRuns'
 import { BEST_METRICS, bestEpoch, canPublish, comparable } from './compare'
+import { NewModelNotice } from '../training/NewModelNotice'
 import { CompareRuns } from './CompareRuns'
 import { modelName, when } from './format'
 import { PublishDialog } from './PublishDialog'
@@ -47,6 +48,8 @@ function History({ project }: { project: Project }) {
           <button type="button" className={btnSecondary} onClick={reload}>Try again</button>
         </div>
       )}
+
+      <NewModelNotice runs={runs} />
 
       {selected.length > 1 && <CompareRuns runs={selected} now={now} onClear={() => setSelection([])} />}
 
@@ -130,7 +133,7 @@ function RunCard({ run, now, selectable, checked, blocked, justAdded, onToggle, 
     <li className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id={`${id}-title`} className="text-sm font-semibold">
-          {when(run.createdAt)} <span className="font-normal text-muted">· {STATE_LABELS[run.state]}</span>
+          {when(run.createdAt)} <span className="font-normal text-muted">· {STATE_LABELS[run.state]}{run.startedBy === 'agent' && ' · Started by an agent'}</span>
         </h3>
         {selectable && (
           <label className={`flex items-center gap-2 text-sm ${blocked ? 'text-faint' : 'cursor-pointer'}`}>

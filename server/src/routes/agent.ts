@@ -3,12 +3,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, userInfo } from 'node:os'
 import path from 'node:path'
 import {
-  agentAccessSetting, type AgentDatasetList, type AgentModelList, type AgentProject, type AgentProjectList,
-  type AgentRun, type AgentRunList,
+  agentAccessSetting, type AgentCancelledRun, type AgentDatasetList, type AgentModelList, type AgentProject,
+  type AgentProjectList, type AgentPublishedModel, type AgentRun, type AgentRunList, type AgentStartedRun,
 } from '@scope/shared/agentSchema'
 import { hasWeights } from '@scope/shared/modelFilesSchema'
 import { directoryName } from '@scope/shared/directories'
-import { bestEpoch, epochMetricsSchema, type EpochMetrics, type Run } from '@scope/shared/trainingSchema'
+import { bestEpoch, epochMetricsSchema, trainingDefaults, type EpochMetrics, type Run } from '@scope/shared/trainingSchema'
 import type { Project } from '@scope/shared/types'
 import { agentAccess, setupFor } from '../AgentAccess.ts'
 import type { Config } from '../config.ts'
@@ -22,7 +22,8 @@ import { scanModelFolders } from './model-folders.ts'
 import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // What an agent app may use: GET /api/agent/*, with the key from agent.json, and only when the level
-// set through /api/agent-access (the app's own page) isn't off. Nothing here changes anything.
+// set through /api/agent-access (the app's own page) isn't off. At "train" it may also POST to start,
+// cancel and publish training runs; nothing else here changes anything.
 
 const LOG_LINES = 40
 
@@ -136,6 +137,7 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
     createdAt: run.createdAt, startedAt: run.startedAt, finishedAt: run.finishedAt,
     bestMap5095: bestEpoch(run.metrics)?.map5095 ?? null,
     publishedAs: run.publishedAs,
+    startedBy: run.startedBy,
   })
 
   const listRuns = (projectId: string | null): AgentRunList => ({
@@ -207,6 +209,51 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
     throw new ProjectError(404, 'There is nothing at this address.')
   }
 
+  // The three things an agent may change, all through the same TrainingRuns the app uses.
+  function action(url: URL): ((req: IncomingMessage) => Promise<unknown>) | undefined {
+    const [kind, id, verb, extra] = url.pathname.slice('/api/agent/'.length).split('/').map(decodeURIComponent)
+    const projectId = url.searchParams.get('project') ?? ''
+    if (kind !== 'runs' || extra !== undefined) return
+    if (id === undefined) return (req) => startRun(projectId, req)
+    if (verb === 'cancel') return async () => cancelRun(projectId, id)
+    if (verb === 'publish') return (req) => publishRun(projectId, id, req)
+  }
+
+  async function startRun(projectId: string, req: IncomingMessage): Promise<AgentStartedRun> {
+    const settings = await readJson(req)
+    const project = findProject(projectId)
+    const run = await training.runs.start(project.id, { ...trainingDefaults, ...settings }, 'agent')
+    return {
+      projectId: project.id, projectName: project.name, id: run.id, state: run.state,
+      datasetId: run.exportId, datasetName: run.datasetName, baseModelId: run.modelId,
+      epochs: run.epochs, imageSize: run.imageSize, batch: run.batch, device: run.requestedDevice, seed: run.seed,
+    }
+  }
+
+  // Only the app may cancel a second time, which kills the worker. Nothing runs between the look
+  // and the cancel, so two requests can't both get through.
+  function cancelRun(projectId: string, runId: string): AgentCancelledRun {
+    findProject(projectId)
+    const { state } = training.runs.get(projectId, runId)
+    if (state === 'cancelling') {
+      return { id: runId, state, changed: false, message: 'This run is already being cancelled. Nothing was changed.' }
+    }
+    const run = training.runs.cancel(projectId, runId)
+    return { id: run.id, state: run.state, changed: true, message: 'The run was asked to stop.' }
+  }
+
+  async function publishRun(projectId: string, runId: string, req: IncomingMessage): Promise<AgentPublishedModel> {
+    const input = await readJson(req)
+    const project = findProject(projectId)
+    const run = training.runs.publish(project.id, runId, input)
+    const modelId = run.publishedAs!
+    const own = readJsonFile(path.join(config.modelsDir, modelId, 'model.json'))
+    return {
+      projectId: project.id, projectName: project.name, runId: run.id, modelId,
+      name: modelInfo(modelId, own).name ?? modelId,
+    }
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (url.pathname === '/api/agent-access') {
       if (!isOwnPage(req)) throw new ProjectError(403, 'Open the app on this computer to change agent access.')
@@ -234,8 +281,14 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
     if (!access.accepts(/^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '')) {
       throw new ProjectError(401, 'The agent key is missing or wrong. Check that the agent program uses the same database as S.C.O.P.E.')
     }
-    if (req.method !== 'GET') throw new ProjectError(405, 'Agent access is read-only.')
-    sendJson(res, 200, await answer(url))
+    if (req.method === 'GET') return sendJson(res, 200, await answer(url))
+    const change = req.method === 'POST' ? action(url) : undefined
+    if (!change) throw new ProjectError(405, 'This is not available to agent apps.')
+    if (access.level() !== 'train') {
+      throw new ProjectError(403, 'Agent access is "Look only", so agents can\'t start, cancel or publish training. ' +
+        'The person who runs S.C.O.P.E. can choose "Look and train" in Settings.')
+    }
+    sendJson(res, 200, await change(req))
   }
 
   return {
@@ -245,7 +298,10 @@ export function agentRoutes(config: Config, training: { runs: ReturnType<typeof 
       void handle(req, res, url).catch((error: unknown) => {
         if (res.destroyed) return
         if (error instanceof ImageRequestError || error instanceof ProjectError) {
-          return sendJson(res, error.status, { error: error.message })
+          // Messages are fixed text today. Cleaned all the same, in case one ever holds a path.
+          const message = url.pathname === '/api/agent-access' ? error.message
+            : redact(error.message, [[config.root, '<app>'], [homedir(), '<home>']])
+          return sendJson(res, error.status, { error: message })
         }
         console.error('Agent request failed', error)
         sendJson(res, 500, { error: 'S.C.O.P.E. could not answer. Its own output says why.' })

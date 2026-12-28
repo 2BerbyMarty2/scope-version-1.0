@@ -212,3 +212,11 @@ test('the default spawn detaches, logs and reaps the worker', { skip: process.pl
   assert.match(log, /-m vision\.train_worker/)
   assert.match(log, /oops/)
 })
+
+test('a record from before runs said who started them was started in the app', async () => {
+  const { runsDir, db, project, runs, request } = await setup()
+  assert.equal((await runs.start(project, request)).startedBy, 'app')
+  db.recordRun(project, { ...request, device: 'auto', id: 'older', createdAt: new Date().toISOString(), datasetName: 'leaves-v1', modelRevision: 'abc' })
+  await mkdir(path.join(runsDir, 'older'), { recursive: true })
+  assert.equal(runs.list(project).find((run) => run.id === 'older')!.startedBy, 'app')
+})

@@ -26,7 +26,7 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Route
     const [id, action] = url.pathname.slice('/api/training/runs/'.length).split('/').map(decodeURIComponent)
     if (!id) {
       if (req.method === 'GET') return sendJson(res, 200, runs.list(project))
-      if (req.method === 'POST') return sendJson(res, 201, await runs.start(project, await readJson(req)))
+      if (req.method === 'POST') return sendJson(res, 201, await runs.start(project, await readJson(req), 'app'))
     } else if (action === undefined && req.method === 'GET') {
       return sendJson(res, 200, runs.get(project, id))
     } else if (action === 'cancel' && req.method === 'POST') {

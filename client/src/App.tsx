@@ -78,8 +78,14 @@ export function App() {
   useEffect(() => {
     void loadProjects()
     const refresh = () => { void loadProjects() }
+    // An agent app can change projects while this page is in the background.
+    const shown = () => { if (!document.hidden) refresh() }
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', shown)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', shown)
+    }
   }, [loadProjects])
   const accent = useSettings((s) => s.accent)
   const reduceMotion = useSettings((s) => s.reduceMotion)

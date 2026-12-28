@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { epochMetricsSchema, runState } from './trainingSchema.ts'
+import { epochMetricsSchema, runStarter, runState, trainingRequest } from './trainingSchema.ts'
 
 // What an agent app gets from /api/agent/*, and the setting that allows it. Replies are built field by
 // field on the server, and none of them holds a full path, a description or an image name.
@@ -72,6 +72,7 @@ const run = z.object({
   createdAt: z.string(), startedAt: z.string().nullable(), finishedAt: z.string().nullable(),
   bestMap5095: z.number().nullable(),
   publishedAs: z.string().nullable(),
+  startedBy: runStarter,
 })
 
 export const agentRunList = z.object({ runs: z.array(run) })
@@ -84,6 +85,26 @@ export const agentRun = run.extend({
   log: z.array(z.string()).optional(),
 })
 
+// The reply to a start: the run, and every setting it uses.
+export const agentStartedRun = z.object({
+  ...projectRef, id: z.string(), state: runState,
+  datasetId: z.string(), datasetName: z.string(), baseModelId: z.string(),
+  ...trainingRequest.pick({ epochs: true, imageSize: true, batch: true, device: true, seed: true }).shape,
+})
+
+export const agentCancelledRun = z.object({
+  id: z.string(), state: runState,
+  // False when the run was already stopping, so nothing was done.
+  changed: z.boolean(), message: z.string(),
+})
+
+export const agentPublishedModel = z.object({
+  ...projectRef, runId: z.string(), modelId: z.string(), name: z.string(),
+})
+
+export type AgentStartedRun = z.infer<typeof agentStartedRun>
+export type AgentCancelledRun = z.infer<typeof agentCancelledRun>
+export type AgentPublishedModel = z.infer<typeof agentPublishedModel>
 export type AgentProjectList = z.infer<typeof agentProjectList>
 export type AgentProject = z.infer<typeof agentProject>
 export type AgentDatasetList = z.infer<typeof agentDatasetList>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { request, type IncomingMessage, type OutgoingHttpHeaders } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -38,9 +38,25 @@ print(json.dumps({"status": "ok", "value": value}))
 `)
 // Says where everything is, as a training library would, and finishes one epoch.
 put('vision/__init__.py', '')
-put('vision/train_worker.py', `import json, os, sys, datetime
+put('vision/train_worker.py', `import json, os, sys, datetime, time
 run = sys.argv[1]
 job = json.load(open(os.path.join(run, "config.json")))
+def report(state, **more):
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    value = {"state": state, "startedAt": now, "finishedAt": None if state == "running" else now, "updatedAt": now,
+        "epoch": 1, "device": "cpu", "metrics": [], "error": None, "versions": {}, "best": None, **more}
+    json.dump(value, open(os.path.join(run, "status.json"), "w"))
+# The seed picks what this run does: 1 goes on and ignores a cancel, 2 completes with weights.
+if job["seed"] == 1:
+    report("running")
+    time.sleep(120)
+if job["seed"] == 2:
+    os.makedirs(os.path.join(run, "weights"))
+    open(os.path.join(run, "weights", "best.pt"), "w").write("trained")
+    json.dump({"classes": [{"name": "leaf"}], "images": [{"split": "train"}, {"split": "val"}]},
+        open(os.path.join(run, "manifest.json"), "w"))
+    report("completed", best="weights/best.pt")
+    sys.exit()
 print("noise\\n" * 100)
 print("dataset " + job["dataset"] + "/images/train/holiday photo 1.jpg is corrupt")
 print("run " + run + "/train")
@@ -264,13 +280,26 @@ describe('training runs and the MCP program', { skip: !python }, () => {
     ['list_training_runs', {}], ['get_training_run', { projectId: project, runId: run, includeLog: true }],
   ] as const
   const textOf = (result: any) => result.content[0].text as string
+  const reads = () => calls().map(([name]) => name)
+  const changes = () => [
+    ['start_training', { projectId: project, datasetId: 'x', modelId: 'leaf' }],
+    ['cancel_training', { projectId: project, runId: run }],
+    ['publish_model', { projectId: project, runId: run, name: 'Better' }],
+  ] as const
 
-  test('the MCP program answers all six tools, read-only', async () => {
+  test('the MCP program answers the six reading tools and marks the three that change things', async () => {
     const client = await connect()
     try {
       const { tools } = await client.listTools()
-      assert.deepEqual(tools.map((tool) => tool.name).sort(), calls().map(([name]) => name).sort())
-      assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint && tool.outputSchema))
+      assert.deepEqual(tools.map((tool) => tool.name).sort(), [...reads(), ...changes().map(([name]) => name)].sort())
+      assert.ok(tools.every((tool) => tool.outputSchema))
+      assert.ok(tools.every((tool) => tool.annotations?.readOnlyHint === (reads() as string[]).includes(tool.name)))
+      assert.deepEqual(tools.filter((tool) => tool.annotations?.destructiveHint).map((tool) => tool.name), ['cancel_training'])
+      for (const [name, args] of changes()) {
+        const result = await client.callTool({ name, arguments: args })
+        assert.equal(result.isError, true, name)
+        assert.match(textOf(result), /Look only.*Look and train/)
+      }
       for (const [name, args] of calls()) {
         const result = await client.callTool({ name, arguments: args })
         assert.ok(!result.isError, `${name}: ${textOf(result)}`)
@@ -281,7 +310,7 @@ describe('training runs and the MCP program', { skip: !python }, () => {
       assert.equal(textOf(unknown), 'This project no longer exists.')
 
       await setLevel('off')
-      for (const [name, args] of calls()) {
+      for (const [name, args] of [...calls(), ...changes()]) {
         const result = await client.callTool({ name, arguments: args })
         assert.equal(result.isError, true, name)
         assert.match(textOf(result), /Agent access is off/)
@@ -298,7 +327,7 @@ describe('training runs and the MCP program', { skip: !python }, () => {
     await other.close()
     const client = await connect(other.port)
     try {
-      for (const [name, args] of calls()) {
+      for (const [name, args] of [...calls(), ...changes()]) {
         const result = await client.callTool({ name, arguments: args })
         assert.equal(result.isError, true, name)
         assert.match(textOf(result), /not answering.*corepack pnpm start/)
@@ -306,5 +335,142 @@ describe('training runs and the MCP program', { skip: !python }, () => {
     } finally {
       await client.close()
     }
+  })
+
+  const post = (url: string, body: unknown = {}, headers: OutgoingHttpHeaders = {}) =>
+    call(`/api/agent/${url}`, { method: 'POST', body, headers: { authorization: `Bearer ${key()}`, ...headers } })
+  const runsDir = () => path.join(path.dirname(config.database), 'runs')
+  const runCount = async () => (await agent('runs')).json().runs.length
+  const dataset = async () => (await call(`/api/projects/${project}/exports`)).json().find((entry: any) => entry.name === 'leaves-v1')
+  const settings = async (more: object = {}) => ({ exportId: (await dataset()).id, modelId: 'leaf', ...more })
+  const until = async (runId: string, state: string) => {
+    let now = ''
+    for (let i = 0; i < 400 && now !== state; i++) {
+      now = (await agent(`runs/${runId}?project=${project}`)).json().state
+      if (now !== state) await sleep(25)
+    }
+    assert.equal(now, state)
+  }
+
+  test('changes need the train level, the key and no browser', async () => {
+    const urls = [`runs?project=${project}`, `runs/${run}/cancel?project=${project}`, `runs/${run}/publish?project=${project}`]
+    const before = await runCount()
+    for (const url of urls) {
+      await setLevel('off')
+      assert.match((await post(url)).json().error, /Agent access is off/)
+      await setLevel('look')
+      const refused = await post(url)
+      assert.equal(refused.status, 403)
+      assert.match(refused.json().error, /Look only.*Look and train/)
+      await setLevel('train')
+      assert.equal((await post(url, {}, { authorization: 'Bearer wrong' })).status, 401)
+      assert.equal((await post(url, {}, own())).status, 403)
+      assert.equal((await post(url, {}, { 'sec-fetch-site': 'same-origin' })).status, 403)
+    }
+    for (const url of ['projects', 'datasets', `runs/${run}`, `runs/${run}/delete`, `runs/${run}/cancel/again`]) {
+      assert.equal((await post(url)).status, 405, url)
+    }
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      assert.equal((await call(`/api/agent/runs/${run}`, { method, headers: { authorization: `Bearer ${key()}` } })).status, 405, method)
+    }
+    assert.equal(await runCount(), before)
+  })
+
+  test('a start that can\'t work starts nothing and says why', async () => {
+    await setLevel('train')
+    const db = new ProjectRepository(config.database)
+    const record = (name: string, val: number, folder: string) => db.recordExport(project, {
+      name, path: folder, classes: ['leaf'], leftOut: 0, cutBoxes: 0, droppedBoxes: 0,
+      counts: { train: { images: 3, boxes: [3] }, ...(val && { val: { images: val, boxes: [1] } }) },
+      split: { train: 80, val: 20, test: 0 }, seed: 1, recipe: null,
+    })
+    const noVal = path.join(base, 'data sets', 'no-val')
+    mkdirSync(noVal, { recursive: true })
+    writeFileSync(path.join(noVal, 'manifest.json'), '{}')
+    record('no-val', 0, noVal)
+    record('gone', 1, path.join(base, 'data sets', 'gone'))
+    const id = (name: string) => db.exports(project).find((entry) => entry.name === name)!.id
+    const [none, gone] = [id('no-val'), id('gone')]
+    db.close()
+
+    const before = await runCount()
+    const url = `runs?project=${project}`
+    for (const [body, status, message] of [
+      [{ exportId: none, modelId: 'leaf' }, 422, /validation/],
+      [{ exportId: gone, modelId: 'leaf' }, 409, /no longer where/],
+      [{ exportId: 'nope', modelId: 'leaf' }, 404, /not in the project/],
+      [await settings({ modelId: 'sorter' }), 422, /detection/],
+      [await settings({ modelId: 'waiting' }), 409, /weights/],
+      [await settings({ epochs: 0 }), 400, /settings/],
+      [await settings({ imageSize: 100 }), 400, /settings/],
+      [await settings({ startedBy: 'app' }), 400, /settings/],
+      [{ modelId: 'leaf' }, 400, /settings/],
+    ] as const) {
+      const reply = await post(url, body)
+      assert.equal(reply.status, status, reply.text)
+      assert.match(reply.json().error, message)
+      assertPrivate(reply.text)
+    }
+    assert.equal((await post('runs?project=nope', await settings())).status, 404)
+    const fromApp = await call(`/api/training/runs?project=${project}`, {
+      method: 'POST', headers: own(), body: { ...await settings({ epochs: 1, imageSize: 640, batch: 1, device: 'auto', seed: 0 }), startedBy: 'agent' },
+    })
+    assert.equal(fromApp.status, 400)
+    assert.equal(await runCount(), before)
+  })
+
+  test('two starts at once make one run, and only the app can force it to stop', async () => {
+    await setLevel('train')
+    const before = await runCount()
+    const url = `runs?project=${project}`
+    const both = await Promise.all([post(url, await settings({ seed: 1 })), post(url, await settings({ seed: 1 }))])
+    assert.deepEqual(both.map((reply) => reply.status).sort(), [200, 409], both.map((reply) => reply.text).join())
+    assert.equal(await runCount(), before + 1)
+    const started = both.find((reply) => reply.status === 200)!.json()
+    const pid = Number(readFileSync(path.join(runsDir(), started.id, 'pid'), 'utf8'))
+    try {
+      assert.deepEqual({ ...started, id: '', state: '', datasetId: '' }, {
+        projectId: project, projectName: 'Leaves', id: '', state: '', datasetId: '', datasetName: 'leaves-v1',
+        baseModelId: 'leaf', epochs: 50, imageSize: 640, batch: 8, device: 'auto', seed: 1,
+      })
+      await until(started.id, 'running')
+      assert.equal((await agent(`runs/${started.id}?project=${project}`)).json().startedBy, 'agent')
+
+      const cancel = `runs/${started.id}/cancel?project=${project}`
+      const first = await post(cancel)
+      assert.deepEqual([first.json().changed, first.json().state], [true, 'cancelling'])
+      const old = new Date(Date.now() - 60_000)
+      utimesSync(path.join(runsDir(), started.id, 'cancel'), old, old)
+      const second = await post(cancel)
+      assert.deepEqual([second.json().changed, second.json().state], [false, 'cancelling'])
+      assert.match(second.json().message, /already/)
+      await sleep(200)
+      assert.doesNotThrow(() => process.kill(pid, 0), 'the worker is still alive')
+    } finally {
+      process.kill(pid, 'SIGKILL')
+    }
+    await until(started.id, 'cancelled')
+    assert.equal((await post(`runs/${started.id}/cancel?project=${project}`)).status, 409)
+    assert.equal((await post(`runs/nope/cancel?project=${project}`)).status, 404)
+  })
+
+  test('a completed run is published once', async () => {
+    await setLevel('train')
+    const started = (await post(`runs?project=${project}`, await settings({ seed: 2 }))).json()
+    await until(started.id, 'completed')
+    const url = `runs/${started.id}/publish?project=${project}`
+    assert.equal((await post(url, { name: '' })).status, 400)
+    assert.equal((await post(url, { name: 'Leaf' })).status, 409)
+    assert.equal((await post(`runs/${run}/publish?project=${project}`, { name: 'Never' })).status, 409)
+    const published = await post(url, { name: 'Leaf finder two' })
+    assert.equal(published.status, 200, published.text)
+    assert.deepEqual(published.json(), {
+      projectId: project, projectName: 'Leaves', runId: started.id, modelId: 'leaf-finder-two', name: 'Leaf finder two',
+    })
+    const again = await post(url, { name: 'Another name' })
+    assert.equal(again.status, 409)
+    assert.match(again.json().error, /already in the model library/)
+    assert.equal((await agent(`runs/${started.id}?project=${project}`)).json().publishedAs, 'leaf-finder-two')
+    assertPrivate(published.text + again.text)
   })
 })

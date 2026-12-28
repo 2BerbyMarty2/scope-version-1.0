@@ -136,9 +136,9 @@ const topics: Topic[] = [
   },
   {
     id: 'agent', label: 'Connect an agent', title: 'Ask an agent about your projects',
-    intro: 'An agent app on this computer, such as Claude Code or Claude Desktop, can look through your projects and training runs. It can’t change anything.',
+    intro: 'An agent app on this computer, such as Claude Code or Claude Desktop, can look through your projects and training runs, and, if you allow it, train models.',
     steps: [
-      ['Turn access on', 'Open Settings and, under Agent access, read what is shared and choose Look only. It is off until you do.'],
+      ['Turn access on', 'Open Settings and, under Agent access, read what is shared and choose Look only, or Look and train to also let it start, cancel and publish training. It is off until you do.'],
       ['Set up the agent app', 'Copy the command for Claude Code, or the settings for Claude Desktop, from the same place. They are made for this computer.'],
       ['Ask a question', 'With S.C.O.P.E. running, try “Which projects do I have, and how many images are in each?” A folder is only counted after you have opened it once in Annotation & Preprocessing.'],
     ],

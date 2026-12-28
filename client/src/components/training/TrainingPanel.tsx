@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Project } from '@scope/shared/types'
+import { NewModelNotice } from './NewModelNotice'
 import { RunList, RunView } from './RunView'
 import { isActive } from './runs'
 import { TrainingForm } from './TrainingForm'
@@ -27,6 +28,8 @@ function Training({ project }: { project: Project }) {
           <button type="button" className={btnSecondary} onClick={reload}>Try again</button>
         </div>
       )}
+
+      <NewModelNotice runs={runs} />
 
       <section aria-labelledby="training-run-heading" className="flex flex-col gap-3">
         <h2 id="training-run-heading" ref={runHeading} tabIndex={-1} className="text-base font-semibold">

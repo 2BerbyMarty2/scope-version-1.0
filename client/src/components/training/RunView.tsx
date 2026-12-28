@@ -77,7 +77,7 @@ export function RunView({ projectId, run, onChange }: { projectId: string; run: 
         <div className="min-w-0">
           <p role="status" className="text-sm font-semibold"><StateLabel state={state} /></p>
           <p className="break-words text-xs text-muted">
-            {run.datasetName} · {modelName(run.modelId)} · Image size {run.imageSize} · Batch {run.batch} · Seed {run.seed} · {when(run.createdAt)}
+            {run.datasetName} · {modelName(run.modelId)} · Image size {run.imageSize} · Batch {run.batch} · Seed {run.seed} · {when(run.createdAt)}{run.startedBy === 'agent' && ' · Started by an agent'}
           </p>
         </div>
         {active && (
@@ -184,7 +184,7 @@ export function RunList({ runs, shownId, onSelect }: { runs: Run[]; shownId: str
         <li key={run.id}>
           <button type="button" aria-current={run.id === shownId ? 'true' : undefined} onClick={() => onSelect(run.id)}
             className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-soft aria-[current]:bg-field">
-            <span className="min-w-0 break-words">{when(run.createdAt)} · {run.datasetName} · {modelName(run.modelId)}</span>
+            <span className="min-w-0 break-words">{when(run.createdAt)} · {run.datasetName} · {modelName(run.modelId)}{run.startedBy === 'agent' && ' · Started by an agent'}</span>
             <span className="text-muted"><StateLabel state={run.state} /></span>
           </button>
         </li>

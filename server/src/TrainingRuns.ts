@@ -8,7 +8,7 @@ import { copyFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import {
   bestEpoch, publishRequest, trainingRequest, workerStatusSchema,
-  type Run, type RunDetail, type RunRecord, type RunState, type WorkerStatus,
+  type Run, type RunDetail, type RunRecord, type RunStarter, type RunState, type WorkerStatus,
 } from '@scope/shared/trainingSchema'
 import { findWeights, modelType } from './ModelInference.ts'
 import { pythonCandidates } from './process.ts'
@@ -88,6 +88,7 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
     const { state, status, error } = inspect(path.join(runs, record.id))
     return {
       ...record,
+      startedBy: record.startedBy ?? 'app',
       state,
       startedAt: status?.startedAt ?? null,
       finishedAt: status?.finishedAt ?? null,
@@ -140,7 +141,7 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
       return { ...view(record), log: readLog(path.join(runs, record.id, 'log.txt')) }
     },
 
-    async start(projectId: string, input: unknown): Promise<Run> {
+    async start(projectId: string, input: unknown, startedBy: RunStarter = 'app'): Promise<Run> {
       const parsed = trainingRequest.safeParse(input)
       if (!parsed.success) throw new ImageRequestError(400, 'Check the training settings.')
       const request = parsed.data
@@ -170,7 +171,7 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
           writeFileSync(path.join(folder, 'config.json'), JSON.stringify(
             { dataset: dataset.path, weights: base, epochs, imageSize, batch, device, seed }, null, 2))
           const record: RunRecord = {
-            ...request, id, createdAt: new Date().toISOString(), datasetName: dataset.name,
+            ...request, startedBy, id, createdAt: new Date().toISOString(), datasetName: dataset.name,
             modelRevision: createHash('sha256').update(readFileSync(base)).digest('hex').slice(0, 12),
           }
           pid = launch(folder)

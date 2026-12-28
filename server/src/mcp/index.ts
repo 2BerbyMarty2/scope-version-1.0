@@ -2,8 +2,10 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { z } from 'zod'
 import {
-  agentDatasetList, agentModelList, agentProject, agentProjectList, agentRun, agentRunList,
+  agentCancelledRun, agentDatasetList, agentModelList, agentProject, agentProjectList, agentPublishedModel, agentRun,
+  agentRunList, agentStartedRun,
 } from '@scope/shared/agentSchema'
+import { publishRequest, trainingDefaults, trainingRequest } from '@scope/shared/trainingSchema'
 import { readAgentFile } from '../AgentAccess.ts'
 import { loadConfig } from '../config.ts'
 
@@ -12,7 +14,10 @@ import { loadConfig } from '../config.ts'
 
 const config = loadConfig()
 
-async function ask(path: string, query: Record<string, string | undefined> = {}) {
+const UNKNOWN = 'S.C.O.P.E. did not answer, so it is not known whether this was done. Don\'t send it again: check list_training_runs first.'
+
+// A body makes the request a change (POST), which must not be sent again blindly when no answer comes.
+async function ask(path: string, query: Record<string, string | undefined> = {}, body?: object) {
   const url = new URL(`http://127.0.0.1:${config.port}/api/agent/${path}`)
   for (const [name, value] of Object.entries(query)) if (value) url.searchParams.set(name, value)
   // Read each time: access may have been turned on or off since this program started.
@@ -20,24 +25,31 @@ async function ask(path: string, query: Record<string, string | undefined> = {})
   let response: Response
   try {
     response = await fetch(url, {
-      headers: key ? { authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(120_000),
+      method: body ? 'POST' : 'GET',
+      headers: { ...(key && { authorization: `Bearer ${key}` }), ...(body && { 'content-type': 'application/json' }) },
+      body: body && JSON.stringify(body), signal: AbortSignal.timeout(120_000),
     })
   } catch (error) {
     console.error('The server could not be reached', error)
+    // Refused means nothing was sent. Anything else may have reached the server.
+    const sent = (error as { cause?: { code?: string } }).cause?.code !== 'ECONNREFUSED'
+    if (body && sent) throw new Error(UNKNOWN)
     if ((error as Error).name === 'TimeoutError') throw new Error('S.C.O.P.E. took too long to answer. Try again.')
-    throw new Error(`S.C.O.P.E. is not answering on port ${config.port}. Start it with "corepack pnpm start" in its server folder, then try again.`)
+    throw new Error(`S.C.O.P.E. is not answering on port ${config.port}. Start it with "corepack pnpm start" in the S.C.O.P.E. folder, then try again.`)
   }
-  const body = await response.json().catch(() => undefined) as Record<string, unknown> | undefined
-  if (!response.ok || !body) {
-    throw new Error(typeof body?.error === 'string' ? body.error : `S.C.O.P.E. answered with an error (${response.status}).`)
+  const value = await response.json().catch(() => undefined) as Record<string, unknown> | undefined
+  // A reply that was cut off after the server said yes.
+  if (body && response.ok && !value) throw new Error(UNKNOWN)
+  if (!response.ok || !value) {
+    throw new Error(typeof value?.error === 'string' ? value.error : `S.C.O.P.E. answered with an error (${response.status}).`)
   }
-  return body
+  return value
 }
 
 // The reply as data, and as text for apps that only read that.
-async function reply(path: string, query?: Record<string, string | undefined>) {
+async function reply(path: string, query?: Record<string, string | undefined>, body?: object) {
   try {
-    const value = await ask(path, query)
+    const value = await ask(path, query, body)
     return { content: [{ type: 'text' as const, text: JSON.stringify(value) }], structuredContent: value }
   } catch (error) {
     return { content: [{ type: 'text' as const, text: (error as Error).message }], isError: true }
@@ -91,6 +103,37 @@ serveStdio(() => {
     outputSchema: agentRun, annotations,
   }, ({ projectId, runId, includeLog }) =>
     reply(`runs/${encodeURIComponent(runId)}`, { project: projectId, log: includeLog ? '1' : undefined }))
+
+  server.registerTool('start_training', {
+    description: 'Starts a training run and returns at once, without waiting for it. Training uses this computer heavily and can take hours. ' +
+      'Use list_datasets and list_models first, and confirm the dataset, model and settings with the person before starting. ' +
+      'If it fails without saying whether the run started, don\'t call it again: check list_training_runs.',
+    inputSchema: z.object({
+      projectId,
+      datasetId: id.describe('A dataset id from list_datasets that is trainable.'),
+      modelId: id.describe('A model id from list_models that is trainable.'),
+      epochs: trainingRequest.shape.epochs.optional().describe(`Default ${trainingDefaults.epochs}.`),
+      imageSize: trainingRequest.shape.imageSize.optional().describe(`A multiple of 32. Default ${trainingDefaults.imageSize}.`),
+      batch: trainingRequest.shape.batch.optional().describe(`Default ${trainingDefaults.batch}.`),
+      device: trainingRequest.shape.device.optional().describe(`Default ${trainingDefaults.device}.`),
+      seed: trainingRequest.shape.seed.optional().describe(`Default ${trainingDefaults.seed}.`),
+    }),
+    outputSchema: agentStartedRun, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ projectId, datasetId, ...settings }) => reply('runs', { project: projectId }, { ...settings, exportId: datasetId }))
+
+  const runId = id.describe('A run id from list_training_runs.')
+
+  server.registerTool('cancel_training', {
+    description: 'Asks a training run to stop. It can\'t be resumed, so confirm with the person first. A run that is already stopping is left alone.',
+    inputSchema: z.object({ projectId, runId }),
+    outputSchema: agentCancelledRun, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  }, ({ projectId, runId }) => reply(`runs/${encodeURIComponent(runId)}/cancel`, { project: projectId }, {}))
+
+  server.registerTool('publish_model', {
+    description: 'Adds the best weights of a completed run to the model library and assigns the new model to the project. Confirm the name with the person first.',
+    inputSchema: z.object({ projectId, runId, name: publishRequest.shape.name.describe('The new model\'s name, up to 60 characters.') }),
+    outputSchema: agentPublishedModel, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, ({ projectId, runId, name }) => reply(`runs/${encodeURIComponent(runId)}/publish`, { project: projectId }, { name }))
 
   return server
 }, { onerror: (error) => console.error(error) })

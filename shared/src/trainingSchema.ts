@@ -13,6 +13,15 @@ export const trainingRequest = z.object({
 
 export type TrainingRequest = z.infer<typeof trainingRequest>
 
+// What the Training form starts with, and what an agent gets for a setting it leaves out.
+export const trainingDefaults = {
+  epochs: 50, imageSize: 640, batch: 8, device: 'auto', seed: 0,
+} as const satisfies Partial<TrainingRequest>
+
+// Set by the server from the route a run was asked for through, never by the caller.
+export const runStarter = z.enum(['app', 'agent'])
+export type RunStarter = z.infer<typeof runStarter>
+
 // Adding a finished run's weights to the model library. The name also gives the model its id.
 export const publishRequest = z.object({ name: z.string().trim().min(1).max(60) }).strict()
 
@@ -23,6 +32,8 @@ export const runRecordSchema = trainingRequest.extend({
   datasetName: z.string(),
   // The first 12 characters of the base weights file's SHA-256.
   modelRevision: z.string(),
+  // Missing in records from before agents could start runs, which were all started in the app.
+  startedBy: runStarter.optional(),
 })
 
 export type RunRecord = z.infer<typeof runRecordSchema>
@@ -68,10 +79,11 @@ export type WorkerStatus = z.infer<typeof workerStatusSchema>
 export const runState = z.enum(['queued', 'running', 'cancelling', 'cancelled', 'failed', 'interrupted', 'completed'])
 export type RunState = z.infer<typeof runState>
 
-export interface Run extends Omit<RunRecord, 'device'>, Omit<WorkerStatus, 'state' | 'startedAt' | 'updatedAt'> {
+export interface Run extends Omit<RunRecord, 'device' | 'startedBy'>, Omit<WorkerStatus, 'state' | 'startedAt' | 'updatedAt'> {
   // What was asked for; `device` is what the worker picked.
   requestedDevice: TrainingRequest['device']
   state: RunState
+  startedBy: RunStarter
   startedAt: string | null
   // The id of the models/ folder made from this run, if there is one.
   publishedAs: string | null
