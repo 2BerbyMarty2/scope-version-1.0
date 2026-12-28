@@ -135,10 +135,14 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 
 ## Checks
 
-From `client/`: `corepack pnpm typecheck` and `corepack pnpm build`. From the repo root:
+From the repo root (`corepack pnpm install` there covers `client/` and `server/`):
 
 ```bash
-node --test server/test/*.test.ts
+corepack pnpm build
+```
+
+```bash
+corepack pnpm test
 ```
 
 ```bash
@@ -161,7 +165,7 @@ The native picker can't be clicked by an agent, so use a stand-in Python and a t
    ```
 
 2. In `$T/root`, make copies of `models/` and links to `model-info/`, the Python packages and `client/dist`. Nothing under it may point at the real `models/` or `data/`.
-3. After `corepack pnpm build` in `client/`, run `SCOPE_ROOT=$T/root SCOPE_PROJECT_DB=$T/ui.sqlite SCOPE_PORT=5197 node server/src/index.ts`. Use resolved paths (`/private/tmp`, not `/tmp`), or the folder check refuses them.
+3. After `corepack pnpm build`, run `SCOPE_ROOT=$T/root SCOPE_PROJECT_DB=$T/ui.sqlite SCOPE_PORT=5197 node server/src/index.ts`. Use resolved paths (`/private/tmp`, not `/tmp`), or the folder check refuses them.
 4. Stop the server and close the tab afterwards.
 
 Write real paths in place of `$R` and `$T` in both files.

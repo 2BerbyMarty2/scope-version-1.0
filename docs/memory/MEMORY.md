@@ -13,7 +13,7 @@ The main navigation now includes [Guide](../../client/src/pages/GuidePage.tsx).
 Update its walkthroughs when tool labels, persistence or capabilities change.
 The guide includes a Settings topic. App preferences use `scope-settings` and project metadata and default image directories use SQLite.
 
-The v2 app runs from `client/` with `corepack pnpm dev`. The default URL is
+The v2 app runs from the root with `corepack pnpm dev`, after one `corepack pnpm install` there. The default URL is
 [localhost:5173](http://localhost:5173/). The home page returned HTTP 200
 during the last startup check. Chrome checks covered Guide navigation and Settings persistence.
 

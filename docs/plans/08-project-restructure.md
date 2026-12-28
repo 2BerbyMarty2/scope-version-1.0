@@ -54,17 +54,17 @@ Rules from then on:
 
 ## Before building
 
-- [ ] Plan 09.3 and the rest of today's work are committed, and no other session is editing `client/` or `server/`.
-- [ ] The app and the demo are stopped, and no training run is active. An install replaces the packages they are using.
-- [ ] Agent apps that use S.C.O.P.E. are closed, for the same reason.
-- [ ] Count the files again and update the move lists if 09.3 added or renamed any.
-- [ ] Run all the [checks](#checks) once and note the results to compare with.
+- [x] Plan 09.3 and the rest of today's work are committed, and no other session is editing `client/` or `server/`.
+- [x] The app and the demo are stopped, and no training run is active. An install replaces the packages they are using.
+- [x] Agent apps that use S.C.O.P.E. are closed, for the same reason.
+- [x] Count the files again and update the move lists if 09.3 added or renamed any.
+- [x] Run all the [checks](#checks) once and note the results to compare with.
 
 One commit per step, on `main`. Each step can be the last one.
 
 ## Step 1 · One install from the root
 
-- [ ] Add the root `package.json` with `packageManager` set to `pnpm@10.11.0` and these scripts:
+- [x] Add the root `package.json` with `packageManager` set to `pnpm@10.11.0` and these scripts:
 
   | Script | Runs |
   | --- | --- |
@@ -73,11 +73,11 @@ One commit per step, on `main`. Each step can be the last one.
   | `start` | `node server/src/index.ts` |
   | `test` | `node --test server/test/*.test.ts` |
 
-- [ ] Add `pnpm-workspace.yaml` listing `client` and `server`.
-- [ ] Merge `client/pnpm-lock.yaml` and `server/pnpm-lock.yaml` into a root `pnpm-lock.yaml`, then remove both. **Don't let pnpm make a new one:** in the trial it tried to move Vite from 8.3.0 to 8.4.1. The merged file kept every version except `zod` 4.6.5, which became the server's 4.6.7.
-- [ ] Set `zod` to `^4.6.7` in `client/package.json`.
-- [ ] Run `corepack pnpm install --frozen-lockfile` from the root. It worked over the two existing installs in the trial.
-- [ ] Update the install and run commands in `README.md`, `CLAUDE.md`, `HANDOFF.md`, `docs/DEVELOPMENT.md`, `docs/memory/MEMORY.md` and `server/README.md`.
+- [x] Add `pnpm-workspace.yaml` listing `client` and `server`.
+- [x] Merge `client/pnpm-lock.yaml` and `server/pnpm-lock.yaml` into a root `pnpm-lock.yaml`, then remove both. **Don't let pnpm make a new one:** in the trial it tried to move Vite from 8.3.0 to 8.4.1. The merged file kept every version except `zod` 4.6.5, which became the server's 4.6.7.
+- [x] Set `zod` to `^4.6.7` in `client/package.json`.
+- [x] Run `corepack pnpm install --frozen-lockfile` from the root. It worked over the two existing installs in the trial.
+- [x] Update the install and run commands in `README.md`, `CLAUDE.md`, `HANDOFF.md`, `docs/DEVELOPMENT.md`, `docs/memory/MEMORY.md` and `server/README.md`.
 
 The scripts in `client/` and `server/` stay, so `corepack pnpm dev` in `client/` still works and the app's own messages stay correct.
 

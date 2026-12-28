@@ -1,6 +1,6 @@
 # server
 
-The S.C.O.P.E. server: Fastify, this computer only. `src/app.ts` runs the `/api` handlers in `src/routes/` and serves `client/dist/`; `src/index.ts` listens on `SCOPE_PORT` (5174) on 127.0.0.1 and ::1; `src/config.ts` reads `SCOPE_ROOT` and `SCOPE_PROJECT_DB`. Run it with `corepack pnpm start`, or `corepack pnpm dev` in `client/`, which also starts Vite.
+The S.C.O.P.E. server: Fastify, this computer only. `src/app.ts` runs the `/api` handlers in `src/routes/` and serves `client/dist/`; `src/index.ts` listens on `SCOPE_PORT` (5174) on 127.0.0.1 and ::1; `src/config.ts` reads `SCOPE_ROOT` and `SCOPE_PROJECT_DB`. From the repository root, install once with `corepack pnpm install`, then run it with `corepack pnpm start`, or `corepack pnpm dev`, which also starts Vite.
 
 - `src/ProjectRepository.ts` stores projects, annotation classes, boxes, preprocessing recipes and the list of exported datasets in SQLite (Node's built-in `node:sqlite`, so Node 24). It validates every write, rejects a stale annotation or recipe save, keeps every version of a recipe's steps, imports old browser projects, and backs the file up before a migration. Its schemas and sample projects still come from `client/src/`.
 - `src/ProjectImages.ts` runs `python -m file_manager.project_images` to confirm a folder in the native picker, list images, and read thumbnails and image bytes. It checks the shape of every reply and turns failures into HTTP statuses.

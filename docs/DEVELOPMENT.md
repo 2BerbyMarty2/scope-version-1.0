@@ -2,27 +2,25 @@
 
 ## Web client
 
-The baseline used Node.js 24.18.1 and pnpm 10.11.0. [package.json](../client/package.json) pins pnpm. With Corepack available, start at the repository root.
+The baseline used Node.js 24.18.1 and pnpm 10.11.0. The root [package.json](../package.json) pins pnpm, and one install covers `client/` and `server/`. With Corepack available, start at the repository root.
 
 ```sh
-cd server
-corepack pnpm install --frozen-lockfile
-cd ../client
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
 Keep the server local. Use the URL printed by Vite, normally http://localhost:5173/. A different port has separate app preferences, device results and annotation drafts. Projects and saved annotations are shared because they live in the database.
 
-In a second terminal, run these checks from `client/`.
+In a second terminal, run these checks from the root.
 
 ```sh
 corepack pnpm typecheck
 corepack pnpm build
-cd ../server && corepack pnpm start   # after a build: http://localhost:5174/
+corepack pnpm test
+corepack pnpm start   # after a build: http://localhost:5174/
 ```
 
-The build runs TypeScript checks before writing `dist/`. `pnpm start` in `server/` serves that build and the API.
+The build runs TypeScript checks before writing `dist/`. `pnpm start` serves that build and the API.
 
 ## Project database
 
@@ -34,7 +32,7 @@ earlier browser records without removing the originals.
 
 ## Demo data
 
-To try training and other features without your own pictures, run this from `client/`. It needs the `.venv` with the training packages.
+To try training and other features without your own pictures, run this from the root. It needs the `.venv` with the training packages.
 
 ```sh
 corepack pnpm demo           # http://localhost:5273/

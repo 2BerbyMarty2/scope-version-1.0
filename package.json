@@ -1,0 +1,15 @@
+{
+  "name": "scope",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "dev": "node client/scripts/dev.mjs",
+    "demo": "node client/scripts/demo.mjs",
+    "build": "pnpm --filter scope-client build",
+    "typecheck": "pnpm --filter scope-client typecheck",
+    "start": "node server/src/index.ts",
+    "test": "node --test server/test/*.test.ts"
+  }
+}
