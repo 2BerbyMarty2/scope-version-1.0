@@ -87,6 +87,17 @@ const topics: Topic[] = [
     action: 'Open Annotation & Preprocessing', path: '/annotation', project: true,
   },
   {
+    id: 'training', label: 'Training', title: 'Train a model on your labels',
+    intro: 'Training teaches a copy of a base model to find the classes you labeled. It learns from an exported dataset and leaves the base model and your images as they are.',
+    steps: [
+      ['Export a dataset', 'Review your images, then open the project’s Overview and choose Export dataset. Training needs a training and a validation share.'],
+      ['Choose the settings', 'Open Training, pick the export and a base model, and set epochs, image size and batch. Choose Review, check the settings and choose Start training.'],
+      ['Follow the run', 'The page shows progress, losses, accuracy and the log. Training keeps running if you close the page or the app. Cancel run stops it and keeps the checkpoints saved so far.'],
+    ],
+    note: 'One run can train at a time. A run that was cut off cannot be resumed. Runs are kept in data/.scope/runs; trained weights are not yet added to the model library.',
+    action: 'Open Training', path: '/training', project: true,
+  },
+  {
     id: 'preprocess', label: 'Preprocessing', title: 'Preview changes to an image',
     intro: 'Preprocessing changes an image before a model sees it. A pipeline is the sequence of changes applied from top to bottom.',
     steps: [

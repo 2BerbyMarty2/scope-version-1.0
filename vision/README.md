@@ -87,6 +87,16 @@ An operation that returns something other than an image (`candidate_boxes` retur
 
 `WEIGHTS_PATH` is an absolute `.pt` path the server has already checked: loading a `.pt` file can run code. Nothing is downloaded or installed (`YOLO_OFFLINE`, `YOLO_AUTOINSTALL=false`), and library output goes to stderr. It uses Apple's GPU, else CUDA, else the processor, and retries on the processor if the graphics card fails. Boxes above 0.05 confidence (at most 300) are fractions of the upright image, highest first; `ms` is Ultralytics' preprocess, inference and postprocess time, without loading. It needs PyTorch, Ultralytics and Pillow.
 
+## Training a model
+
+`python -m vision.train_worker RUN_DIR`, run from the repository root as its own process, trains a YOLO **detection** model on an exported dataset. It reads `RUN_DIR/config.json` (`dataset`, `weights`, `epochs`, `imageSize`, `batch`, `device` of `auto` / `cpu` / `gpu`, `seed`; the weights must already be checked, as above) and keeps `RUN_DIR/status.json` up to date (`workerStatusSchema` in `client/src/data/trainingSchema.ts`), refreshing `updatedAt` about every 5 s. It exits with 1 when the run failed.
+
+* The files listed in the export's `manifest.json` are copied to `RUN_DIR/dataset` and checked, and training uses that copy, so the export is only read. The copy is deleted when the run ends; `RUN_DIR/manifest.json` stays.
+* Creating `RUN_DIR/cancel`, or SIGTERM, stops the run at the next batch and keeps the checkpoints saved so far. Weights are in `RUN_DIR/train/weights/`.
+* `gpu` means CUDA or Apple's GPU and fails without one; an explicit choice is never switched.
+* Nothing is downloaded or reported: internet sockets are refused, Ultralytics gets its own settings inside the run with every logger off, and mixed precision (its check downloads a model), plots and data-loader workers are off.
+* A killed process (SIGKILL, power loss) cannot clean up: `status.json` keeps saying `running` and the dataset copy stays.
+
 ## Tests
 
 From the repository root, with the project's `.venv`:
@@ -95,4 +105,4 @@ From the repository root, with the project's `.venv`:
 .venv/bin/python -m unittest discover -s vision/tests -t .
 ```
 
-`tests/test_vision.py` covers this package and `tests/test_predict.py` the model run (its real run is skipped without Ultralytics). The `…_matches_opencv` tests check that the wrapper gives what `cv2` gives.
+`tests/test_vision.py` covers this package, `tests/test_predict.py` the model run and `tests/test_train_worker.py` the training worker (their real runs are skipped without Ultralytics). The `…_matches_opencv` tests check that the wrapper gives what `cv2` gives.

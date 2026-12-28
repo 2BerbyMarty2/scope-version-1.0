@@ -152,7 +152,7 @@ test('version 3 databases gain recipes and keep their annotations', async () => 
     db.saveAnnotations(identity, source, { revision: 0, fingerprint: source.fingerprint, classes: [], boxes: [] })
     db.close()
     const old = new DatabaseSync(filename)
-    old.exec('DROP TABLE exports; DROP TABLE recipe_revisions; DROP TABLE recipes; PRAGMA user_version = 3')
+    old.exec('DROP TABLE runs; DROP TABLE exports; DROP TABLE recipe_revisions; DROP TABLE recipes; PRAGMA user_version = 3')
     old.close()
     db = new ProjectRepository(filename)
     assert.equal(db.annotations(identity, source).reviewed, true)

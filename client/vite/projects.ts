@@ -21,7 +21,7 @@ export async function readJson(req: IncomingMessage) {
   }
 }
 
-export function projectRoutes(databasePath: string): Plugin {
+export function projectRoutes(databasePath: string, busy?: (projectId: string) => boolean): Plugin {
   let repository: ProjectRepository | undefined
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {
@@ -60,6 +60,7 @@ export function projectRoutes(databasePath: string): Plugin {
       const id = decodeURIComponent(path.slice('/api/projects/'.length))
       if (req.method === 'PATCH') return sendJson(res, 200, db.update(id, await readJson(req)))
       if (req.method === 'DELETE') {
+        if (busy?.(id)) throw new ProjectError(409, 'This project is training a model. Cancel the run first.')
         db.remove(id)
         return sendJson(res, 200, {})
       }

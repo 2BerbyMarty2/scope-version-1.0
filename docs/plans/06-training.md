@@ -4,10 +4,12 @@
 
 ## 06.1 · Run one training job
 
-- [ ] Select a dataset version, compatible base weights, epochs, image size, batch size and available CPU or accelerator. Validate the snapshot, runtime, disk space and destination. Use Device estimates as guidance and report actual runtime errors.
-- [ ] Show the proposed configuration before an explicit start. Create a run ID and isolated output location. Record project, dataset, model revision, seed, parameters, runtime versions and timestamps.
-- [ ] Begin with one active local worker. Track queued, running, cancelling, cancelled, failed, interrupted and completed states. Stream bounded logs and epoch metrics. Reconnect the UI by run ID after reload.
-- [ ] Request a graceful stop on cancellation. Preserve valid checkpoints. Reconcile unfinished records after a server restart. Allow resume only with a compatible checkpoint and matching inputs.
+- [x] Select a dataset version, compatible base weights, epochs, image size, batch size and available CPU or accelerator. Validate the snapshot, runtime, disk space and destination. Use Device estimates as guidance and report actual runtime errors.
+- [x] Show the proposed configuration before an explicit start. Create a run ID and isolated output location. Record project, dataset, model revision, seed, parameters, runtime versions and timestamps.
+- [x] Begin with one active local worker. Track queued, running, cancelling, cancelled, failed, interrupted and completed states. Stream bounded logs and epoch metrics. Reconnect the UI by run ID after reload.
+- [x] Request a graceful stop on cancellation. Preserve valid checkpoints. Reconcile unfinished records after a server restart. Allow resume only with a compatible checkpoint and matching inputs.
+
+Done 2026-12-28, except resume: a stopped run can only be started again. Device estimates are not shown on the Training tab. A run is a separate Python process (`vision/train_worker.py`) with its own folder in `data/.scope/runs/<id>/`, followed by `server/src/TrainingRuns.ts`; the `runs` table (database version 6) keeps what was asked for.
 
 ## 06.2 · Review and reuse results
 

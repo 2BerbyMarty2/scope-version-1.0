@@ -36,7 +36,7 @@ export function modelInference(projectRoot: string, run: Runner = defaultRunner)
 }
 
 // The real path of the model's weights: the first .pt file by name in models/<modelId>/.
-async function findWeights(modelsDir: string, modelId: string): Promise<string> {
+export async function findWeights(modelsDir: string, modelId: string): Promise<string> {
   // Compared with the listing, so a disk that ignores case doesn't accept another spelling of the id.
   const folders = await readdir(modelsDir).catch((): string[] => [])
   const folder = path.join(modelsDir, modelId)
@@ -59,7 +59,7 @@ async function findWeights(modelsDir: string, modelId: string): Promise<string> 
 }
 
 // The model's own model.json wins over the catalog. Undefined when neither says.
-async function modelType(projectRoot: string, modelId: string): Promise<string | undefined> {
+export async function modelType(projectRoot: string, modelId: string): Promise<string | undefined> {
   for (const file of [
     path.join(projectRoot, 'models', modelId, 'model.json'),
     path.join(projectRoot, 'model-info', `${modelId}.json`),

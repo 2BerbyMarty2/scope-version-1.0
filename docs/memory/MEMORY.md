@@ -30,9 +30,9 @@ folder scan and local diagnostics endpoints.
 
 ## Open work
 
-Trying a detection model on one image works from Annotate → Suggestions. Next is training ([HANDOFF](../../HANDOFF.md) task 2).
+Trying a model (Annotate → Suggestions) and training on an export (Training tab) work. Next is run history ([HANDOFF](../../HANDOFF.md) task 3).
 
-Training and History still show placeholders. Annotation shows folder review progress and can navigate across thumbnail pages. Zoom, pan and undo still need work.
+History still shows a placeholder. Annotation shows folder review progress and can navigate across thumbnail pages. Zoom, pan and undo still need work.
 Graph flows are also temporary. The [eight plans](../plans/README.md)
 cover the workflow through training and run comparison, plus a project restructure. Phase 01 now reads real images through the Python file manager with Vite.
 [Phase 01.2](../plans/01-project-images.md) tracks durable directory grants. Project storage and metadata are implemented.

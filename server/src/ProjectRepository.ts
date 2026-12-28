@@ -7,6 +7,7 @@ import { seedProjects } from '../../client/src/data/sampleProjects.ts'
 import { annotationSave, type ImageAnnotations, type ImageIdentity, type ImageSource } from '../../client/src/data/annotationSchema.ts'
 import { parseSteps } from '../../client/src/components/preprocess/types.ts'
 import type { SavedExport } from '../../client/src/data/datasetSchema.ts'
+import type { RunRecord } from '../../client/src/data/trainingSchema.ts'
 import type { Recipe } from '../../client/src/data/recipe.ts'
 import type { Project } from '../../client/src/types.ts'
 
@@ -43,7 +44,7 @@ function recipeSteps(value: unknown) {
   return JSON.stringify(steps)
 }
 
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 
 export class ProjectRepository {
   private db: DatabaseSync
@@ -100,6 +101,13 @@ export class ProjectRepository {
           id TEXT PRIMARY KEY,
           project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
           path TEXT UNIQUE NOT NULL, record TEXT NOT NULL
+        )`)
+      }
+      if (version < 6) {
+        this.db.exec(`CREATE TABLE runs (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          record TEXT NOT NULL
         )`)
       }
       if (version < SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
@@ -224,6 +232,17 @@ export class ProjectRepository {
   removeExport(projectId: string, id: string) {
     const result = this.db.prepare('DELETE FROM exports WHERE id = ? AND project_id = ?').run(id, projectId)
     if (result.changes === 0) throw new ProjectError(404, 'This export is no longer in the list.')
+  }
+
+  // Training runs, newest first. What happens during a run is kept in its folder, not here.
+  runs(projectId: string): RunRecord[] {
+    return this.db.prepare('SELECT record FROM runs WHERE project_id = ? ORDER BY rowid DESC').all(projectId)
+      .map((row) => JSON.parse(String(row.record)))
+  }
+
+  recordRun(projectId: string, record: RunRecord) {
+    this.db.prepare('INSERT INTO runs (id, project_id, record) VALUES (?, ?, ?)')
+      .run(record.id, projectId, JSON.stringify(record))
   }
 
   checkExportDirectory(projectId: string, directoryId: string, directoryPath: string) {

@@ -1,5 +1,6 @@
-import { TabPlaceholder } from '../../components/TabPlaceholder'
+import { TrainingPanel } from '../../components/training/TrainingPanel'
+import { useProject } from './useProject'
 
 export function TrainingTab() {
-  return <TabPlaceholder title="Training" description="Model training will go here." />
+  return <TrainingPanel project={useProject()} />
 }
