@@ -8,6 +8,7 @@ import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Project } from '@scope/shared/types'
 import { count, SPLITS } from '../export/labels'
 import { trainingApi } from './api'
+import { DeviceAdvice } from './DeviceAdvice'
 import { DEVICE_CHOICES, fieldErrors, NUMBER_FIELDS, toNumber, trainable, type NumberFieldName } from './runs'
 
 interface TrainingFormProps {
@@ -193,6 +194,7 @@ export function TrainingForm({ project, ready, activeRun, onStarted, onRefused }
               </Field>
             </div>
           </fieldset>
+          <DeviceAdvice model={model} />
           {!review && (
             <div className="flex flex-wrap items-center gap-3">
               <button ref={reviewButton} type="submit" className={btnPrimary} disabled={!ready || !!activeRun}>Review</button>

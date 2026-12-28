@@ -70,5 +70,10 @@ export function useTrainingRuns(projectId: string, selectedId: string | null) {
 
   const reload = useCallback(() => setVersion((value) => value + 1), [])
 
-  return { runs, detail, error, update, reload }
+  const forget = useCallback((id: string) => {
+    setRuns((list) => list?.filter((entry) => entry.id !== id))
+    setVersion((value) => value + 1)
+  }, [])
+
+  return { runs, detail, error, update, reload, forget }
 }

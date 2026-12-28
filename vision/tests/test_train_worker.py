@@ -80,9 +80,9 @@ class Folders(unittest.TestCase):
         with open(os.path.join(self.run_dir, "config.json"), "w") as file:
             json.dump(config, file)
 
-    def start(self):
+    def start(self, *flags):
         with open(os.path.join(self.run_dir, "log.txt"), "wb") as log:
-            return subprocess.Popen([sys.executable, "-m", "vision.train_worker", self.run_dir],
+            return subprocess.Popen([sys.executable, "-m", "vision.train_worker", *flags, self.run_dir],
                                     cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
 
     def finish(self):
@@ -289,6 +289,45 @@ class TrainingTests(Folders):
         self.assertGreaterEqual(status["epoch"], 1)
         self.assertTrue(os.path.isfile(os.path.join(self.run_dir, status["best"])))
         self.assert_clean()
+
+    def test_resume_after_cancel(self):
+        self.configure(epochs=4)
+        process = self.start()
+        self.addCleanup(process.kill)
+        cancel = os.path.join(self.run_dir, "cancel")
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline and process.poll() is None:
+            try:
+                if self.status()["epoch"] >= 1:
+                    break
+            except FileNotFoundError:
+                pass
+            time.sleep(0.01)
+        open(cancel, "w").close()
+        process.wait(timeout=120)
+        first = self.status()
+        self.assertEqual(first["state"], "cancelled", self.log())
+        done = first["epoch"]
+        self.assertLess(done, 4, "training finished before it could be cancelled")
+
+        # What the server does before it starts the worker again.
+        os.remove(cancel)
+        with open(os.path.join(self.run_dir, "status.json"), "w") as file:
+            json.dump({**first, "state": "running", "finishedAt": None, "best": None, "resumedFromEpoch": done}, file)
+        process = self.start("--resume")
+        process.wait(timeout=600)
+        status = self.status()
+        self.assertEqual((process.returncode, status["state"]), (0, "completed"), self.log())
+        self.assertEqual([entry["epoch"] for entry in status["metrics"]], [1, 2, 3, 4], self.log())
+        self.assertEqual(status["metrics"][:done], first["metrics"])
+        self.assertEqual((status["resumedFromEpoch"], status["startedAt"]), (done, first["startedAt"]))
+        self.assertTrue(os.path.isfile(os.path.join(self.run_dir, status["best"])))
+        self.assert_clean()
+
+    def test_resume_without_a_checkpoint(self):
+        self.configure()
+        self.assertEqual(self.start("--resume").wait(timeout=120), 1)
+        self.assertIn("no checkpoint", self.status()["error"])
 
     def test_cancel_file(self):
         self.cancel_after_first_epoch(lambda _: open(os.path.join(self.run_dir, "cancel"), "w").close())

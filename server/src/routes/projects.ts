@@ -2,7 +2,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
 import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
-export function projectRoutes(databasePath: string, busy?: (projectId: string) => boolean): Routes {
+export function projectRoutes(
+  databasePath: string, busy?: (projectId: string) => boolean, discardRuns?: (runIds: string[]) => Promise<void>,
+): Routes {
   let repository: ProjectRepository | undefined
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {
@@ -46,7 +48,10 @@ export function projectRoutes(databasePath: string, busy?: (projectId: string) =
       if (req.method === 'PATCH') return sendJson(res, 200, db.update(id, await readJson(req)))
       if (req.method === 'DELETE') {
         if (busy?.(id)) throw new ProjectError(409, 'This project is training a model. Cancel the run first.')
+        const runIds = db.runs(id).map((run) => run.id)
         db.remove(id)
+        // Not waited for: the project is gone either way, and the Trash can be slow.
+        void discardRuns?.(runIds)
         return sendJson(res, 200, {})
       }
     }

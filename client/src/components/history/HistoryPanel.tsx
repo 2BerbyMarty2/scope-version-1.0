@@ -12,6 +12,8 @@ import { NewModelNotice } from '../training/NewModelNotice'
 import { CompareRuns } from './CompareRuns'
 import { modelName, when } from './format'
 import { PublishDialog } from './PublishDialog'
+import { DeleteRunDialog } from './DeleteRunDialog'
+import { ResumeRun } from '../training/ResumeRun'
 
 // The History tab: every run of the project, side by side comparison, and adding results to the library.
 export function HistoryPanel({ project }: { project: Project }) {
@@ -20,11 +22,13 @@ export function HistoryPanel({ project }: { project: Project }) {
 
 function History({ project }: { project: Project }) {
   const id = useId()
-  const { runs, error, update, reload } = useTrainingRuns(project.id, null)
+  const { runs, error, update, reload, forget } = useTrainingRuns(project.id, null)
   const loadProjects = useProjectsStore((s) => s.load)
   const [selection, setSelection] = useState<string[]>([])
   const [publishingId, setPublishingId] = useState<string>()
   const [addedId, setAddedId] = useState<string>()
+  const [deletingId, setDeletingId] = useState<string>()
+  const heading = useRef<HTMLHeadingElement>(null)
   const [now, setNow] = useState(Date.now)
   const active = !!runs?.some(isActive)
 
@@ -54,7 +58,7 @@ function History({ project }: { project: Project }) {
       {selected.length > 1 && <CompareRuns runs={selected} now={now} onClear={() => setSelection([])} />}
 
       <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
-        <h2 id={id} className="text-base font-semibold">Training runs</h2>
+        <h2 id={id} ref={heading} tabIndex={-1} className="text-base font-semibold">Training runs</h2>
         {!runs ? (
           !error && <p role="status" className="text-sm text-muted">Loading runs…</p>
         ) : !runs.length ? (
@@ -73,12 +77,26 @@ function History({ project }: { project: Project }) {
               {runs.map((run) => (
                 <RunCard key={run.id} run={run} now={now} selectable={runs.length > 1}
                   checked={selection.includes(run.id)} blocked={!comparable(selected, run)} justAdded={addedId === run.id}
-                  onToggle={() => toggle(run.id)} onPublish={() => setPublishingId(run.id)} />
+                  onToggle={() => toggle(run.id)} onPublish={() => setPublishingId(run.id)} onDelete={() => setDeletingId(run.id)}
+                  projectId={project.id} onResumed={update} />
               ))}
             </ul>
           </>
         )}
       </section>
+
+      <DeleteRunDialog
+        projectId={project.id}
+        run={runs?.find((run) => run.id === deletingId)}
+        onClose={() => setDeletingId(undefined)}
+        onDeleted={(runId) => {
+          setDeletingId(undefined)
+          setSelection((current) => current.filter((entry) => entry !== runId))
+          forget(runId)
+          // The card that had focus is gone; wait for the dialog to close.
+          requestAnimationFrame(() => heading.current?.focus())
+        }}
+      />
 
       <PublishDialog
         projectId={project.id}
@@ -107,9 +125,12 @@ interface CardProps {
   justAdded: boolean
   onToggle: () => void
   onPublish: () => void
+  onDelete: () => void
+  projectId: string
+  onResumed: (run: Run) => void
 }
 
-function RunCard({ run, now, selectable, checked, blocked, justAdded, onToggle, onPublish }: CardProps) {
+function RunCard({ run, now, selectable, checked, blocked, justAdded, onToggle, onPublish, onDelete, projectId, onResumed }: CardProps) {
   const id = useId()
   const best = bestEpoch(run.metrics)
   const link = useRef<HTMLAnchorElement>(null)
@@ -159,11 +180,19 @@ function RunCard({ run, now, selectable, checked, blocked, justAdded, onToggle, 
 
       {run.error && <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm text-danger-soft">{run.error}</p>}
 
-      {canPublish(run) && (
-        <div>
-          <button type="button" className={btnSecondary} aria-describedby={`${id}-title`} onClick={onPublish}>
-            Add to model library
-          </button>
+      {run.resumable && <ResumeRun projectId={projectId} run={run} onResumed={onResumed} />}
+      {(canPublish(run) || !isActive(run)) && (
+        <div className="flex flex-wrap gap-3">
+          {canPublish(run) && (
+            <button type="button" className={btnSecondary} aria-describedby={`${id}-title`} onClick={onPublish}>
+              Add to model library
+            </button>
+          )}
+          {!isActive(run) && (
+            <button type="button" className={btnSecondary} aria-describedby={`${id}-title`} onClick={onDelete}>
+              Delete
+            </button>
+          )}
         </div>
       )}
       {run.publishedAs && (

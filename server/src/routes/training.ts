@@ -29,6 +29,11 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Route
       if (req.method === 'POST') return sendJson(res, 201, await runs.start(project, await readJson(req), 'app'))
     } else if (action === undefined && req.method === 'GET') {
       return sendJson(res, 200, runs.get(project, id))
+    } else if (action === undefined && req.method === 'DELETE') {
+      await runs.remove(project, id)
+      return sendJson(res, 200, {})
+    } else if (action === 'resume' && req.method === 'POST') {
+      return sendJson(res, 200, runs.resume(project, id))
     } else if (action === 'cancel' && req.method === 'POST') {
       return sendJson(res, 200, runs.cancel(project, id))
     } else if (action === 'publish' && req.method === 'POST') {

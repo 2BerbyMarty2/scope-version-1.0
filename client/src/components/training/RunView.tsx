@@ -4,6 +4,7 @@ import type { EpochMetrics, Run, RunDetail, RunState } from '@scope/shared/train
 import { btnDanger, btnSecondary } from '../../styles'
 import { Dialog } from '../ui/Dialog'
 import { trainingApi } from './api'
+import { ResumeRun } from './ResumeRun'
 import { DEVICE_LABELS, elapsed, formatMetric, isActive, STATE_LABELS } from './runs'
 
 const METRICS: { key: Exclude<keyof EpochMetrics, 'epoch'>; label: string }[] = [
@@ -91,6 +92,7 @@ export function RunView({ projectId, run, onChange }: { projectId: string; run: 
       {run.error && <p role="alert" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-sm text-danger-soft">{run.error}</p>}
       {!run.error && run.state === 'interrupted' && <p className="text-sm text-warn">The run stopped without finishing.</p>}
       {cancelError && <p role="alert" className="break-words text-sm text-danger-soft">{cancelError}</p>}
+      {run.resumable && <ResumeRun projectId={projectId} run={run} onResumed={(next) => { setCancelling(false); onChange(next) }} />}
 
       <div className="flex flex-col gap-1">
         <p className="text-sm">Epoch {run.epoch} of {run.epochs}</p>
@@ -133,7 +135,7 @@ export function RunView({ projectId, run, onChange }: { projectId: string; run: 
       {'log' in run && <Log text={run.log} />}
 
       <Dialog open={confirming && active} onClose={() => setConfirming(false)} title="Cancel this training run?">
-        <p className="mt-2 text-sm text-muted">Training stops and this run can’t be resumed.</p>
+        <p className="mt-2 text-sm text-muted">Training stops. You can resume it later from its last finished epoch.</p>
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" className={btnSecondary} onClick={() => setConfirming(false)}>Keep running</button>
           <button type="button" className={btnDanger} onClick={() => void cancel()}>Cancel run</button>

@@ -17,7 +17,7 @@
 - A suggestion counts as already labeled only if a box of the same class nearly matches it (overlap of 0.8 or more).
 - Every run starts Python and loads the model again, so it takes a few seconds.
 - The preprocessing preview shows 16-bit grayscale images almost white.
-- A stopped training run cannot be resumed.
+- A run can only be resumed if it finished an epoch and its dataset export is unchanged.
 - In the dev server, a finished model download or a model added from a run (by you or an agent) reloads the open page, so unsaved input there is lost.
 - With Look and train, an agent starts, cancels and publishes without a click in the app. Whether it asks first depends on the agent app.
 - A folder preprocessing run stops if you leave the Annotation page.
@@ -25,7 +25,7 @@
 - Undo does not cover adding or renaming a class.
 - A model added from History can't be renamed or deleted in the app. Delete its folder in `models/` by hand.
 - In a built app, a model added from History appears after a reload.
-- Deleting a project leaves its run folders in `data/.scope/runs`. No screen deletes old runs, and each keeps a copy of its base weights.
+- Deleted runs go to the Trash, so disk space is freed only when it is emptied. If the Trash can't be used when a project is deleted, its run folders stay in `data/.scope/runs`.
 - If CUDA runs out of memory in the first epoch, Ultralytics lowers the batch size by itself. The page still shows the size you asked for; the log says what was used.
 - Just after the computer wakes, a running run can show as interrupted. Switch away from the page and back to read it again.
 - Preprocessing results larger than 1600 pixels on a side are shown reduced. The size in the panel is the real one. The practice sample still uses an approximation.

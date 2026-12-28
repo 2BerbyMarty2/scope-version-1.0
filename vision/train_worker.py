@@ -1,11 +1,11 @@
 """Trains a YOLO detection model for one run of the local S.C.O.P.E. server.
 
-    python -m vision.train_worker RUN_DIR
+    python -m vision.train_worker [--resume] RUN_DIR
 
 Started from the repository root as its own process, with stdout and stderr in RUN_DIR/log.txt. It reads
 RUN_DIR/config.json, keeps RUN_DIR/status.json up to date (the shape is `workerStatusSchema` in
 shared/src/trainingSchema.ts) and stops when RUN_DIR/cancel appears or on SIGTERM. Nothing is downloaded or
-sent anywhere. The weights named in the config must already have been checked: loading a .pt file can run code.
+sent anywhere. With --resume it goes on from RUN_DIR/train/weights/last.pt and keeps the earlier metrics. The weights named in the config must already have been checked: loading a .pt file can run code.
 """
 
 import datetime
@@ -47,7 +47,7 @@ def _now():
 class Status:
     """status.json. Every change is written at once, and a heartbeat keeps `updatedAt` fresh."""
 
-    def __init__(self, run_dir):
+    def __init__(self, run_dir, resume=False):
         self.path = os.path.join(run_dir, "status.json")
         self._lock = threading.Lock()
         self._stopped = threading.Event()
@@ -58,6 +58,19 @@ class Status:
             "epoch": 0, "device": None, "metrics": [], "error": None,
             "versions": {"python": platform.python_version()}, "best": None,
         }
+        if resume:
+            self._keep_earlier()
+
+    def _keep_earlier(self):
+        """What the run had done before, from the status.json the server has reset for this resume."""
+        try:
+            with open(self.path, encoding="utf-8") as file:
+                earlier = json.load(file)
+            for key in ("startedAt", "epoch", "metrics", "resumedFromEpoch"):
+                if key in earlier:
+                    self.data[key] = earlier[key]
+        except (OSError, ValueError, TypeError):
+            print("Could not read the earlier status.json.", file=sys.stderr)
 
     def write(self, **changes):
         with self._lock:
@@ -69,7 +82,9 @@ class Status:
             os.replace(temporary, self.path)
 
     def add_epoch(self, entry):
-        self.write(epoch=entry["epoch"], metrics=[*self.data["metrics"], entry])
+        # A resumed run may redo an epoch that had been reported but not saved.
+        earlier = [done for done in self.data["metrics"] if done["epoch"] < entry["epoch"]]
+        self.write(epoch=entry["epoch"], metrics=[*earlier, entry])
 
     def start_heartbeat(self):
         def beat():
@@ -274,7 +289,7 @@ def _import_libraries(run_dir):
     return torch, ultralytics, YOLO
 
 
-def _train(run_dir, status, check):
+def _train(run_dir, status, check, resume=False):
     config = read_config(run_dir)
     source = os.path.realpath(config["dataset"])
     if os.path.commonpath([source, run_dir]) == run_dir:
@@ -286,10 +301,26 @@ def _train(run_dir, status, check):
     if "'" in weights or "'" in run_dir:
         raise Refused("Training cannot run from a folder with an apostrophe in its path.")
 
+    last = os.path.join(run_dir, "train", "weights", "last.pt")
+    if resume:
+        if not os.path.isfile(last) or not os.path.getsize(last):
+            raise Refused("This run has no checkpoint to resume from.")
+        weights = last
+
     check()
     raw, classes, images = read_manifest(source)
-    with open(os.path.join(run_dir, "manifest.json"), "wb") as file:
-        file.write(raw)
+    copy_of_manifest = os.path.join(run_dir, "manifest.json")
+    if resume:
+        try:
+            with open(copy_of_manifest, "rb") as file:
+                unchanged = file.read() == raw
+        except OSError:
+            unchanged = False
+        if not unchanged:
+            raise Refused("The dataset has changed since this run started, so the run cannot go on.")
+    else:
+        with open(copy_of_manifest, "wb") as file:
+            file.write(raw)
     dataset = os.path.join(run_dir, "dataset")
     shutil.rmtree(dataset, ignore_errors=True)
     # A checkpoint holds the weights, their average and the optimizer, and there are two of them.
@@ -318,6 +349,11 @@ def _train(run_dir, status, check):
 
     _add_callbacks(model, status, check, device)
     check()
+    if resume:
+        # Everything else comes from the checkpoint, including where the results go.
+        model.train(resume=True, data=os.path.join(dataset, "data.yaml"), imgsz=config["imageSize"],
+                    batch=config["batch"], device=0 if device == "cuda" else device)
+        return
     model.train(
         data=os.path.join(dataset, "data.yaml"), epochs=config["epochs"], imgsz=config["imageSize"],
         batch=config["batch"], device=0 if device == "cuda" else device, seed=config["seed"],
@@ -352,9 +388,11 @@ def _add_callbacks(model, status, check, device):
 
     model.add_callback("on_pretrain_routine_start", check_device)
     for event in ("on_pretrain_routine_end", "on_train_start", "on_train_epoch_start", "on_train_batch_start",
-                  "on_train_batch_end", "on_val_batch_start", "on_model_save"):
+                  "on_train_batch_end", "on_val_batch_start"):
         model.add_callback(event, stop_if_asked)
     model.add_callback("on_train_epoch_end", keep_losses)
+    # Recorded as soon as its checkpoint is saved, so the metrics and last.pt agree.
+    model.add_callback("on_model_save", record_epoch)
     model.add_callback("on_fit_epoch_end", record_epoch)
 
 
@@ -379,10 +417,10 @@ def _explain(error):
     return f"Training failed: {first}"
 
 
-def run(run_dir):
+def run(run_dir, resume=False):
     """Does the run and gives its final state."""
     run_dir = os.path.realpath(run_dir)
-    status = Status(run_dir)
+    status = Status(run_dir, resume)
     status.write()
     status.start_heartbeat()
 
@@ -401,7 +439,7 @@ def run(run_dir):
     state, message = "completed", None
     try:
         check()
-        _train(run_dir, status, check)
+        _train(run_dir, status, check, resume)
     except Cancelled:
         state = "cancelled"
     except Refused as refusal:
@@ -423,12 +461,16 @@ def run(run_dir):
 
 
 def main():
-    if len(sys.argv) != 2 or not os.path.isdir(sys.argv[1]):
-        print("Usage: python -m vision.train_worker RUN_DIR", file=sys.stderr)
+    args = sys.argv[1:]
+    resume = args[:1] == ["--resume"]
+    if resume:
+        args = args[1:]
+    if len(args) != 1 or not os.path.isdir(args[0]):
+        print("Usage: python -m vision.train_worker [--resume] RUN_DIR", file=sys.stderr)
         return 2
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(line_buffering=True)
-    return 1 if run(sys.argv[1]) == "failed" else 0
+    return 1 if run(args[0], resume) == "failed" else 0
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
     modelFolderRoutes(config.modelsDir),
     systemInfo({ projectRoot: config.root, modelsDir: config.modelsDir }),
     projectImageRoutes(config.root, config.database),
-    projectRoutes(config.database, training.busy),
+    projectRoutes(config.database, training.busy, training.runs.discardFolders),
     modelRoutes(config.root, config.database),
     training,
     agentRoutes(config, training),

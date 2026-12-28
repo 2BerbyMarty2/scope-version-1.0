@@ -380,6 +380,10 @@ export class ProjectRepository {
       .run(record.id, projectId, JSON.stringify(record))
   }
 
+  removeRun(projectId: string, id: string) {
+    this.db.prepare('DELETE FROM runs WHERE id = ? AND project_id = ?').run(id, projectId)
+  }
+
   checkExportDirectory(projectId: string, directoryId: string, directoryPath: string) {
     const project = this.list().find((entry) => entry.id === projectId)
     if (!project?.directories.some((d) => d.id === directoryId && d.path === directoryPath && d.access !== 'read')) {

@@ -72,6 +72,8 @@ export const workerStatusSchema = z.object({
   versions: z.record(z.string(), z.string()),
   // Relative to the run folder. Null when there are no usable weights.
   best: z.string().nullable(),
+  // Epochs already finished when the run was last resumed. Missing when it never was.
+  resumedFromEpoch: z.number().int().nonnegative().optional(),
 })
 
 export type WorkerStatus = z.infer<typeof workerStatusSchema>
@@ -87,6 +89,10 @@ export interface Run extends Omit<RunRecord, 'device' | 'startedBy'>, Omit<Worke
   startedAt: string | null
   // The id of the models/ folder made from this run, if there is one.
   publishedAs: string | null
+  // Whether the run stopped early and has a checkpoint to go on from.
+  resumable: boolean
+  // What the run's folder takes on disk. Null while the run is active.
+  diskBytes: number | null
 }
 
 export interface RunDetail extends Run {

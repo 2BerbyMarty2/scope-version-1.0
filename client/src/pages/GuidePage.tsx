@@ -95,7 +95,7 @@ const topics: Topic[] = [
       ['Choose the settings', 'Open Training, pick the export and a base model, and set epochs, image size and batch. Choose Review, check the settings and choose Start training.'],
       ['Follow the run', 'The page shows progress, losses, accuracy and the log. Training keeps running if you close the page or the app. Cancel run stops it and keeps the checkpoints saved so far.'],
     ],
-    note: 'One run can train at a time. A run that was cut off cannot be resumed. Open History to compare runs that used the same export, and to add a completed run’s best weights to the model library.',
+    note: 'One run can train at a time. A run that was cancelled or cut off can be resumed from its last finished epoch, as long as its dataset export is unchanged. Open History to compare runs that used the same export, to add a completed run’s best weights to the model library, and to delete runs you no longer need.',
     action: 'Open Training', path: '/training', project: true,
   },
   {
@@ -151,7 +151,7 @@ const topics: Topic[] = [
     steps: [
       ['Saved projects and preferences', 'Projects, their assignments and annotations on real images are saved to a local database. App preferences, device permissions and the last speed test are saved in this browser.'],
       ['Temporary tools', 'Practice boxes and unsaved preprocessing steps are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
-      ['Training runs', 'Runs are saved on this computer. A run continues if you close the page, and History keeps it. A stopped run can’t be resumed.'],
+      ['Training runs', 'Runs are saved on this computer. A run continues if you close the page, and History keeps it. A stopped run can be resumed if it finished at least one epoch. Deleting a run or its project moves the run’s folder to the Trash.'],
     ],
     note: 'For projects made before the local database, open your original browser profile and address and use Review browser import.',
     action: 'Open Projects', path: '/',

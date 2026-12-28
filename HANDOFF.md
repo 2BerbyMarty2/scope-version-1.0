@@ -38,7 +38,7 @@ The original notes: a Python module that reads the image through `file_manager.p
 - [x] Show the settings, then start only when the user presses Start. One run at a time.
 - [x] Show progress, metrics and logs. Support cancel, and find the run again after a page reload or server restart.
 
-Done, as a separate process: [train_worker.py](vision/train_worker.py), [TrainingRuns.ts](server/src/TrainingRuns.ts), [training.ts](server/src/routes/training.ts) and [components/training](client/src/components/training). Resume is not built.
+Done, as a separate process: [train_worker.py](vision/train_worker.py), [TrainingRuns.ts](server/src/TrainingRuns.ts), [training.ts](server/src/routes/training.ts) and [components/training](client/src/components/training). Resume was added by [plan 10](docs/plans/10-training-lifecycle.md), with run deletion.
 
 ### 3. Run history ([plan 06.2](docs/plans/06-training.md))
 

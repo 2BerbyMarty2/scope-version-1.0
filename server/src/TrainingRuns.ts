@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync,
-  realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  lstatSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs'
 import { copyFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
@@ -11,8 +11,8 @@ import {
   type Run, type RunDetail, type RunRecord, type RunStarter, type RunState, type WorkerStatus,
 } from '@scope/shared/trainingSchema'
 import { findWeights, modelType } from './ModelInference.ts'
-import { pythonCandidates } from './process.ts'
-import { ImageRequestError } from './ProjectImages.ts'
+import { defaultRunner, pythonCandidates } from './process.ts'
+import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
 import type { SavedExport } from '@scope/shared/datasetSchema'
 
@@ -33,6 +33,14 @@ export const LOG_CHARACTERS = 16 * 1024
 
 // Run folders being started right now, so two requests can't both find nothing running.
 const starting = new Set<string>()
+// Run folders being moved to the Trash right now.
+const removing = new Set<string>()
+
+// Where the worker writes the checkpoint a stopped run goes on from.
+const LAST_WEIGHTS = 'train/weights/last.pt'
+
+// Sends a run's folder to the operating system's Trash.
+export type TrashRun = (runsDir: string, runId: string) => Promise<void>
 
 const spawnDetached: SpawnWorker = (python, args, cwd, logFile) => {
   const log = openSync(logFile, 'a')
@@ -70,11 +78,18 @@ export async function trainableWeights(root: string, modelId: string): Promise<s
   return weights
 }
 
-export function trainingRuns(projectRoot: string, runsDir: string, repository: () => ProjectRepository, spawnWorker: SpawnWorker = spawnDetached) {
+export function trainingRuns(
+  projectRoot: string, runsDir: string, repository: () => ProjectRepository,
+  spawnWorker: SpawnWorker = spawnDetached, trashRun?: TrashRun,
+) {
   const root = path.resolve(projectRoot)
   const runs = path.resolve(runsDir)
 
   const modelsDir = path.join(root, 'models')
+
+  const trash: TrashRun = trashRun ?? (async (dir, id) => {
+    await runImageModule(root, defaultRunner, ['file_manager.run_files', 'trash', dir, id], { timeout: 45_000 })
+  })
 
   // Which run each model folder was made from, by the `runId` in its model.json.
   const published = (): Map<string, string> => new Map(entries(modelsDir)
@@ -100,7 +115,11 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
       error,
       versions: status?.versions ?? {},
       best: status?.best ?? null,
+      ...(status?.resumedFromEpoch === undefined ? {} : { resumedFromEpoch: status.resumedFromEpoch }),
       publishedAs: models.get(record.id) ?? null,
+      resumable: (state === 'cancelled' || state === 'interrupted' || state === 'failed') && !models.has(record.id) &&
+        (status?.epoch ?? 0) < record.epochs && hasCheckpoint(path.join(runs, record.id)),
+      diskBytes: isActive(state) ? null : sizeOf(path.join(runs, record.id)),
     }
   }
 
@@ -116,18 +135,33 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
     return existsSync(path.join(folder, 'config.json')) && isActive(inspect(folder).state)
   })
 
+  // Refuses a run whose process may still be writing to its folder.
+  const stillAlive = (folder: string, state: RunState) => {
+    const pid = readPid(folder)
+    return isActive(state) || (state === 'interrupted' && pid !== undefined && isAlive(pid))
+  }
+
   // Spawns the worker with the first Python that starts: the project's own one if it is there.
-  const launch = (folder: string): number => {
+  const launch = (folder: string, flags: string[] = []): number => {
     const [venv, ...system] = pythonCandidates(root, process.platform)
     for (const python of existsSync(venv.file) ? [venv] : system) {
       try {
-        const pid = spawnWorker(python.file, [...python.args, '-m', 'vision.train_worker', folder], root, path.join(folder, 'log.txt'))
+        const pid = spawnWorker(python.file, [...python.args, '-m', 'vision.train_worker', ...flags, folder], root, path.join(folder, 'log.txt'))
         if (pid !== undefined) return pid
       } catch {
         // Try the next one.
       }
     }
     throw new ImageRequestError(503, 'Python could not be started, so training did not begin. Check the project\'s .venv.')
+  }
+
+  // Only ever a folder directly inside the runs folder, and never a link.
+  const discard = async (id: string) => {
+    const folder = path.join(runs, id)
+    if (path.dirname(folder) !== runs) throw new ImageRequestError(400, 'That is not a run folder.')
+    if (!lstatSync(folder, { throwIfNoEntry: false })) return
+    await trash(runs, id)
+    if (existsSync(folder)) throw new ImageRequestError(500, 'The run\'s folder could not be moved to the Trash.')
   }
 
   return {
@@ -246,6 +280,80 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
       return view(record)
     },
 
+    // Goes on from the run's last checkpoint, in the same folder. All of it is synchronous, so
+    // nothing can see the run half reset or start another one in between.
+    resume(projectId: string, id: string): Run {
+      const record = find(projectId, id)
+      const folder = path.join(runs, record.id)
+      if (removing.has(folder)) throw new ImageRequestError(409, 'This run is being deleted.')
+      if (starting.has(runs) || anyActive()) {
+        throw new ImageRequestError(409, 'Another training run is still going. Wait for it to finish or cancel it.')
+      }
+      const before = view(record)
+      if (!before.resumable) throw new ImageRequestError(409, 'This run can\'t be resumed.')
+      if (stillAlive(folder, before.state)) {
+        throw new ImageRequestError(409, 'The process of this run still seems to be running. Try again when it has stopped.')
+      }
+      // The worker copies the dataset again, so it has to be the one the run started on.
+      const dataset = readJsonFile(path.join(folder, 'config.json'))?.dataset
+      const manifest = typeof dataset === 'string' ? readText(path.join(dataset, 'manifest.json')) : undefined
+      if (manifest === undefined) throw new ImageRequestError(409, 'The dataset of this run is no longer where it was saved.')
+      if (manifest !== readText(path.join(folder, 'manifest.json'))) {
+        throw new ImageRequestError(409, 'The dataset of this run has changed, so the run can\'t go on.')
+      }
+
+      const statusFile = path.join(folder, 'status.json')
+      const pidFile = path.join(folder, 'pid')
+      const old = { status: readText(statusFile), pid: readText(pidFile) }
+      const status = readStatus(folder)!
+      const now = Date.now()
+      // The time spent training so far is kept: the time the run lay stopped is left out.
+      const spent = Math.max(0, Date.parse(status.finishedAt ?? status.updatedAt) - Date.parse(status.startedAt)) || 0
+      try {
+        rmSync(path.join(folder, 'cancel'), { force: true })
+        rmSync(pidFile, { force: true })
+        writeFileSync(statusFile, JSON.stringify({
+          ...status, state: 'running', startedAt: new Date(now - spent).toISOString(), finishedAt: null,
+          updatedAt: new Date(now).toISOString(), error: null, best: null, resumedFromEpoch: status.epoch,
+        }))
+        writeFileSync(pidFile, String(launch(folder, ['--resume'])))
+      } catch (error) {
+        if (old.status !== undefined) writeFileSync(statusFile, old.status)
+        if (old.pid !== undefined) writeFileSync(pidFile, old.pid)
+        if (error instanceof ImageRequestError) throw error
+        throw new ImageRequestError(500, 'The training run could not be resumed.')
+      }
+      return view(record)
+    },
+
+    // Moves the run's folder to the Trash and forgets the run. A model made from it stays.
+    async remove(projectId: string, id: string): Promise<void> {
+      const record = find(projectId, id)
+      const folder = path.join(runs, record.id)
+      if (removing.has(folder)) throw new ImageRequestError(409, 'This run is already being deleted.')
+      if (stillAlive(folder, inspect(folder).state)) {
+        throw new ImageRequestError(409, 'This run is still going. Cancel it first.')
+      }
+      removing.add(folder)
+      try {
+        await discard(record.id)
+        repository().removeRun(projectId, record.id)
+      } finally {
+        removing.delete(folder)
+      }
+    },
+
+    // For a project that has been deleted: its rows are gone already, so this only clears the folders.
+    async discardFolders(ids: string[]): Promise<void> {
+      for (const id of ids) {
+        try {
+          await discard(id)
+        } catch (error) {
+          console.error(`The folder of training run ${id} could not be moved to the Trash`, error)
+        }
+      }
+    },
+
     cancel(projectId: string, id: string): Run {
       const record = find(projectId, id)
       const folder = path.join(runs, record.id)
@@ -355,6 +463,30 @@ function describe({ record, status, modelId, name, base, manifest, bytes }: {
       trainedAt,
     },
     runId: record.id,
+  }
+}
+
+const hasCheckpoint = (folder: string) =>
+  ['config.json', 'manifest.json', 'base.pt'].every((name) => existsSync(path.join(folder, name))) &&
+  fileInside(folder, LAST_WEIGHTS) !== undefined
+
+// The bytes of the files in a folder. Links are not followed.
+function sizeOf(folder: string): number {
+  try {
+    return readdirSync(folder, { withFileTypes: true }).reduce((total, entry) => {
+      const file = path.join(folder, entry.name)
+      return total + (entry.isDirectory() ? sizeOf(file) : entry.isFile() ? statSync(file).size : 0)
+    }, 0)
+  } catch {
+    return 0
+  }
+}
+
+function readText(file: string): string | undefined {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return undefined
   }
 }
 
