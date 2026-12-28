@@ -1,6 +1,6 @@
 # 04 · Model management and inference
 
-**Draft.** Requires [01](01-project-images.md) for images and local services. Use [02](02-annotation.md) before accepting predictions into annotations.
+**Built**, apart from the later extensions. Requires [01](01-project-images.md) for images and local services. Use [02](02-annotation.md) before accepting predictions into annotations.
 
 ## 04.1 · Run one local model
 

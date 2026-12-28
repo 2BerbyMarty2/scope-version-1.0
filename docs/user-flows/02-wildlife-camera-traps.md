@@ -14,8 +14,8 @@
 | 4 | Run a pretrained detector to separate empty frames | Batch inference ([plan 04](../plans/04-models.md) covers one image; batch is new) | Not planned |
 | 5 | Label species on a small sample | Annotation: classes and boxes | Prototype |
 | 6 | Export a training and validation split | Dataset export ([plan 05](../plans/05-datasets.md)) | Available |
-| 7 | Train and record the run | Training tab ([plan 06](../plans/06-training.md)) | Planned |
-| 8 | Auto-label new photos, then accept or correct | Model suggestions ([plan 04](../plans/04-models.md)) | Planned |
+| 7 | Train and record the run | Training tab ([plan 06](../plans/06-training.md)) | Prototype |
+| 8 | Auto-label new photos, then accept or correct | Model suggestions ([plan 04](../plans/04-models.md)) | Prototype |
 | 9 | Review uncertain results with the keyboard only | Review queue and shortcuts ([ideas](../IDEAS.md)) | Idea |
 | 10 | Export species counts by camera and date | CSV export | Not planned |
 

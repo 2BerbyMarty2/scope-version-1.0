@@ -6,7 +6,7 @@ Five target scenarios for shaping the app. These are proposals, not commitments.
 | --- | --- |
 | [Factory defect inspection](01-defect-inspection.md) | Balanced splits and per-class results for rare defects; a saved pass/fail threshold |
 | [Wildlife camera traps](02-wildlife-camera-traps.md) | Recursive import that copes with tens of thousands of images; batch inference |
-| [Lab or microscopy counting](03-lab-counting.md) | Zoom and pan in the editor; tiling |
+| [Lab or microscopy counting](03-lab-counting.md) | Tiling |
 | [Recycling sorting](04-recycling-sorting.md) | Video frame extraction; augmentation controls |
 | [Construction site safety](05-site-safety.md) | Video input; face blurring |
 

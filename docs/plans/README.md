@@ -1,6 +1,6 @@
 # Implementation plans
 
-Phases 01, 02, 03 and 05 are in progress. The remaining plans are drafts. The checkboxes track proposed work. Mark a task complete only after its acceptance checks pass. Record the test outcome and any remaining limitations in the session notes.
+Phases 01 to 09 are built apart from the extensions listed in [HANDOFF](../../HANDOFF.md) and each plan. The checkboxes track proposed work. Mark a task complete only after its acceptance checks pass. Record the test outcome and any remaining limitations in the session notes.
 
 | Phase | Depends on | First usable result |
 | --- | --- | --- |
@@ -14,13 +14,23 @@ Phases 01, 02, 03 and 05 are in progress. The remaining plans are drafts. The ch
 | [08 · Project restructure](08-project-restructure.md) | Existing v2 app | Built: standalone Fastify server, one install, shared contracts, components in feature folders. |
 | [09 · Agent access](09-agent-access.md) | 06, 07 and 08.2 | Ask an agent about projects and image counts, then train through it. |
 
+## Extension plans (10–16)
+
+Built on top of Phases 01–09. Pick in order, or jump straight to [16](16-verification-and-polish.md) for verification on real data first.
+
+| Phase | Depends on | First usable result |
+| --- | --- | --- |
+| [10 · Training lifecycle](10-training-lifecycle.md) | 06 | Delete old runs, clean up on project delete, and resume stopped runs from `last.pt`. |
+| [11 · Directories, backups and preview](11-directory-workflows-and-backups.md) | 01, 03 | Pick folders natively when assigning, export/restore project bundles, browse old recipe versions, and fix 16-bit previews. |
+| [12 · Background exports and formats](12-background-exports-and-formats.md) | 05, 09 | Exports survive page navigation, COCO/VOC formats work, and agents can propose exports for user confirmation. |
+| [13 · Polygons and segmentation](13-polygons-and-segmentation.md) | 02, 03, 12.2 | Draw and track polygons, export YOLO-Seg datasets, and run/train YOLO11-seg models. |
+| [14 · Warm inference, batch and video](14-batch-inference-video-and-models.md) | 04, 12.1 | Fast warm inference, whole-folder review queue, video inference, more verified downloads, and trained-model evaluation. |
+| [15 · Executable Graph flows](15-graph-execution.md) | 07, 12.1, 14.2 | Validate, preview and run multi-stage pipelines built on the Graph tab. |
+| [16 · Verification and repo hygiene](16-verification-and-polish.md) | 01–09 | Real-data acceptance, Claude Code/Desktop MCP tests, cross-platform checks, Vitest, linting and open decisions. |
+
 ## Start here
 
-The file bridge and real image browser are working. Project records and metadata now persist in SQLite. The remaining Phase 01 work is durable folder grants.
-
-Phase 08 is built. The other moves its first version proposed were dropped.
-
-For the shortest route to a useful labeling tool, finish 01 and the core of 02. Then export original images through 05. The optional extensions in each plan can wait until the core workflow passes.
+The labeling, export, training and history path works. [10](10-training-lifecycle.md) is built. What is left is extensions ([11](11-directory-workflows-and-backups.md) through [15](15-graph-execution.md)) and verification on real data ([16](16-verification-and-polish.md)).
 
 ## Completion checklist for each phase
 

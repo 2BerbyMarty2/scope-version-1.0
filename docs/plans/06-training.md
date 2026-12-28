@@ -1,6 +1,6 @@
 # 06 · Training and run history
 
-**Draft.** Requires a runnable detector from [04](04-models.md) and a validated snapshot from [05](05-datasets.md). Replace [Training](../../client/src/pages/project/TrainingTab.tsx) and [History](../../client/src/pages/project/HistoryTab.tsx) together so every job has a durable record.
+**Built**, apart from resuming a run and deleting runs. Requires a runnable detector from [04](04-models.md) and a validated snapshot from [05](05-datasets.md). [Training](../../client/src/pages/project/TrainingTab.tsx) and [History](../../client/src/pages/project/HistoryTab.tsx) give every job a durable record.
 
 ## 06.1 · Run one training job
 

@@ -18,7 +18,7 @@
 ## 05.3 · Reuse datasets
 
 - [x] Record each finished export in the project and list them on Overview. Say when a folder is gone.
-- [ ] Let [training](06-training.md) select one.
+- [x] Let [training](06-training.md) select one.
 - [x] Add a dataset folder that was exported earlier or moved.
 
 ## Acceptance

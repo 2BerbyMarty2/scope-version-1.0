@@ -27,7 +27,7 @@ The S.C.O.P.E. server: Fastify, this computer only. `src/app.ts` runs the `/api`
 
 `part` has to be `quick` or `slow` (anything else is a 400). Each part is kept for 30 seconds and one read runs at a time, and `?refresh=1` skips the kept answer, as for `/api/system`.
 
-The Device calls are GET only. Every route answers only this computer's own page: the `Host` header has to be localhost, and a request the browser marks `Sec-Fetch-Site: cross-site` or `same-site` gets a 403, so another website can't read it. Project changes, annotation saves, previews and opening the folder picker also need an `Origin` that matches the host. When Fastify replaces the Vite plugin, keep those checks and the fixed commands.
+The Device calls are GET only. Every route answers only this computer's own page: the `Host` header has to be localhost, and a request the browser marks `Sec-Fetch-Site: cross-site` or `same-site` gets a 403, so another website can't read it. Project changes, annotation saves, previews and opening the folder picker also need an `Origin` that matches the host.
 
 The files are plain TypeScript that Node runs as it is (no enums, no parameter properties, `import type` for types, `.ts` in relative imports), which `erasableSyntaxOnly` in `client/tsconfig.node.json` enforces. To try the inspector on its own:
 

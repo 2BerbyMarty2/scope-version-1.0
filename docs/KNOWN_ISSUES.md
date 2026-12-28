@@ -12,7 +12,7 @@
 
 ## Misleading indicators
 
-- Image browsing scans the immediate folder for PNG, JPEG and WebP files. The native picker must confirm access each time you reopen the editor.
+- Image browsing scans the immediate folder for PNG, JPEG and WebP files. The native picker confirms a folder the first time; it is then remembered for reading until you choose Forget, unassign it or delete the project.
 - Model suggestions are not saved. Changing the image, reloading or running again discards them, and dismissed ones come back on the next run.
 - A suggestion counts as already labeled only if a box of the same class nearly matches it (overlap of 0.8 or more).
 - Every run starts Python and loads the model again, so it takes a few seconds.
@@ -23,7 +23,6 @@
 - A folder preprocessing run stops if you leave the Annotation page.
 - Removing the last box, by deleting or undoing, is saved only after you choose "Mark as reviewed (empty)". Until then the saved image keeps that box.
 - Undo does not cover adding or renaming a class.
-- A model added from History can't be renamed or deleted in the app. Delete its folder in `models/` by hand.
 - In a built app, a model added from History appears after a reload.
 - Deleted runs go to the Trash, so disk space is freed only when it is emptied. If the Trash can't be used when a project is deleted, its run folders stay in `data/.scope/runs`.
 - If CUDA runs out of memory in the first epoch, Ultralytics lowers the batch size by itself. The page still shows the size you asked for; the log says what was used.

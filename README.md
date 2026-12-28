@@ -2,7 +2,7 @@
 
 Smart Custom Object Project Environment is a local workspace for organizing computer vision projects, exploring models and trying out annotation tools. This is the v2 React application.
 
-**Before you label images** — Annotation opens real project images and saves classes and boxes in the local database. Edits save automatically on real images. Confirm empty images explicitly. Training is still a placeholder.
+**Before you label images** — Annotation opens real project images and saves classes and boxes in the local database. Edits save automatically on real images. Confirm empty images explicitly. You can export a YOLO dataset, train a detection model on it and compare runs.
 
 ## Run locally
 

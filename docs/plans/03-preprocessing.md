@@ -16,7 +16,7 @@
 - [x] Pin an exact recipe revision to each [export](05-datasets.md).
 - [x] Move boxes through resize, letterbox, flip, crop and rotate with [explicit coordinate transforms](../../vision/labels.py). Map box corners in pixel space, clip to output bounds, then normalize again. Report cut and dropped boxes, and refuse a size change that labels cannot follow.
 - [x] Use the same transforms for labeled [exports](05-datasets.md), and record the dropped boxes there.
-- [ ] Add batch processing with progress, cancellation and an output directory separate from originals. Publish completed output only after validation.
+- [x] Add batch processing with progress, cancellation and an output directory separate from originals. Publish completed output only after validation.
 
 ## Acceptance
 

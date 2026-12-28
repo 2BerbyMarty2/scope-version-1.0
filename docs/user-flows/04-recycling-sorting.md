@@ -14,7 +14,7 @@
 | 4 | Label each item by material | Annotation: classes and boxes | Prototype |
 | 5 | Add variations in blur, rotation and lighting | Augmentation settings | Not planned |
 | 6 | Export a training and validation split | Dataset export ([plan 05](../plans/05-datasets.md)) | Available |
-| 7 | Train and record the run | Training tab ([plan 06](../plans/06-training.md)) | Planned |
+| 7 | Train and record the run | Training tab ([plan 06](../plans/06-training.md)) | Prototype |
 | 8 | Check accuracy for each material | Per-class metrics ([plan 06](../plans/06-training.md) covers overall metrics; per-class is new) | Not planned |
 | 9 | Check speed on this computer | Device page speed test and compatibility | Available |
 | 10 | Check speed on the target board (Jetson, Raspberry Pi) | Target-device benchmark | Not planned |

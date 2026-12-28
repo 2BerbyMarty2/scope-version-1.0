@@ -1,6 +1,6 @@
 # 09 · Agent access
 
-Written 2026-12-28. 09.1 to 09.3 (read-only, with Settings and the Guide topic) are built; 09.4 is not. Let an agent app on this computer (Claude Code, Claude Desktop or another MCP client) look through projects, count images, and start and follow training. Uses the server from [08.2](08-project-restructure.md), training from [06](06-training.md) and the image counts from [07](07-graph-dashboard.md).
+Written 2026-12-28. 09.1 to 09.4 are built; not yet tried from Claude Code or Claude Desktop. Let an agent app on this computer (Claude Code, Claude Desktop or another MCP client) look through projects, count images, and start and follow training. Uses the server from [08.2](08-project-restructure.md), training from [06](06-training.md) and the image counts from [07](07-graph-dashboard.md).
 
 ## Goal
 

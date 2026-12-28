@@ -10,7 +10,7 @@ These choices are visible in the current implementation. Their tradeoffs explain
 | Key annotations by directory ID, path and filename, and check a content fingerprint | Same-named images stay separate and replaced files are detected. | Labels must be reconnected when a folder is moved, renamed or reassigned. |
 | Reconnect detached labels automatically, by file identity when listing and by content when opening | Labels survive reassigned, moved and renamed folders without a manual step. | A copied folder shows progress only as its images are opened. |
 | One annotation revision per project | Stale saves from another tab are rejected instead of overwriting. | Editing two images in two tabs can conflict because the project’s classes are shared. |
-| Confirm each folder in the native picker before reading it | A path typed in the browser never grants access by itself. | Access must be confirmed again each time the editor opens. |
+| Confirm each folder in the native picker before reading it | A path typed in the browser never grants access by itself. | A confirmed folder is remembered for reading; saving always asks the picker. |
 | Keep catalog facts separate from model weights | Users can inspect a model before obtaining its weights. | The loader must reconcile catalog entries, local metadata and files. |
 | Assign multiple models and directories to a project | One workspace can hold several workflows. | Tools must filter directories by access mode and check model support separately. |
 | Run Python diagnostics through a Node adapter | The Device page can use OS and Python information unavailable in a browser. | The report format is a contract shared with the client. Keep the contract tests current. |
@@ -20,6 +20,5 @@ These choices are visible in the current implementation. Their tradeoffs explain
 ## Decisions still open
 
 - How should project records move between browsers or machines?
-- Should folder grants outlive the editor, and how are they revoked?
 
 Record the chosen approach, date, rationale and migration impact here when a decision is made. The [roadmap](ROADMAP.md) lists proposed sequencing.
