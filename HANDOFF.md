@@ -65,7 +65,7 @@ Done: see [components/annotate](client/src/components/annotate).
 
 ### 6. Later
 
-- [ ] Save graphs and build the Overview dashboard ([plan 07](docs/plans/07-graph-dashboard.md)).
+- [x] Save graphs and build the Overview dashboard ([plan 07](docs/plans/07-graph-dashboard.md)).
 - [ ] Real model downloads ([plan 04.2](docs/plans/04-models.md)).
 - [ ] Move the server out of Vite and regroup folders ([plan 08](docs/plans/08-project-restructure.md)). It touches nearly every file, so do it alone, never beside other work. Its Python step must also include `dataset_export/`.
 
@@ -107,7 +107,7 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 ## Facts worth knowing
 
 - **Machine:** Apple silicon with MPS, no CUDA. The `.venv` has Ultralytics 8.4.56 and PyTorch 2.12.0.
-- **Database:** version 7. For a new table, raise `SCHEMA_VERSION`, add an `if (version < N)` block and extend the migration test. A backup is made by itself.
+- **Database:** version 8. For a new table, raise `SCHEMA_VERSION`, add an `if (version < N)` block and extend the migration test. A backup is made by itself.
 - **Local only:** each route checks that the request comes from the app's own page, and changes also check `Origin`. Folders are reached through grants from the native picker. Keep both.
 - **Python calls:** `runImageModule` in [ProjectImages.ts](server/src/ProjectImages.ts) handles input, cancelling and progress lines on stderr. Python replies with `status` and `value` or `message`.
 - **Node runs the server files directly**, so no enums or parameter properties, and relative imports in `server/` end in `.ts`.
@@ -133,7 +133,7 @@ node --test server/test/*.test.ts
 for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
 ```
 
-On 2026-12-28 these passed: 122 server tests, 146 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
+On 2026-12-28 these passed: 135 server tests, 146 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
 
 ### Testing in the browser
 

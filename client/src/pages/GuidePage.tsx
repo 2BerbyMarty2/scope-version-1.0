@@ -120,7 +120,7 @@ const topics: Topic[] = [
       ['Draw a relationship', 'Pick a connection type such as Trains on. Drag from a connection point on the model to the directory containing its training images.'],
       ['Organize the diagram', 'Drag items into position or choose Arrange to line them up in two columns.'],
     ],
-    note: 'Connections describe an idea. Drawing them never starts training or moves files. Graphs reset when you leave the page.',
+    note: 'Connections describe an idea. Drawing them never starts training or moves files. Graphs are saved with the project as you edit.',
     action: 'Open Graph', path: '/graph', project: true,
   },
   {
@@ -139,7 +139,7 @@ const topics: Topic[] = [
     intro: 'Before working with a dataset, check which parts of the app keep your changes.',
     steps: [
       ['Saved projects and preferences', 'Projects, their assignments and annotations on real images are saved to a local database. App preferences, device permissions and the last speed test are saved in this browser.'],
-      ['Temporary tools', 'Practice boxes, unsaved preprocessing steps and graph layouts are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
+      ['Temporary tools', 'Practice boxes, unsaved preprocessing steps are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
       ['Planned tools', 'Training and History are placeholders. You cannot start a training job or review previous runs there yet.'],
     ],
     note: 'For projects made before the local database, open your original browser profile and address and use Review browser import.',

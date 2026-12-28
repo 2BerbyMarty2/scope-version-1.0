@@ -47,6 +47,11 @@ async function runExport(request: DatasetExportRequest, signal: AbortSignal, onP
 export function DatasetExport({ project }: { project: Project }) {
   const [open, setOpen] = useState(false)
   const [saved, setSaved] = useState(0)
+  function changed() {
+    setSaved((value) => value + 1)
+    // The dashboard above reads the same list.
+    window.dispatchEvent(new Event('scope-exports-changed'))
+  }
   return (
     <section aria-labelledby="dataset-export-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
@@ -58,9 +63,9 @@ export function DatasetExport({ project }: { project: Project }) {
           {open ? 'Close' : 'Export dataset'}
         </button>
       </div>
-      {open && <ExportForm key={JSON.stringify(project.directories)} project={project} onSaved={() => setSaved((value) => value + 1)} />}
+      {open && <ExportForm key={JSON.stringify(project.directories)} project={project} onSaved={changed} />}
       <ExportList projectId={project.id} version={saved} />
-      <FindExports key={project.id} project={project} onFound={() => setSaved((value) => value + 1)} />
+      <FindExports key={project.id} project={project} onFound={changed} />
     </section>
   )
 }

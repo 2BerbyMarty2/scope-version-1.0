@@ -5,7 +5,6 @@
 | Trigger | Effect | Current precaution |
 | --- | --- | --- |
 | Leave [Annotation](../client/src/pages/project/AnnotationTab.tsx) or reload | Practice boxes and preprocessing steps not saved as a recipe can disappear. An interrupted annotation save can leave a draft. | Save preprocessing steps as a recipe before leaving. Reopen the real image in the same browser tab to recover a draft. If the source changed, download the draft before continuing. |
-| Leave [Graph](../client/src/pages/project/GraphTab.tsx) or reload | The editor starts again with a new main flow. | Keep a separate record of any design worth retaining. |
 | Copy or move a labeled folder to another disk | Images show as unreviewed until opened. Labels return when each unchanged image is opened. | Assign the new folder and remove the old assignment first. |
 | Swap filenames, or replace an image and rename it at the same time | Labels stay in the database but may not reconnect. | Rename labeled images to names not already used in the folder. |
 | Delete a project | Its saved classes and boxes are deleted too. | Stop the app and copy the [database](DEVELOPMENT.md#project-database) first. |

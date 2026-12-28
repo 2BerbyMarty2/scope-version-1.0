@@ -56,6 +56,10 @@ export function projectRoutes(databasePath: string, busy?: (projectId: string) =
         db.removeExport(projectId, exportId)
         return sendJson(res, 200, {})
       }
+    } else if (/^\/api\/projects\/[^/]+\/graph$/.test(path)) {
+      const projectId = decodeURIComponent(path.split('/')[3]!)
+      if (req.method === 'GET') return sendJson(res, 200, db.graph(projectId))
+      if (req.method === 'PUT') return sendJson(res, 200, db.saveGraph(projectId, await readJson(req)))
     } else {
       const id = decodeURIComponent(path.slice('/api/projects/'.length))
       if (req.method === 'PATCH') return sendJson(res, 200, db.update(id, await readJson(req)))

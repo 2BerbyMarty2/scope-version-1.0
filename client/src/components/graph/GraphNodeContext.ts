@@ -4,6 +4,7 @@ import type { GraphNodeData, ResolvedGraphNode } from './types'
 interface GraphNodeContextValue {
   resolve: (data: GraphNodeData) => ResolvedGraphNode
   onRemove: (id: string) => void
+  onReassign: (id: string, refId: string) => void
 }
 
 // React Flow only gives a custom node component its own `data` (kind + refId) — this carries
@@ -12,6 +13,7 @@ interface GraphNodeContextValue {
 export const GraphNodeContext = createContext<GraphNodeContextValue>({
   resolve: () => ({ label: 'Unknown' }),
   onRemove: () => {},
+  onReassign: () => {},
 })
 
 export function useGraphNodeContext() {

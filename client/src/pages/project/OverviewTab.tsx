@@ -1,7 +1,7 @@
+import { Dashboard } from '../../components/dashboard/Dashboard'
 import { DatasetExport } from '../../components/export/DatasetExport'
 import { ProjectDirectories } from '../../components/ProjectDirectories'
 import { ProjectModels } from '../../components/ProjectModels'
-import { TabPlaceholder } from '../../components/TabPlaceholder'
 import { useProject } from './useProject'
 
 export function OverviewTab() {
@@ -21,10 +21,10 @@ export function OverviewTab() {
           )}
         </section>
       )}
+      <Dashboard project={project} />
       <ProjectModels project={project} />
       <ProjectDirectories project={project} />
       <DatasetExport project={project} />
-      <TabPlaceholder title="Overview" description="The rest of the project dashboard will go here." />
     </div>
   )
 }

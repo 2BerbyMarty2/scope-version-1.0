@@ -7,6 +7,7 @@ import { projectFields, projectRecord, type ProjectInput } from '../../client/sr
 import { seedProjects } from '../../client/src/data/sampleProjects.ts'
 import { annotationSave, type ImageAnnotations, type ImageIdentity, type ImageSource } from '../../client/src/data/annotationSchema.ts'
 import { parseSteps } from '../../client/src/components/preprocess/types.ts'
+import { graphSave, type SavedGraph } from '../../client/src/data/graphSchema.ts'
 import type { SavedExport } from '../../client/src/data/datasetSchema.ts'
 import type { RunRecord } from '../../client/src/data/trainingSchema.ts'
 import type { Recipe } from '../../client/src/data/recipe.ts'
@@ -45,7 +46,7 @@ function recipeSteps(value: unknown) {
   return JSON.stringify(steps)
 }
 
-const SCHEMA_VERSION = 7
+const SCHEMA_VERSION = 8
 
 export class ProjectRepository {
   private db: DatabaseSync
@@ -117,6 +118,12 @@ export class ProjectRepository {
           project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
           directory_id TEXT NOT NULL, directory_path TEXT NOT NULL, root TEXT NOT NULL,
           PRIMARY KEY (project_id, directory_id)
+        )`)
+      }
+      if (version < 8) {
+        this.db.exec(`CREATE TABLE graphs (
+          project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+          revision INTEGER NOT NULL, content TEXT NOT NULL
         )`)
       }
       if (version < SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
@@ -257,6 +264,49 @@ export class ProjectRepository {
         }))),
       }
     })
+  }
+
+  graph(projectId: string): SavedGraph {
+    const row = this.db.prepare('SELECT revision, content FROM graphs WHERE project_id = ?').get(projectId)
+    return row ? { revision: Number(row.revision), content: JSON.parse(String(row.content)) } : { revision: 0, content: null }
+  }
+
+  saveGraph(projectId: string, input: unknown): { revision: number } {
+    const parsed = graphSave.safeParse(input)
+    if (!parsed.success) throw new ProjectError(400, 'This graph could not be saved. Check flow names and size.')
+    return this.transaction(() => {
+      if (!this.db.prepare('SELECT 1 FROM projects WHERE id = ?').get(projectId)) throw new ProjectError(404, 'This project no longer exists.')
+      if (this.graph(projectId).revision !== parsed.data.revision) {
+        throw new ProjectError(409, 'This graph was changed somewhere else. Reload it before editing.')
+      }
+      const revision = parsed.data.revision + 1
+      this.db.prepare('INSERT OR REPLACE INTO graphs (project_id, revision, content) VALUES (?, ?, ?)')
+        .run(projectId, revision, JSON.stringify(parsed.data.content))
+      return { revision }
+    })
+  }
+
+  // Counts of the saved labels, for the dashboard.
+  labelCounts(projectId: string) {
+    const classes = this.db.prepare('SELECT classes FROM annotation_classes WHERE project_id = ?').get(projectId)
+    // Only folders still assigned for reading: detached and copied-from labels would count twice.
+    const read = this.db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(boxes = '[]'), 0) AS empty,
+      COALESCE(SUM(json_array_length(boxes)), 0) AS boxes FROM image_annotations
+      WHERE project_id = ? AND directory_id = ? AND directory_path = ?`)
+    const images = { total: 0, empty: 0, boxes: 0 }
+    for (const directory of this.list().find((project) => project.id === projectId)?.directories ?? []) {
+      if (directory.access === 'write') continue
+      const row = read.get(projectId, directory.id, directory.path)!
+      images.total += Number(row.total)
+      images.empty += Number(row.empty)
+      images.boxes += Number(row.boxes)
+    }
+    return {
+      classes: classes ? (JSON.parse(String(classes.classes)) as unknown[]).length : 0,
+      labeledImages: Number(images.total) - Number(images.empty),
+      emptyImages: Number(images.empty),
+      boxes: Number(images.boxes),
+    }
   }
 
   // Newest first. The files belong to the user, so each is looked up again.

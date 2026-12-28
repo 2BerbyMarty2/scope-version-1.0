@@ -5,6 +5,7 @@ import { basename, dirname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { ImageRequestError, projectImages } from '../../server/src/ProjectImages.ts'
+import { projectSummary } from '../../server/src/ProjectSummary.ts'
 import { findExports } from '../../server/src/ExportFinder.ts'
 import { batchPreprocess } from '../../server/src/BatchPreprocess.ts'
 import { datasetExport } from '../../server/src/DatasetExport.ts'
@@ -100,6 +101,14 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
       } catch { /* gone */ }
       if (!same) return sendJson(res, 200, {})
       return sendJson(res, 200, { grant: addGrant({ ...saved, project, directory, restored: true }) })
+    }
+
+    if (operation === 'summary') {
+      if (req.method !== 'GET') throw new ImageRequestError(405, 'Use GET to read the summary.')
+      repository ??= new ProjectRepository(databasePath)
+      const value = await projectSummary(repository, url.searchParams.get('project') ?? '',
+        (root, reviews) => read('list', root, '0', 'read', '', { reviews }))
+      return sendJson(res, 200, value)
     }
 
     const grant = url.searchParams.get('grant') ?? ''

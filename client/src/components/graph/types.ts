@@ -39,6 +39,10 @@ export interface ResolvedGraphNode {
   label: string
   model?: Model
   access?: DirectoryAccess
+  // Set when the model or directory is no longer assigned to the project; `choices` are the
+  // assigned ones of the same kind it can be pointed at instead.
+  unresolved?: boolean
+  choices?: { refId: string; label: string }[]
 }
 
 // The node card's fixed width, used for the card's own layout and the Arrange column math.
@@ -47,8 +51,7 @@ export const NODE_WIDTH = 192
 
 export const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 }
 
-// A saved flow: its own nodes, edges and viewport, switchable from the flow bar. Kept in memory
-// only, like the rest of this tab — nothing here is written to the project or persisted.
+// A saved flow: its own nodes, edges and viewport, switchable from the flow bar (see persist.ts).
 export interface GraphFlow {
   id: string
   name: string

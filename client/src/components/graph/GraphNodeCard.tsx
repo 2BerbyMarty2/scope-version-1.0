@@ -9,15 +9,15 @@ import { NODE_WIDTH, type FlowNode } from './types'
 // A model/directory node on the graph canvas. Dragging, selecting and connecting (via the two
 // handles below) are all React Flow's own behavior — this component only renders the card.
 export function GraphNodeCard({ id, data, selected }: NodeProps<FlowNode>) {
-  const { resolve, onRemove } = useGraphNodeContext()
+  const { resolve, onRemove, onReassign } = useGraphNodeContext()
   const info = resolve(data)
 
   return (
     <div
       style={{ width: NODE_WIDTH }}
       className={`group flex overflow-hidden rounded-md border bg-panel shadow-lg ${
-        selected ? 'border-accent-soft outline-2 outline-accent-soft' : 'border-line'
-      }`}
+        selected ? 'border-accent-soft outline-2 outline-accent-soft' : info.unresolved ? 'border-danger' : 'border-line'
+      } ${info.unresolved ? 'border-dashed' : ''}`}
     >
       <Handle type="target" position={Position.Left} />
       <span aria-hidden="true" className={`w-[3px] shrink-0 ${data.kind === 'model' ? 'bg-accent-soft/70' : 'bg-line-hover'}`} />
@@ -42,7 +42,43 @@ export function GraphNodeCard({ id, data, selected }: NodeProps<FlowNode>) {
           </button>
         </div>
 
-        {data.kind === 'model' && info.model && (
+        {info.unresolved && (
+          <div className="flex flex-col items-start gap-1 pl-10">
+            <span className="text-xs font-medium text-danger-soft">Unresolved: not assigned</span>
+            {info.choices?.length ? (
+              <select
+                value=""
+                onChange={(e) => onReassign(id, e.target.value)}
+                aria-label={`Reassign ${info.label}`}
+                className="nodrag nopan nokey w-full cursor-pointer rounded-md border border-line bg-field px-1 py-0.5 text-xs text-fg focus-visible:outline-2 focus-visible:outline-accent-soft"
+              >
+                <option value="" disabled>
+                  Reassign to…
+                </option>
+                {info.choices.map((choice) => (
+                  <option key={choice.refId} value={choice.refId}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-xs text-muted">No assigned {data.kind} to use instead.</span>
+            )}
+            <button
+              type="button"
+              aria-label={`Remove unresolved ${info.label}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onRemove(id)
+              }}
+              className="nodrag cursor-pointer rounded text-xs text-muted underline hover:text-danger-soft focus-visible:outline-2 focus-visible:outline-accent-soft"
+            >
+              Remove node
+            </button>
+          </div>
+        )}
+
+        {data.kind === 'model' && info.model && !info.unresolved && (
           <div className="flex flex-wrap items-center gap-1 pl-10">
             <ModelTypeBadge type={info.model.type} />
             <SupportBadge support={info.model.support} />

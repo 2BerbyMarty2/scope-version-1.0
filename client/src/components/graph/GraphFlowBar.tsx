@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Dialog } from '../Dialog'
 import { btnDanger, btnSecondary } from '../../styles'
 import { CheckIcon, ChevronDownIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from '../icons'
+import { MAX_FLOWS, MAX_NAME } from './persist'
 import type { GraphFlow } from './types'
 
 const POPOVER_WIDTH = 260
@@ -30,6 +31,7 @@ export function GraphFlowBar({ flows, activeFlowId, onSwitch, onCreate, onRename
   const [pendingDelete, setPendingDelete] = useState<GraphFlow | null>(null)
 
   const activeFlow = flows.find((f) => f.id === activeFlowId)
+  const full = flows.length >= MAX_FLOWS
 
   useEffect(() => {
     const menu = menuRef.current
@@ -95,9 +97,10 @@ export function GraphFlowBar({ flows, activeFlowId, onSwitch, onCreate, onRename
         <button
           type="button"
           aria-label="New flow"
-          title="New flow"
+          title={full ? `A project can have ${MAX_FLOWS} flows` : 'New flow'}
+          disabled={full}
           onClick={onCreate}
-          className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-fg active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-soft"
+          className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-fg active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-soft disabled:pointer-events-none disabled:opacity-30"
         >
           <PlusIcon width={14} height={14} />
         </button>
@@ -120,6 +123,8 @@ export function GraphFlowBar({ flows, activeFlowId, onSwitch, onCreate, onRename
                   <input
                     autoFocus
                     value={draftName}
+                    maxLength={MAX_NAME}
+                    aria-label={`New name for ${flow.name}`}
                     onChange={(e) => setDraftName(e.target.value)}
                     onBlur={commitRename}
                     onKeyDown={onRenameKeyDown}
@@ -159,8 +164,9 @@ export function GraphFlowBar({ flows, activeFlowId, onSwitch, onCreate, onRename
                       type="button"
                       aria-label={`Duplicate ${flow.name}`}
                       title="Duplicate"
+                      disabled={full}
                       onClick={() => onDuplicate(flow.id)}
-                      className="grid size-6 cursor-pointer place-items-center rounded text-faint hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft"
+                      className="grid size-6 cursor-pointer place-items-center rounded text-faint hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft disabled:pointer-events-none disabled:opacity-30"
                     >
                       <CopyIcon width={13} height={13} />
                     </button>

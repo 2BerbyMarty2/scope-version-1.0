@@ -152,7 +152,7 @@ test('version 3 databases gain recipes and keep their annotations', async () => 
     db.saveAnnotations(identity, source, { revision: 0, fingerprint: source.fingerprint, classes: [], boxes: [] })
     db.close()
     const old = new DatabaseSync(filename)
-    old.exec('DROP TABLE folder_grants; DROP TABLE runs; DROP TABLE exports; DROP TABLE recipe_revisions; DROP TABLE recipes; PRAGMA user_version = 3')
+    old.exec('DROP TABLE graphs; DROP TABLE folder_grants; DROP TABLE runs; DROP TABLE exports; DROP TABLE recipe_revisions; DROP TABLE recipes; PRAGMA user_version = 3')
     old.close()
     db = new ProjectRepository(filename)
     assert.equal(db.annotations(identity, source).reviewed, true)
@@ -180,6 +180,26 @@ test('a remembered folder is forgotten when it is no longer read under the same 
     db.rememberFolder(identity, '/real/images')
     db.update(project.id, { directories: [] })
     assert.equal(db.rememberedFolder(project.id, 'd'), undefined)
+  } finally {
+    db.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a graph is saved per project and a stale save is refused', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'scope-graph-'))
+  const db = new ProjectRepository(join(directory, 'projects.sqlite'))
+  try {
+    const project = db.create({ name: 'Graphs', modelIds: [], directories: [] })
+    const content = { flows: [{ id: 'f', name: 'Main', nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }], activeFlowId: 'f' }
+    assert.deepEqual(db.graph(project.id), { revision: 0, content: null })
+    assert.deepEqual(db.saveGraph(project.id, { revision: 0, content }), { revision: 1 })
+    assert.throws(() => db.saveGraph(project.id, { revision: 0, content }), { status: 409 })
+    assert.throws(() => db.saveGraph(project.id, { revision: 1, content: { ...content, activeFlowId: 'x' } }), { status: 400 })
+    assert.deepEqual(db.graph(project.id), { revision: 1, content })
+    assert.deepEqual(db.labelCounts(project.id), { classes: 0, labeledImages: 0, emptyImages: 0, boxes: 0 })
+    db.remove(project.id)
+    assert.equal(db.graph(project.id).revision, 0)
   } finally {
     db.close()
     await rm(directory, { recursive: true, force: true })

@@ -33,7 +33,7 @@ folder scan and local diagnostics endpoints.
 Trying a model (Annotate → Suggestions) training on an export and run history work. The editor has zoom, pan, undo and class rename. Confirmed folders are remembered, datasets can be re-added, and a whole folder can be preprocessed. Next are the later items ([HANDOFF](../../HANDOFF.md) task 6).
 
 Annotation shows folder review progress and can navigate across thumbnail pages.
-Graph flows are also temporary. The [eight plans](../plans/README.md)
+Graph flows are saved per project, and Overview has a dashboard. The [eight plans](../plans/README.md)
 cover the workflow through training and run comparison, plus a project restructure. Phase 01 now reads real images through the Python file manager with Vite.
 [Phase 01.2](../plans/01-project-images.md) tracks durable directory grants. Project storage and metadata are implemented.
 The SQLite routes run through Vite. Phase 08 moves them to a Fastify server.

@@ -14,7 +14,7 @@ Reviewed against the v2 source on 2026-12-28. “Available” means the describe
 | Annotation | Prototype | Autosave boxes, recover interrupted edits, record empty reviews, zoom and pan, undo and redo, rename classes, and step through images with folder progress. | Polygons. |
 | Preprocessing | Prototype | Configure steps and see the real Python result on a project image. Boxes follow the steps. Save steps as named recipes in the project. | [Process folders](plans/03-preprocessing.md). |
 | Dataset export | Partial | Save reviewed images and boxes as a versioned YOLO dataset from Overview, with a repeatable split and an optional recipe. See earlier exports and open their folders. | [Select an export for training](plans/06-training.md). |
-| Graph | Prototype | Build and edit flows in memory. | Save flows and define execution behavior. |
+| Graph | Available | Build flows that are saved per project; reassign items that are no longer assigned. | Define execution behavior. |
 | Training | Partial | Train a detection model on an exported dataset, follow progress and logs, and cancel. A run goes on when the app is closed. | Resume. |
 | History | Partial | See every run with its best metrics, compare runs on the same export, and add a completed run to the model library. | Delete runs and trained models. |
 | Settings | Available | Customize appearance, project order, sidebar, graph grid and speed tests. Edit a project and choose its default image directory. | Keep controls in sync as tools gain settings. |

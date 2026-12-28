@@ -53,6 +53,7 @@ interface GraphCanvasProps {
   onViewportChange: (viewport: Viewport) => void
   resolve: (data: GraphNodeData) => ResolvedGraphNode
   onRemoveNode: (id: string) => void
+  onReassignNode: (id: string, refId: string) => void
   onRemoveEdge: (id: string) => void
   onSetEdgeKind: (id: string, kind: ConnectionKind) => void
   onDropItem: (kind: GraphNodeKind, refId: string, x: number, y: number) => void
@@ -76,6 +77,7 @@ export function GraphCanvas({
   onViewportChange,
   resolve,
   onRemoveNode,
+  onReassignNode,
   onRemoveEdge,
   onSetEdgeKind,
   onDropItem,
@@ -117,7 +119,7 @@ export function GraphCanvas({
   }
 
   return (
-    <GraphNodeContext.Provider value={{ resolve, onRemove: onRemoveNode }}>
+    <GraphNodeContext.Provider value={{ resolve, onRemove: onRemoveNode, onReassign: onReassignNode }}>
       <GraphEdgeContext.Provider value={{ onRemove: onRemoveEdge, onSetKind: onSetEdgeKind }}>
         <ReactFlow
           snapToGrid={snapToGrid}
@@ -127,6 +129,7 @@ export function GraphCanvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          defaultViewport={viewport}
           isValidConnection={isValidConnection}
           onMoveEnd={(_, vp) => onViewportChange(vp)}
           nodeTypes={nodeTypes}
