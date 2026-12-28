@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-S.C.O.P.E. (Smart Custom Object Project Environment) **v2** — a from-scratch restart on the `v2` branch. The v1 app (a local Flask + TypeScript web app for building YOLO object-detection datasets) is frozen on `main` and tagged `v1`. Nothing from v1's code was carried over; the only thing kept is the pre-trained YOLO weights in `models/`.
+S.C.O.P.E. (Smart Custom Object Project Environment) **v2** — a from-scratch restart, now on `main`. The v1 app (a local Flask + TypeScript web app for building YOLO object-detection datasets) is frozen at the `v1` tag. Nothing from v1's code was carried over; the only thing kept is the pre-trained YOLO weights in `models/`.
 
 v2 is being built as a TypeScript-first Node + React app (see Tech stack below). The annotator came first and saves boxes on real images; reviewed images export as a YOLO dataset. One image can be tried on a local detection model; the Training tab trains on an export; History compares runs and publishes their weights; the annotation editor zooms, pans, undoes and renames classes. `docs/` holds the feature status (`FEATURES.md`), known issues, architecture, phased plans (`plans/README.md`) and the session handoff (`memory/MEMORY.md`); keep them current when behavior changes. Anything from v1 can be recovered with `git show v1:<path>`.
 
@@ -72,6 +72,6 @@ Tests run from the repo root: `node --test server/test/*.test.ts`, and `.venv/bi
 
 ## Workflow
 
-Commit messages: short, imperative, present-tense summary lines (e.g. "Add video/train/performance tabs"); a `feat:`/`fix:`/`docs:` prefix shows up sometimes but isn't required. Work on the `v2` branch; leave `main` and the `v1` tag as the frozen v1 reference.
+Commit messages: short, imperative, present-tense summary lines (e.g. "Add video/train/performance tabs"); a `feat:`/`fix:`/`docs:` prefix shows up sometimes but isn't required. Work on `main` (v2 was fast-forwarded into it on 2026-12-28); leave the `v1` tag as the frozen v1 reference.
 
 The user is writing the app's logic themselves, feature by feature. When asked for UI, build the presentational UI only and don't wire up state, storage or backend behavior unless they ask for it.
