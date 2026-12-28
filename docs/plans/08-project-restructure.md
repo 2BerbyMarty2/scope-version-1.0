@@ -1,130 +1,202 @@
-# 08 · Project restructure and architecture
+# 08 · Project restructure
 
-**Draft.** Reorganize the repository into a pnpm monorepo with a standalone Fastify backend, a shared schema package, a feature-sliced React frontend, and a unified Python workspace. Preserve all existing behavior, localhost security checks, SQLite storage, and tests at every phase.
+Rewritten 2026-12-28. 08.2 (the standalone server) is built. The rest is three small steps, not started: one install from the root, a `shared/` folder for the contracts, and the loose components sorted into folders. `client/`, `server/`, the Python packages, `model-info/` and `models/` stay where they are.
 
-## Why restructure
+The three steps were tried in order on a scratch copy of the repository, without `models/` or `data/`. After each one the type check, the build and all 183 server tests passed.
 
-1. **Vite currently hosts backend logic.** [client/vite/projects.ts](../../client/vite/projects.ts), [project-images.ts](../../client/vite/project-images.ts), [system-info.ts](../../client/vite/system-info.ts), and [model-folders.ts](../../client/vite/model-folders.ts) handle HTTP routing, JSON parsing, localhost origin checks, in-memory folder grants, and SQLite access inside Vite middleware. `ProjectRepository` is instantiated separately in multiple plugins, `dist/` cannot run standalone without `vite preview`, and long-running jobs (downloads, dataset export, YOLO training) do not belong in Vite dev middleware.
-2. **Shared contracts are scattered.** There is no root workspace or shared package. [client/tsconfig.node.json](../../client/tsconfig.node.json) reaches into `../server/src`, while [ProjectRepository](../../server/src/ProjectRepository.ts), a Vite plugin and server tests reach back into `client/src/` for schemas, types and the sample projects.
-3. **Frontend components are unevenly organized.** `client/src/components/` has 31 loose top-level files mixing generic UI primitives with domain components, alongside newer feature folders (`annotate/`, `preprocess/`, `graph/`, `diagnostics/`, `os/`, `model-page/`). `client/src/data/` mixes Zod schemas, business logic, static profiles, and seed fixtures.
-4. **Root directory mixes source, catalog, assets, and runtime data.** Three Python packages (`vision/`, `computer_diagnostics/`, `file_manager/`) sit directly at the repo root with near-duplicate `commands.py` runners, separate `status.py` result helpers and separate `requirements.txt` files.
+## What is worth doing
+
+| Part of the old plan | Benefit today | Cost and risk | Verdict |
+| --- | --- | --- | --- |
+| Root workspace (08.1) | One install and one lockfile instead of two, and commands that run from the root. Today the server doesn't start unless `client/` is installed too, because the schemas it imports find `zod` there. The two installs already hold different versions of it (4.6.5 and 4.6.7). | Small. A careless reinstall would also upgrade Vite and others (see step 1). | **Do** |
+| Shared contracts (08.1) | 17 files describe requests, replies and saved files. 16 live in `client/` and one in `server/`. Each side imports from the other's source. | Medium: 128 of 223 TypeScript and script files change, nearly all only in their imports. | **Do** |
+| Sort the loose components (part of 08.3) | 34 files sit directly in `client/src/components/`, beside 12 folders that are already grouped by feature. | Small: 69 files, only imports. | **Do** |
+| `features/*` layout (rest of 08.3) | Little. Pages, stores and components are already easy to find, and the newer components have feature folders. | Nearly every client file moves again, and `CLAUDE.md` has to be rewritten. | Drop |
+| `client/` → `apps/web/`, `server/` → `apps/server/` | None. There is one app and one server. | Breaks every agent app that was set up with the full path of `server/src/mcp/index.ts`, plus the demo, scripts and docs. | Drop |
+| Python under `python/` (08.4) | A tidier root, nothing else. | 71 tracked files, the folder every Python command starts in, the demo's links and several tests. Details [below](#why-the-python-packages-stay). | Drop |
+| One shared `commands.py` | About 60 repeated lines. | `file_manager` copied it on purpose, to stay independent of `computer_diagnostics`. | Drop |
+| `model-info/` → `catalog/`, `icon/` → `assets/` | Nicer names. | `model-info` is named in 12 code and test files and linked by the demo. No code uses `icon/`. | Drop |
+| One database handle, one local-only plugin | Little. The check is already one function in [http.ts](../../server/src/routes/http.ts), and `app.ts` refuses other hosts before any route. Five route files open the database, all in one process. | Changes behavior, not folders. Agent routes need different rules on purpose. | Drop |
+| Lazy-loaded pages | Small. The script is 1,017 kB, but it comes from this computer. Splitting off Graph, Device and Annotation takes about 360 kB out of the first load. | One file, plus loading states. | Not here. Do it if starting feels slow. |
+| TanStack Query, a typed fetch layer | A change in how the app works, not where files are. | Needs its own plan. | Not here |
 
 ## Target layout
 
 ```text
 scope/
-├── package.json                 # Root scripts: dev, build, test, typecheck
-├── pnpm-workspace.yaml          # workspaces: ["apps/*", "packages/*"]
-├── tsconfig.base.json           # Shared TS compiler options
-│
-├── apps/
-│   ├── web/                     # (was client/) Pure React + Vite SPA
-│   │   ├── package.json
-│   │   ├── vite.config.ts       # React + Tailwind + `/api` proxy to server
-│   │   └── src/
-│   │       ├── app/             # App.tsx, Layout, router (lazy-loaded routes), providers
-│   │       ├── shared/          # Domain-agnostic UI & utilities
-│   │       │   ├── api/         # Typed fetch client + error handling
-│   │       │   ├── components/  # Dialog, IconButton, ChipFilter, ExternalLink, icons
-│   │       │   ├── hooks/       # useMediaQuery, useFocusHeading, usePageTitle
-│   │       │   └── styles/      # index.css, styles.ts
-│   │       └── features/        # Vertical slices (components, hooks, store, lib, pages)
-│   │           ├── projects/    # ProjectsPage, ProjectPage shell, OverviewTab, DirectoryEditor, AccessMenu
-│   │           ├── models/      # ModelsPage, ModelPage, ModelsList, ModelPicker, badges, filters
-│   │           ├── annotation/  # AnnotationTab, canvas, classes, image list, draft logic
-│   │           ├── preprocess/  # PreprocessPanel, StepRow, ParamControl
-│   │           ├── graph/       # GraphTab, React Flow canvas, nodes, edges
-│   │           ├── training/    # TrainingTab, HistoryTab
-│   │           ├── device/      # DevicePage, DeviceInspector, merge, compat, benchmark/, os/, diagnostics/
-│   │           ├── settings/    # SettingsPage, settings store
-│   │           └── guide/       # GuidePage
-│   │
-│   └── server/                  # (was server/ + client/vite/*) Standalone Fastify + TS server
-│       ├── package.json
-│       ├── src/
-│       │   ├── index.ts         # Entry point
-│       │   ├── app.ts           # Fastify setup + static serving of apps/web/dist in prod
-│       │   ├── config.ts        # Resolved paths (dbPath, modelsDir, catalogDir, pythonBin)
-│       │   ├── plugins/
-│       │   │   └── localOnly.ts # Single localhost Host + Origin + Sec-Fetch-Site guard
-│       │   ├── db/              # Single SQLite connection, migrations, repositories
-│       │   ├── lib/
-│       │   │   └── python.ts    # .venv discovery + safe subprocess runner (was process.ts)
-│       │   └── modules/         # Feature-scoped routes + services
-│       │       ├── projects/    # GET/POST/PATCH/DELETE /api/projects
-│       │       ├── images/      # Folder picker grants, list, thumbnails, bytes
-│       │       ├── annotations/ # GET/PUT annotations (split out of project-images)
-│       │       ├── models/      # Catalog + models/ scan (replaces virtual:model-folders)
-│       │       ├── device/      # SystemInspector, DiagnosticsRunner (/api/system, /api/diagnostics)
-│       │       └── jobs/        # (Future) Long-running job queue + SSE for training/export
-│       └── test/
-│
-├── packages/
-│   └── shared/                  # `@scope/shared` — zero Node/DOM dependencies
-│       ├── package.json
-│       └── src/
-│           ├── project.ts       # Project, ProjectDirectory, DirectoryAccess schemas
-│           ├── annotation.ts    # Box, ImageSource, Annotation schemas
-│           ├── model.ts         # ModelInfo, SupportStatus, catalog schemas
-│           ├── device.ts        # SystemInfo, DiagnosticsReport, DiagnosticsPlan schemas
-│           └── index.ts
-│
-├── python/                      # Unified Python workspace
-│   ├── pyproject.toml           # Single dependency & test config
-│   ├── scope_common/            # Shared commands.py, status.py, privacy.py
-│   ├── vision/
-│   ├── computer_diagnostics/
-│   ├── file_manager/
-│   └── training/                # (Future) Ultralytics YOLO training/inference & dataset export
-│
-├── catalog/                     # (was model-info/) Static, git-tracked model catalog JSONs
-├── assets/                      # (was icon/) Source icons & static brand assets
-├── models/                      # Local downloaded/trained weights
-├── data/                        # Local runtime SQLite DB & user data
-└── docs/                        # Project documentation
+├── package.json            # new: dev, demo, build, typecheck, start, test
+├── pnpm-workspace.yaml     # new: client, server, shared
+├── pnpm-lock.yaml          # new: replaces the two lockfiles
+├── shared/                 # new: @scope/shared, needs only zod
+│   ├── package.json
+│   └── src/                # 17 files
+├── client/                 # stays
+│   └── src/
+│       ├── components/
+│       │   ├── ui/         # new: 5 files
+│       │   ├── models/     # new: 13 files
+│       │   ├── projects/   # new: 10 files
+│       │   ├── device/     # new: 5 files
+│       │   └── …           # annotate/, graph/, training/ and the others stay
+│       ├── data/           # 6 files left: models, modelFolders, compat, osProfiles, lastModel, agentSetup
+│       └── …               # pages/, store/, hooks/, device/, benchmark/ stay
+├── server/                 # stays, so the MCP path stays; gains src/sampleProjects.ts
+├── vision/  file_manager/  dataset_export/  computer_diagnostics/
+├── model-info/  icon/  models/
+└── data/  docs/  .venv/
 ```
 
-## Architectural rules
+Rules from then on:
 
-- **Single localhost security boundary:** Enforce loopback `Host`, `Origin`, and `Sec-Fetch-Site` checks in one Fastify plugin (`plugins/localOnly.ts`) instead of repeating checks across route handlers.
-- **Single SQLite handle:** Open `data/.scope/projects.sqlite` once in `apps/server/src/db/` and share repositories across modules.
-- **Strict contract ownership:** All Zod schemas and API DTOs live in `@scope/shared` with no Node or DOM imports. Neither `apps/web` nor `apps/server` reaches into the other's `src/`.
-- **Frontend feature boundaries:** `shared/` never imports from `features/`. Features import only from `shared/`, `@scope/shared`, or another feature's explicit public `index.ts`.
-- **State separation:** Use TanStack Query for server-owned data and polling (projects, models, images, training runs); keep Zustand for local UI state (annotator zoom/pan/selection, model list filters, device consent).
-- **Route-level code splitting:** Lazy-load heavy tabs (`GraphTab`, `AnnotationTab`, `DevicePage`) in `apps/web/src/app/` to reduce initial bundle size.
+- `client/src` and `server/src` never import from each other. Both import from `@scope/shared`. Two development scripts may still cross: `client/vite.config.ts` reads the server's `config.ts`, and `demo.mjs` runs the server's demo script. Tests may import from both sides.
+- `shared/` has no React, browser or Node code and no Tailwind classes, because Tailwind doesn't look for classes there.
+- Don't name a source folder `build`, `dist`, `downloads`, `env`, `runs`, `parts`, `target` or `var`. `.gitignore` hides those at any depth, so the files would be missing from the commit without a warning.
 
-## Phases
+## Before building
 
-### 08.1 · Workspace and shared contracts
+- [ ] Plan 09.3 and the rest of today's work are committed, and no other session is editing `client/` or `server/`.
+- [ ] The app and the demo are stopped, and no training run is active. An install replaces the packages they are using.
+- [ ] Agent apps that use S.C.O.P.E. are closed, for the same reason.
+- [ ] Count the files again and update the move lists if 09.3 added or renamed any.
+- [ ] Run all the [checks](#checks) once and note the results to compare with.
 
-- [ ] Add root `package.json`, `pnpm-workspace.yaml`, and `tsconfig.base.json`.
-- [ ] Create `packages/shared` (`@scope/shared`) with zero Node/DOM dependencies.
-- [ ] Move shared Zod schemas and types (`projectSchema`, `annotationSchema`, `modelInfoSchema`, `server/src/types.ts`, `device/diagnostics.ts`) into `packages/shared/src/`. Move `sampleProjects.ts` to the server, its only user.
-- [ ] Update client, server, and contract tests to import from `@scope/shared`. Verify `pnpm typecheck`, `pnpm build`, and `node --test server/test/*.test.ts`.
+One commit per step, on `main`. Each step can be the last one.
 
-### 08.2 · Extract standalone Fastify server
+## Step 1 · One install from the root
 
-Done in place on 2026-12-28: the server is in `server/`, not `apps/server`; handlers moved unchanged into `server/src/routes/`; folders come from `GET /api/model-folders`; the catalog is still bundled; `corepack pnpm dev` runs from `client/`. A root workspace, one shared database handle and a single local-only plugin are left for 08.1 and later.
+- [ ] Add the root `package.json` with `packageManager` set to `pnpm@10.11.0` and these scripts:
 
-### 08.3 · Feature-slice the frontend
+  | Script | Runs |
+  | --- | --- |
+  | `dev`, `demo` | `node client/scripts/dev.mjs`, `node client/scripts/demo.mjs` |
+  | `build`, `typecheck` | the same script in `client/`, through `pnpm --filter scope-client` |
+  | `start` | `node server/src/index.ts` |
+  | `test` | `node --test server/test/*.test.ts` |
 
-- [ ] Move `client/` to `apps/web/` and update workspace scripts and documentation references.
-- [ ] Group `apps/web/src/` into `app/`, `shared/`, and `features/*` (`projects`, `models`, `annotation`, `preprocess`, `graph`, `training`, `device`, `settings`, `guide`).
-- [ ] Add `apps/web/src/shared/api/` for typed API requests.
-- [ ] Lazy-load `GraphTab`, `AnnotationTab`, and `DevicePage` routes and measure the resulting chunk sizes.
-- [ ] Verify desktop and phone layouts, keyboard focus, and all existing user flows.
+- [ ] Add `pnpm-workspace.yaml` listing `client` and `server`.
+- [ ] Merge `client/pnpm-lock.yaml` and `server/pnpm-lock.yaml` into a root `pnpm-lock.yaml`, then remove both. **Don't let pnpm make a new one:** in the trial it tried to move Vite from 8.3.0 to 8.4.1. The merged file kept every version except `zod` 4.6.5, which became the server's 4.6.7.
+- [ ] Set `zod` to `^4.6.7` in `client/package.json`.
+- [ ] Run `corepack pnpm install --frozen-lockfile` from the root. It worked over the two existing installs in the trial.
+- [ ] Update the install and run commands in `README.md`, `CLAUDE.md`, `HANDOFF.md`, `docs/DEVELOPMENT.md`, `docs/memory/MEMORY.md` and `server/README.md`.
 
-### 08.4 · Consolidate Python workspace and root cleanup
+The scripts in `client/` and `server/` stay, so `corepack pnpm dev` in `client/` still works and the app's own messages stay correct.
 
-- [ ] Create `python/` with a single `pyproject.toml` and move `vision/`, `computer_diagnostics/`, `file_manager/`, and `dataset_export/` under it.
-- [ ] Merge the two `commands.py` runners into `python/scope_common/`. The `status.py` helpers return different results (`denied` and `conflict` in one, `skipped` and timings in the other), so share only the common base and keep both report formats unchanged.
-- [ ] Update `apps/server/src/lib/python.ts` to invoke Python modules with `PYTHONPATH=python` (or editable install in `.venv`).
-- [ ] Rename `model-info/` to `catalog/` and `icon/` to `assets/`, updating `apps/server/src/config.ts` and docs.
-- [ ] Run all Python unit tests (`vision`, `computer_diagnostics`, `file_manager`) and Node-to-Python contract tests.
+**Check:** all the [checks](#checks), and that `git diff` shows no version changes other than `zod`.
 
-## Acceptance and recovery
+**Undo:** `git revert` the commit, then run `corepack pnpm install --frozen-lockfile` in `server/` and in `client/`. Tried on the copy: all tests passed again.
 
-- Root `pnpm dev`, `pnpm build`, `pnpm typecheck`, `pnpm test`, and Python `unittest` suites all pass from the repository root.
-- Existing `data/.scope/projects.sqlite` opens without data loss; projects, annotations, models, and Device diagnostics behave identically before and after each phase.
-- Production build runs directly from `apps/server` serving `apps/web/dist` without Vite.
-- Update [ARCHITECTURE.md](../ARCHITECTURE.md), [DEVELOPMENT.md](../DEVELOPMENT.md), [DECISIONS.md](../DECISIONS.md), [CLAUDE.md](../../CLAUDE.md), and [MEMORY.md](../memory/MEMORY.md) as each phase lands.
+## Step 2 · Shared contracts
+
+- [ ] Add `shared/package.json`: name `@scope/shared`, private, `"type": "module"`, `"exports": { "./*": "./src/*.ts" }`, dependency `zod`. Add `shared` to `pnpm-workspace.yaml`, and `"@scope/shared": "workspace:*"` to the client's and server's dependencies.
+- [ ] Move these 18 files with `git mv`:
+
+  | From | To |
+  | --- | --- |
+  | `client/src/data/`: `agentSchema`, `annotationSchema`, `batchSchema`, `datasetSchema`, `directories`, `graphSchema`, `manifestSchema`, `modelFilesSchema`, `predictionSchema`, `projectSchema`, `recipe`, `summarySchema`, `trainingSchema` (13 files) | `shared/src/`, same names |
+  | `client/src/types.ts` | `shared/src/types.ts` |
+  | `client/src/components/preprocess/types.ts` | `shared/src/preprocessSteps.ts` |
+  | `client/src/device/diagnostics.ts` | `shared/src/diagnostics.ts` |
+  | `server/src/types.ts` | `shared/src/systemInfo.ts` |
+  | `client/src/data/sampleProjects.ts` | `server/src/sampleProjects.ts` (only the server uses it) |
+
+- [ ] Rewrite the imports to `@scope/shared/<file>`. In the trial that changed 114 files: 83 in `client/src`, 18 in `server/src`, 12 tests and `demo-data.ts`. Imports inside `shared/` keep the `.ts` ending, because Node runs these files directly.
+- [ ] Run `corepack pnpm install`. Only the new package may change in the lockfile. `tsconfig.json`, `tsconfig.node.json` and `vite.config.ts` need no change.
+- [ ] Update the paths named in comments: `file_manager/paths.py`, `vision/project_predict.py`, `vision/train_worker.py`, and several files in `client/src`, `server/src` and `server/test`.
+- [ ] Update the paths in `CLAUDE.md`, `HANDOFF.md`, `docs/DEVELOPMENT.md`, plans 03 and 09, and the READMEs of `server`, `vision`, `computer_diagnostics` and `model-info`. Add the import rule to `CLAUDE.md`.
+
+**Check:** all the [checks](#checks), and that this prints nothing:
+
+```bash
+grep -rnE "from '(\.\./)+(client|server)/" client/src server/src
+```
+
+Also open Preprocess, Training and Device, edit a file in `shared/` with `dev` running, and see the page update. As now, server code needs a restart. The built CSS gets about 0.5 kB smaller. In the trial it lost only `grayscale`, `invert` and `top-5`, words Tailwind had mistaken for classes.
+
+**Undo:** `git revert` the commit, then `corepack pnpm install --frozen-lockfile` from the root.
+
+**Note:** from this step on, the server and the MCP program need the root install. After pulling this commit elsewhere, install before starting anything.
+
+## Step 3 · Sort the loose components
+
+- [ ] Move 33 files within `client/src/components/` with `git mv`:
+
+  | To | Files |
+  | --- | --- |
+  | `ui/` | `ChipFilter`, `Dialog`, `ExternalLink`, `IconButton`, `icons` |
+  | `models/` | `ImportWeights`, `KindFilter`, `ModelAction`, `ModelFilter`, `ModelNotice`, `modelNoticeStorage`, `ModelPicker`, `ModelRow`, `ModelsLink`, `ModelsList`, `ModelTypeBadge`, `SupportBadge`, `TrainedBadge` |
+  | `projects/` | `AccessMenu`, `AssignDirectoriesDialog`, `AssignModelsDialog`, `DirectoryEditor`, `DirectoryMenu`, `ProjectCard`, `ProjectDirectories`, `ProjectFormDialog`, `ProjectModels`, `ProjectSidebar` |
+  | `device/` | `CheckStatusIcon`, `DeviceReport`, `ModelCompatibility`, `MoreDetails`, `SystemDetails` |
+
+- [ ] Delete `TabPlaceholder.tsx`, which nothing imports.
+- [ ] Rewrite the imports (60 files in the trial, all in `client/src`).
+- [ ] Update the component paths in `CLAUDE.md` (it names about 27 components) and the links in plans 01 and 04.
+
+**Check:** all the [checks](#checks). The built CSS was identical before and after, and the script had the same size, so any difference needs a look.
+
+**Undo:** `git revert` the commit. No install is needed.
+
+## Checks
+
+After every step, from the root:
+
+```bash
+corepack pnpm build
+```
+
+```bash
+corepack pnpm test
+```
+
+```bash
+for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
+```
+
+Then:
+
+1. Run the built server and `dev` on a temporary root, database and ports, never the real ones ([how](../../HANDOFF.md#testing-in-the-browser)). Look at Projects, one model, each project tab, Device and Settings, at desktop and phone width.
+2. Check that a request with another `Host` still gets 403, and that Vite still refuses to serve the database file (403).
+3. Make a demo in a temporary folder (`demo-data.test.ts` does this), and start the existing demo once without `--reset`.
+4. Look for broken links in the Markdown files. The previous version of this page had the only four on 2026-12-28.
+
+## What must not break
+
+| What | Why it is safe | How to know |
+| --- | --- | --- |
+| `data/.scope/projects.sqlite` | Nothing in `data/` moves and there is no migration. `SCHEMA_VERSION` stays as it is. | `git diff` shows only the import lines in `ProjectRepository.ts`. The user's projects open after the last step. |
+| `data/.scope/runs/` | Each run's `config.json` holds full paths to its weights and dataset. They stay valid as long as the repository and `data/` aren't moved or renamed. Neither is. | Earlier runs still show in History. |
+| Exports and remembered folders | Stored as full paths to the user's own folders. | They still show as present. |
+| `models/` and `model-info/` | Not moved. The server, the client, Vite and the demo find them by name. | The Models page shows the same list and downloads. |
+| Local-only checks | No route logic changes. | `app.test.ts` and `agent.test.ts`. |
+| Agent key and MCP path | `agent.json` stays beside the database and `server/src/mcp/index.ts` doesn't move, so agent apps don't need to be set up again. | `agent.test.ts` starts the real program. |
+| The demo | The folders in `LINKED` in [demo-data.ts](../../server/scripts/demo-data.ts) don't move, so an existing demo keeps working. | Start it once without `--reset`. |
+| `corepack pnpm dev` | `dev.mjs` and its paths stay. It works from the root and from `client/`. | Run both. |
+| `.venv` | Not moved. Our packages aren't installed in it; Python finds them because commands start in the root. | The Python tests. |
+
+## Why the Python packages stay
+
+Moving them means changing all of this together:
+
+- The start folder in `DiagnosticsRunner.ts`, `ProjectImages.ts` and `TrainingRuns.ts`, and the stand-in packages that `app.test.ts` and `agent.test.ts` create in a temporary root.
+- `LINKED` in `demo-data.ts`. A demo made earlier isn't linked again, so its links would lead nowhere until `--reset`, which deletes its runs.
+- Tests that find the root by counting folders up. Six `vision` tests look for weights in `models/` that way. They would be skipped, not fail, so the training and prediction checks would disappear unnoticed.
+
+In return the root has three fewer folders. If it is wanted anyway, do it alone as a fourth step with all four packages: `vision` and `dataset_export` import each other, and both use `file_manager`. In the trial their own tests passed from `python/`, apart from the six skipped ones; the server was not tried that way.
+
+## Risks
+
+- **Step 2 conflicts with any other open work,** because it touches over half of the TypeScript files. Do it with nothing else in progress, and before 09.4, which changes `trainingSchema.ts`.
+- **A missed path in a comment or document** doesn't fail any check. Search for the old paths after each step.
+- **Not covered by the trial:** the pages in a browser, live reload of `shared/`, the tests that need the real `models/`, Windows and Linux.
+
+## Decisions for the owner
+
+1. **Scope:** build steps 1 to 3 and drop the rest? Recommended: yes. If only one matters, do steps 1 and 2, which fix a real dependency problem. Step 3 is tidiness.
+2. **Keep the names `client/` and `server/`?** Recommended: yes. Renaming breaks agent setups and gains nothing.
+3. **Leave the Python packages, `model-info/` and `icon/` where they are?** Recommended: yes.
+4. **Delete the old `node_modules/` contents at the root?** They are left over from v1 (one TypeScript install) and ignored by git. Recommended: yes, just before step 1. The install also works if they stay.
+
+## Done earlier
+
+**08.2 · Standalone server** (2026-12-28), in place in `server/`. The handlers moved unchanged from Vite plugins into `server/src/routes/`, model folders come from `GET /api/model-folders`, and the catalog is still bundled into the app.
+
+When the last step is done, also update [Architecture](../ARCHITECTURE.md), [Decisions](../DECISIONS.md) (its open question about this plan), the [roadmap](../ROADMAP.md), the [plan list](README.md) and the [handoff](../memory/MEMORY.md).
