@@ -10,6 +10,8 @@ export interface ProcessedImage {
   // The boxes where the steps moved them, without those that are no longer in the picture.
   boxes: (Omit<BoxAnnotation, 'id'> & { clipped: boolean })[]
   dropped: number
+  // A 16-bit image, shown with its contrast stretched.
+  stretched?: boolean
 }
 
 // Runs the enabled steps on an open project image through the local Python pipeline. Waits for a pause
@@ -26,15 +28,15 @@ export function useProcessedImage(image: { grant: string; name: string; fingerpr
     const [grant, name, fingerprint] = JSON.parse(source) as string[]
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      requestProjectImage<{ width: number; height: number; base64: string; boxes: (Omit<ProcessedImage['boxes'][number], 'classId'> | null)[] }>('preview', { grant, name, fingerprint }, {
+      requestProjectImage<{ width: number; height: number; base64: string; stretched?: boolean; boxes: (Omit<ProcessedImage['boxes'][number], 'classId'> | null)[] }>('preview', { grant, name, fingerprint }, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal,
-      }).then(({ width, height, base64, boxes: moved }) => {
+      }).then(({ width, height, base64, stretched, boxes: moved }) => {
         if (controller.signal.aborted) return
         // The reply is in the order the boxes were sent.
         const sent = (JSON.parse(body) as { boxes: BoxAnnotation[] }).boxes
         const kept = moved.flatMap((box, index) => box ? [{ ...box, classId: sent[index].classId }] : [])
         setResult({ source, key, image: {
-          url: 'data:image/png;base64,' + base64, width, height, boxes: kept, dropped: moved.length - kept.length,
+          url: 'data:image/png;base64,' + base64, width, height, stretched, boxes: kept, dropped: moved.length - kept.length,
         } })
       }).catch((failure: unknown) => {
         if (controller.signal.aborted) return

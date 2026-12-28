@@ -164,12 +164,14 @@ describe('a streamed response', { skip: !python }, () => {
     const directories = [{ id: 'in', path: source, access: 'read' }, { id: 'out', path: `${source}-out`, access: 'write' }]
     const project = (await write('/api/projects', { name, modelIds: [], directories })).json()
     const grants = []
-    for (const directory of directories) {
+    for (const directory of directories.slice(0, 1)) {
       const query = new URLSearchParams({ path: directory.path, project: project.id, directory: directory.id })
       const reply = await write(`/api/project-images/choose?${query}`, {})
       grants.push({ directory: directory.id, grant: reply.json().grant })
     }
-    const body = JSON.stringify({ project: project.id, source: grants[0], destination: grants[1], steps: [createStep(OP_DEFINITIONS[0])] })
+    const save = await write(`/api/project-images/choose-destination?${new URLSearchParams({ start: `${source}-out` })}`, {})
+    const destination = { grant: save.json().grant }
+    const body = JSON.stringify({ project: project.id, source: grants[0], destination, steps: [createStep(OP_DEFINITIONS[0])] })
     const sent = open('/api/project-images/preprocess-folder', {
       method: 'POST', body, headers: { 'content-type': 'application/json', origin: `http://localhost:${port}` },
     })

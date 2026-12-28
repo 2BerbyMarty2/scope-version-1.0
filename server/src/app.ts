@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
 import { agentRoutes } from './routes/agent.ts'
+import { backupRoutes } from './routes/backup.ts'
 import { isLocalHost, sendJson, type Routes } from './routes/http.ts'
 import { modelFolderRoutes } from './routes/model-folders.ts'
 import { modelRoutes } from './routes/models.ts'
@@ -25,6 +26,7 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
     systemInfo({ projectRoot: config.root, modelsDir: config.modelsDir }),
     projectImageRoutes(config.root, config.database),
     projectRoutes(config.database, training.busy, training.runs.discardFolders),
+    backupRoutes(config.root, config.database),
     modelRoutes(config.root, config.database),
     training,
     agentRoutes(config, training),

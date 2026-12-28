@@ -34,6 +34,15 @@ def choose(expected):
     return status.ok(root)
 
 
+def pick(start, title):
+    """A folder chosen in the system picker, opened at `start` when that is a folder; None if cancelled."""
+    start = os.path.expanduser(start) if start else ""
+    picked = files.pick_folder(initial_path=start if os.path.isdir(start) else None, title=title)
+    if picked["status"] != "ok" or picked["value"] is None:
+        return picked
+    return status.ok(os.path.normpath(picked["value"]))
+
+
 def folder_images(directory):
     """The images directly inside a directory, sorted by name."""
     result = files.list(directory, "")
@@ -52,6 +61,13 @@ def folder_images(directory):
 def run(operation, root, access, argument, expected="", listing=None):
     if operation == "choose":
         return choose(root)
+    if operation == "pick":
+        return pick(root, "Choose a directory for this project")
+    if operation == "destination":
+        result = pick(root, "Choose where to save")
+        if result["status"] != "ok" or result["value"] is None:
+            return result
+        return status.ok(os.path.realpath(result["value"]))
     if access not in ("read", "both"):
         return status.denied("This directory does not allow reading.")
     if not os.path.isdir(root):
@@ -169,7 +185,7 @@ def run(operation, root, access, argument, expected="", listing=None):
 
 def main():
     operation, root, access, argument, *extra = sys.argv[1:]
-    if operation not in ("choose", "list", "thumbnail", "image", "inspect", "reveal"):
+    if operation not in ("choose", "pick", "destination", "list", "thumbnail", "image", "inspect", "reveal"):
         raise ValueError("Unknown image operation")
     try:
         listing = json.load(sys.stdin) if operation == "list" else None

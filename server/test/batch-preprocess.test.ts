@@ -15,7 +15,7 @@ const python = pythonCandidates(root, process.platform)[0].file
 
 const step = (op: string, params = {}, enabled = true) => ({ id: op, op, enabled, params })
 const request = {
-  project: 'p1', source: { directory: 'in', grant: 's' }, destination: { directory: 'out', grant: 'd' },
+  project: 'p1', source: { directory: 'in', grant: 's' }, destination: { grant: 'd' },
   steps: [step('invert', {}, false), step('flip_horizontal'), step('crop', { x1: 9, y1: 9, x2: 1, y2: 1 })],
 }
 const grants: Record<string, { root: string; path: string }> = { s: { root: '/real/in', path: '~/in' }, d: { root: '/real/out', path: '~/out' } }
@@ -37,17 +37,17 @@ test('checks the request before running it, and words a failing step', async () 
   const refused: [object, number][] = [
     [{ steps: [] }, 400], [{ steps: [step('nope')] }, 400], [{ steps: [step('gamma', { value: 99 })] }, 400],
     [{ steps: [step('invert', {}, false)] }, 422], [{ source: { directory: 'in', grant: 'x' } }, 403],
-    [{ destination: { directory: 'out', grant: 'x' } }, 403],
+    [{ destination: { grant: 'x' } }, 403],
   ]
-  for (const [change, status] of refused) assert.throws(() => prepare({ ...request, ...change }, grant, allow), { status })
-  assert.throws(() => prepare(request, grant, () => { throw new Error('not assigned') }), /not assigned/)
+  for (const [change, status] of refused) assert.throws(() => prepare({ ...request, ...change }, grant, grant, allow), { status })
+  assert.throws(() => prepare(request, grant, grant, () => { throw new Error('not assigned') }), /not assigned/)
   assert.equal(sent, undefined)
 
   const progress: FolderRunProgress[] = []
-  await assert.rejects(prepare(request, grant, allow)((next) => progress.push(next)), {
+  await assert.rejects(prepare(request, grant, grant, allow)((next) => progress.push(next)), {
     status: 422, message: 'No image could be processed. (step 3, Crop)',
   })
-  assert.deepEqual(checked, [['p1', 'out', '~/out']])
+  assert.deepEqual(checked, [['p1']])
   assert.deepEqual(progress, [{ done: 1, total: 2 }])
   assert.deepEqual(sent, {
     source: '/real/in', destination: '/real/out', name: 'p1',
@@ -55,7 +55,7 @@ test('checks the request before running it, and words a failing step', async () 
   })
 
   reply = { status: 'ok', value: { name: 'x' } }
-  await assert.rejects(prepare(request, grant, allow)(), { status: 502 })
+  await assert.rejects(prepare(request, grant, grant, allow)(), { status: 502 })
 })
 
 test('preprocesses a folder into a new folder, and can be cancelled', {
@@ -75,7 +75,7 @@ for i in range(30):
 `, photos])
     const folders: Record<string, { root: string; path: string }> = { s: { root: photos, path: photos }, d: { root: out, path: out } }
     const { prepare } = batchPreprocess(root)
-    const start = (steps: object[]) => prepare({ ...request, steps }, (id) => folders[id], () => {})
+    const start = (steps: object[]) => prepare({ ...request, steps }, (id) => folders[id], (id) => folders[id], () => {})
 
     const progress: FolderRunProgress[] = []
     const result = await start([step('grayscale')])((next) => progress.push(next))

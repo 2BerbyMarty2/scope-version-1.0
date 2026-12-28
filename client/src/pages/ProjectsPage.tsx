@@ -5,6 +5,7 @@ import type { Project } from '@scope/shared/types'
 import { btnDanger, btnPrimary, btnSecondary, inputField } from '../styles'
 import { Dialog } from '../components/ui/Dialog'
 import { ProjectFormDialog } from '../components/projects/ProjectFormDialog'
+import { ImportProjectFile } from '../components/projects/ImportProjectFile'
 import { ProjectCard } from '../components/projects/ProjectCard'
 import { PlusIcon } from '../components/ui/icons'
 import { ModelsLink } from '../components/models/ModelsLink'
@@ -46,10 +47,13 @@ export function ProjectsPage() {
           <h1 className="text-xl font-semibold tracking-tight">Projects</h1>
           <p className="mt-1 text-sm text-muted">Open a project to keep working, or start a new one.</p>
         </div>
-        <button type="button" onClick={() => setCreating(true)} className={btnPrimary}>
-          <PlusIcon />
-          New project
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ImportProjectFile />
+          <button type="button" onClick={() => setCreating(true)} className={btnPrimary}>
+            <PlusIcon />
+            New project
+          </button>
+        </div>
       </div>
 
       {ready && legacy.length > 0 && (

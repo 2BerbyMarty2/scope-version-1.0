@@ -9,6 +9,7 @@ import { projectRequest } from '../../store/projects'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Project, ProjectDirectory } from '@scope/shared/types'
 import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
+import { chooseDestination, SaveFolder, type Destination } from './SaveFolder'
 import { ExportList } from './ExportList'
 import { FindExports } from './FindExports'
 import { count, SPLITS } from './labels'
@@ -72,11 +73,10 @@ export function DatasetExport({ project }: { project: Project }) {
 
 function ExportForm({ project, onSaved }: { project: Project; onSaved: () => void }) {
   const readable = project.directories.filter((entry) => entry.access !== 'write')
-  const writable = project.directories.filter((entry) => entry.access !== 'read')
-  // Directory id to its grant. A folder used for both reading and saving is confirmed once.
+  // Directory id to its grant, for reading.
   const [grants, setGrants] = useState<Record<string, string>>({})
   const [included, setIncluded] = useState<string[]>([])
-  const [destination, setDestination] = useState('')
+  const [destination, setDestination] = useState<Destination>()
   const [choosing, setChoosing] = useState(false)
   const [check, setCheck] = useState<DatasetCheck>()
   const [checking, setChecking] = useState(false)
@@ -150,27 +150,44 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     }
   }, [running])
 
-  async function confirm(directory: ProjectDirectory, forReading: boolean) {
+  async function confirm(directory: ProjectDirectory) {
     setError('')
-    const key = forReading ? directory.id : 'save:' + directory.id
-    if (grants[key]) return true
+    if (grants[directory.id]) return true
     setChoosing(true)
     try {
       // A remembered folder can be read again without the picker; saving to one always asks.
-      const restored = forReading
-        ? (await requestProjectImage<{ grant?: string }>('restore', { project: project.id, directory: directory.id }, { method: 'POST' })).grant
-        : undefined
+      const restored = (await requestProjectImage<{ grant?: string }>('restore', { project: project.id, directory: directory.id }, { method: 'POST' })).grant
       const grant = restored ?? (await requestProjectImage<{ grant: string }>('choose', { path: directory.path }, { method: 'POST' })).grant
       if (!active.current) {
         release(grant)
         return false
       }
       held.current.add(grant)
-      setGrants((all) => ({ ...all, [key]: grant }))
+      setGrants((all) => ({ ...all, [directory.id]: grant }))
       return true
     } catch (failure) {
       if (active.current) setError(failure instanceof Error ? failure.message : 'Could not confirm the folder.')
       return false
+    } finally {
+      if (active.current) setChoosing(false)
+    }
+  }
+
+  async function chooseFolder(start?: string) {
+    setError('')
+    setChoosing(true)
+    try {
+      const chosen = await chooseDestination(start)
+      if (!chosen) return // cancelled: the folder chosen before stays
+      if (!active.current) return release(chosen.grant)
+      if (destination) {
+        held.current.delete(destination.grant)
+        release(destination.grant)
+      }
+      held.current.add(chosen.grant)
+      setDestination(chosen)
+    } catch (failure) {
+      if (active.current) setError(failure instanceof Error ? failure.message : 'Could not confirm the folder.')
     } finally {
       if (active.current) setChoosing(false)
     }
@@ -189,6 +206,7 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     : ''
 
   async function start() {
+    if (!destination) return
     const controller = new AbortController()
     job.current = controller
     setRunning(true)
@@ -198,7 +216,7 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     try {
       const value = await runExport({
         project: project.id, sources: included.map((directory) => ({ directory, grant: grants[directory] })),
-        destination: { directory: destination, grant: grants['save:' + destination] },
+        destination: { grant: destination.grant },
         split, seed, keepFrames, skipProblems, recipe: recipe ? { id: recipe.id, revision: recipe.revision } : null,
       }, controller.signal, (next) => { if (!controller.signal.aborted) setProgress(next) })
       if (!active.current) return
@@ -211,10 +229,10 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     }
   }
 
-  if (!readable.length || !writable.length) {
+  if (!readable.length) {
     return (
       <p className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted">
-        {readable.length ? 'Assign a directory to save to under Directories first.' : 'Assign a directory of images under Directories first.'}
+        Assign a directory of images under Directories first.
       </p>
     )
   }
@@ -240,7 +258,7 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
                         }
                         return setIncluded(included.filter((id) => id !== directory.id))
                       }
-                      if (await confirm(directory, true)) setIncluded((list) => [...list, directory.id])
+                      if (await confirm(directory)) setIncluded((list) => [...list, directory.id])
                     }} />
                   <span className="min-w-0">
                     <span className="block truncate">{directoryName(directory.path)}</span>
@@ -275,22 +293,15 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
         </Group>
 
         <Group title="Save to" hint="Each export makes a new numbered folder. Earlier exports are never changed.">
-          <select aria-label="Export directory" disabled={choosing} value={destination} className={`${inputField} w-full max-w-sm truncate`}
-            onChange={async (e) => {
-              const directory = writable.find((entry) => entry.id === e.target.value)
-              if (!directory) return setDestination('')
-              if (await confirm(directory, false)) setDestination(directory.id)
-            }}>
-            <option value="">Choose a directory…</option>
-            {writable.map((entry) => <option key={entry.id} value={entry.id}>{directoryName(entry.path)}</option>)}
-          </select>
-          {destination && <p className="break-all font-mono text-xs text-faint">{writable.find((entry) => entry.id === destination)?.path}</p>}
+          <SaveFolder project={project} destination={destination} disabled={choosing || running}
+            assignLink={<a href="#project-directories-heading" className="text-fg underline">Assign directories</a>}
+            onChoose={(start) => void chooseFolder(start)} />
           <Check checked={skipProblems} onChange={setSkipProblems}>Leave out images that are missing, changed or unreadable</Check>
         </Group>
       </fieldset>
 
       <div className="flex flex-col gap-3 border-t border-line pt-4">
-        {choosing && <p role="status" className="text-sm text-muted">Choose the assigned folder in the system picker…</p>}
+        {choosing && <p role="status" className="text-sm text-muted">Choose the folder in the system picker…</p>}
         {error && <p role="alert" className="break-words text-sm text-danger-soft">{error}</p>}
         {running ? (
           <>

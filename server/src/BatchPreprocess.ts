@@ -14,8 +14,10 @@ export function batchPreprocess(projectRoot: string, run: Runner = defaultRunner
   function prepare(
     input: unknown,
     grant: (id: string) => Folder | undefined,
-    // Gives the project's name, which the output's manifest records.
-    checkDestination: (projectId: string, directoryId: string, path: string) => string | void,
+    // The folder to save to has a grant of its own kind, given for saving.
+    saveGrant: (id: string) => Folder | undefined,
+    // Checks the project and gives its name, which the output's manifest records.
+    checkProject: (projectId: string) => string | void,
   ) {
     const parsed = folderRunRequest.safeParse(input)
     if (!parsed.success) throw new ImageRequestError(400, 'Choose the folders and add at least one step.')
@@ -25,9 +27,9 @@ export function batchPreprocess(projectRoot: string, run: Runner = defaultRunner
     if (!steps.some((step) => step.enabled)) throw new ImageRequestError(422, 'Turn on at least one step.')
     const source = grant(request.source.grant)
     if (!source) throw new ImageRequestError(403, 'Confirm folder access again.')
-    const destination = grant(request.destination.grant)
+    const destination = saveGrant(request.destination.grant)
     if (!destination) throw new ImageRequestError(403, 'Confirm the folder to save to again.')
-    const name = checkDestination(request.project, request.destination.directory, destination.path)
+    const name = checkProject(request.project)
 
     return async (onProgress?: (progress: FolderRunProgress) => void, signal?: AbortSignal): Promise<FolderRunResult> => {
       const reply = await runImageModule(projectRoot, run, ['vision.project_batch'], {

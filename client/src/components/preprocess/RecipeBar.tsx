@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import type { Recipe, RecipeStep } from '@scope/shared/recipe'
+import type { Recipe, RecipeRevision, RecipeStep } from '@scope/shared/recipe'
 import { projectRequest } from '../../store/projects'
 import { btnDanger, btnPrimary, btnSecondary, inputField } from '../../styles'
 import { Dialog } from '../ui/Dialog'
@@ -24,10 +24,37 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
   const [error, setError] = useState('')
   const selectId = useId()
   const nameId = useId()
+  const versionId = useId()
   const base = `/${encodeURIComponent(projectId)}/recipes`
   // Settings are compared in one fixed order, whatever order they were edited or stored in.
   const canonical = (list: unknown) => JSON.stringify(parseSteps(list))
-  const changed = recipe ? canonical(toRecipeSteps(steps)) !== canonical(recipe.steps) : steps.length > 0
+  const current = canonical(toRecipeSteps(steps))
+  const changed = recipe ? current !== canonical(recipe.steps) : steps.length > 0
+  // Which saved version the steps show is worked out from the steps, so it survives this panel unmounting.
+  // `picked` only settles which one when several versions have the same steps.
+  const [picked, setPicked] = useState<number>()
+  const [history, setHistory] = useState<{ key: string; list?: RecipeRevision[]; error?: string }>()
+  const recipeId = recipe?.id
+  const latest = recipe?.revision
+  const historyKey = `${base}/${recipeId}/${latest}`
+  const loadedHistory = recipe && history?.key === historyKey ? history : undefined
+  const revisions = loadedHistory?.list?.filter((entry) => entry.revision <= recipe!.revision)
+  const matches = revisions?.filter((entry) => canonical(entry.steps) === current) ?? []
+  const shown = matches.find((entry) => entry.revision === picked)?.revision ?? (changed ? matches[0]?.revision : latest)
+  const earlier = shown !== undefined && latest !== undefined && shown < latest
+  // Steps that are in no saved version would be lost by loading others.
+  const unsaved = changed && shown === undefined
+
+  useEffect(() => {
+    if (!recipeId) return
+    let active = true
+    const key = `${base}/${recipeId}/${latest}`
+    projectRequest<RecipeRevision[]>(`${base}/${recipeId}/revisions`).then(
+      (list) => { if (active) setHistory({ key, list }) },
+      (failure: unknown) => { if (active) setHistory({ key, error: failure instanceof Error ? failure.message : 'Could not load earlier versions.' }) },
+    )
+    return () => { active = false }
+  }, [base, recipeId, latest])
 
   useEffect(() => {
     let active = true
@@ -57,19 +84,35 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
     setBusy(false)
   }
 
+  // Puts saved steps in the editor, after asking about any that would be lost. False when it did not.
+  function load(saved: RecipeStep[]) {
+    if (unsaved && !window.confirm('Discard the unsaved changes to these steps?')) return false
+    setError('')
+    const loaded = parseSteps(saved)
+    if (!loaded) {
+      setError('These saved steps include some this app does not have.')
+      return false
+    }
+    onStepsChange(loaded.map((step) => ({ ...step, id: crypto.randomUUID() })))
+    return true
+  }
+
   function choose(id: string) {
     const next = recipes?.find((entry) => entry.id === id)
-    if (changed && !window.confirm('Discard the unsaved changes to these steps?')) return
-    setError('')
-    const loaded = next ? parseSteps(next.steps) : []
-    if (!loaded) return setError('This recipe uses steps this version does not have.')
-    onStepsChange(loaded.map((step) => ({ ...step, id: crypto.randomUUID() })))
+    if (!load(next?.steps ?? [])) return
+    setPicked(undefined)
     onRecipeChange(next)
   }
 
+  function chooseVersion(revision: number) {
+    const entry = revisions?.find((item) => item.revision === revision)
+    if (entry && load(entry.steps)) setPicked(revision)
+  }
+
   const save = () => perform(async () => {
+    setPicked(undefined)
     try {
-      return await projectRequest<Recipe>(`${base}/${recipe!.id}`, 'PATCH', { revision: recipe!.revision, steps: toRecipeSteps(steps) })
+      return await projectRequest<Recipe>(`${base}/${encodeURIComponent(recipe!.id)}`, 'PATCH', { revision: recipe!.revision, steps: toRecipeSteps(steps) })
     } catch (failure) {
       // Changed or deleted in another tab: let go of it, so these steps can be saved under a new name.
       const list = await projectRequest<Recipe[]>(base)
@@ -83,7 +126,7 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
     const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
     if (!name) return setError('Give the recipe a name.')
     void perform(() => dialog === 'rename'
-      ? projectRequest<Recipe>(`${base}/${recipe!.id}`, 'PATCH', { name }).then((saved) => ({ ...recipe!, name: saved.name }))
+      ? projectRequest<Recipe>(`${base}/${encodeURIComponent(recipe!.id)}`, 'PATCH', { name }).then((saved) => ({ ...recipe!, name: saved.name }))
       : projectRequest<Recipe>(base, 'POST', { name, steps: toRecipeSteps(steps) }))
   }
 
@@ -97,11 +140,27 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
         {recipes?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         {recipe && !recipes?.some(({ id }) => id === recipe.id) && <option value={recipe.id}>{recipe.name}</option>}
       </select>
+      {recipe && recipe.revision > 1 && (
+        <>
+          <label htmlFor={versionId} className="block text-xs font-medium text-muted">Version</label>
+          <select id={versionId} className={`${inputField} w-full truncate`} disabled={!revisions || busy} value={shown ?? ''} onChange={(e) => chooseVersion(Number(e.target.value))}>
+            {(shown === undefined || !revisions) && <option value={shown ?? ''}>{revisions ? 'Unsaved changes' : loadedHistory ? 'Not available' : 'Loading…'}</option>}
+            {revisions?.map(({ revision, savedAt }) => (
+              <option key={revision} value={revision}>
+                {`Version ${revision}${revision === recipe.revision ? ' (latest)' : ''} · ${new Date(savedAt).toLocaleString()}`}
+              </option>
+            ))}
+          </select>
+          {loadedHistory?.error && <p role="alert" className="text-sm text-danger-soft">{loadedHistory.error}</p>}
+        </>
+      )}
       <p role="status" className="text-xs text-muted">
-        {recipe ? `Version ${recipe.revision}${changed ? ' · unsaved changes' : ' · saved'}` : steps.length ? 'These steps are not saved.' : 'Add steps, then save them as a recipe.'}
+        {!recipe ? (steps.length ? 'These steps are not saved.' : 'Add steps, then save them as a recipe.')
+          : earlier ? `Viewing version ${shown}. The latest is version ${recipe.revision}.`
+            : `Version ${recipe.revision}${changed ? ' · unsaved changes' : ' · saved'}`}
       </p>
       <div className="flex flex-wrap gap-1.5">
-        {recipe && <button type="button" className={smallButton} disabled={busy || !changed || !steps.length} onClick={() => void save()}>Save</button>}
+        {recipe && <button type="button" className={smallButton} disabled={busy || !changed || !steps.length} onClick={() => void save()}>{earlier ? 'Save as latest version' : 'Save'}</button>}
         <button type="button" className={smallButton} disabled={busy || !steps.length} onClick={() => open('new')}>Save as new</button>
         {recipe && <button type="button" className={smallButton} disabled={busy} onClick={() => open('rename')}>Rename</button>}
         {recipe && <button type="button" className={smallButton} disabled={busy} onClick={() => open('delete')}>Delete</button>}
@@ -127,7 +186,7 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" className={btnSecondary} onClick={() => setDialog(undefined)}>Cancel</button>
           <button type="button" disabled={busy} className={btnDanger}
-            onClick={() => void perform(() => projectRequest(`${base}/${recipe!.id}`, 'DELETE').then(() => undefined))}>Delete</button>
+            onClick={() => void perform(() => projectRequest(`${base}/${encodeURIComponent(recipe!.id)}`, 'DELETE').then(() => undefined))}>Delete</button>
         </div>
       </Dialog>
     </div>

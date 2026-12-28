@@ -55,6 +55,7 @@ export function useDirectoryEditor(initial: ProjectDirectory[]) {
     access,
     setAccess,
     error,
+    setError,
     add,
     finish,
     remove: (id: string) => setDirectories((list) => list.filter((d) => d.id !== id)),

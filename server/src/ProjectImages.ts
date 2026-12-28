@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { defaultRunner, pythonCandidates, type Runner } from './process.ts'
 
-type Operation = 'choose' | 'reveal' | 'list' | 'thumbnail' | 'image' | 'inspect'
+type Operation = 'choose' | 'pick' | 'destination' | 'reveal' | 'list' | 'thumbnail' | 'image' | 'inspect'
 
 export class ImageRequestError extends Error {
   status: number
@@ -46,7 +46,7 @@ export async function runImageModule(
 export function projectImages(projectRoot: string, run: Runner = defaultRunner) {
   return async (operation: Operation, root: string, argument = '', access = 'read', fingerprint = '', listing: { reviews?: unknown[]; anchor?: string; delta?: number } = {}): Promise<unknown> => {
     const value = await runImageModule(projectRoot, run, ['file_manager.project_images', operation, root, access, argument, fingerprint], {
-      timeout: operation === 'choose' ? 610_000 : 12_000,
+      timeout: ['choose', 'pick', 'destination'].includes(operation) ? 610_000 : 12_000,
       maxBuffer: operation === 'image' ? 29 * 1024 * 1024 : undefined,
       input: operation === 'list' ? JSON.stringify(listing) : undefined,
     }) as any // checked below, per operation
@@ -55,6 +55,8 @@ export function projectImages(projectRoot: string, run: Runner = defaultRunner) 
       typeof value.sourceRevision === 'string' && Number.isSafeInteger(value.height) && value.width > 0 && value.height > 0) return value
     if (operation === 'reveal') return value
     if (operation === 'choose' && typeof value === 'string' && isAbsolute(value)) return value
+    // Null means the picker was cancelled.
+    if ((operation === 'pick' || operation === 'destination') && (value === null || (typeof value === 'string' && isAbsolute(value)))) return value
     if (operation === 'list' && Array.isArray(value?.images) && value.images.length <= 24 &&
       value.images.every((image: { name?: unknown; revision?: unknown } | null) =>
         typeof image?.name === 'string' && typeof image.revision === 'string' && 'review' in image &&

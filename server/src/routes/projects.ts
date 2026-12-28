@@ -1,6 +1,33 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { bundleImportRequest, MAX_BUNDLE_BYTES } from '@scope/shared/projectBundleSchema'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
 import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
+
+const tooLarge = () => new ProjectError(413, 'Project files are limited to 50 MB.')
+
+// Project files are far bigger than the other requests readJson takes.
+async function readBundleRequest(req: IncomingMessage) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new ProjectError(415, 'Send project data as JSON.')
+  }
+  const chunks: Buffer[] = []
+  let bytes = 0
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    bytes += chunk.length
+    // The file, and a little for what surrounds it.
+    if (bytes > MAX_BUNDLE_BYTES + 1024) throw tooLarge()
+    chunks.push(chunk)
+  }
+  let body: unknown
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw new ProjectError(400, 'The project file is invalid JSON.')
+  }
+  const parsed = bundleImportRequest.safeParse(body)
+  if (!parsed.success) throw new ProjectError(400, 'Choose what to do with the project file.')
+  return parsed.data
+}
 
 export function projectRoutes(
   databasePath: string, busy?: (projectId: string) => boolean, discardRuns?: (runIds: string[]) => Promise<void>,
@@ -20,6 +47,17 @@ export function projectRoutes(
       if (req.method === 'POST') return sendJson(res, 201, db.create(await readJson(req)))
     } else if (path === '/api/projects/import' && req.method === 'POST') {
       return sendJson(res, 200, db.importProjects(await readJson(req)))
+    } else if (path === '/api/projects/import-bundle' && req.method === 'POST') {
+      const { action, bundle } = await readBundleRequest(req)
+      return sendJson(res, 200, db.importBundle(bundle, action))
+    } else if (/^\/api\/projects\/[^/]+\/bundle$/.test(path) && req.method === 'GET') {
+      const bundle = db.exportBundle(decodeURIComponent(path.split('/')[3]!))
+      // A file that couldn't be imported again is not handed out.
+      if (Buffer.byteLength(JSON.stringify(bundle)) > MAX_BUNDLE_BYTES) throw tooLarge()
+      return sendJson(res, 200, bundle)
+    } else if (/^\/api\/projects\/[^/]+\/recipes\/[^/]+\/revisions$/.test(path) && req.method === 'GET') {
+      const [projectId, , recipeId] = path.slice('/api/projects/'.length).split('/').map(decodeURIComponent)
+      return sendJson(res, 200, db.recipeRevisions(projectId, recipeId))
     } else if (/^\/api\/projects\/[^/]+\/recipes(\/[^/]+)?$/.test(path)) {
       const [projectId, , recipeId] = path.slice('/api/projects/'.length).split('/').map(decodeURIComponent)
       if (recipeId === undefined) {

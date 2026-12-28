@@ -10,3 +10,10 @@ export interface Recipe {
   revision: number
   steps: RecipeStep[]
 }
+
+// One saved version of a recipe's steps. Saving an earlier one again makes a new version.
+export interface RecipeRevision {
+  revision: number
+  savedAt: string
+  steps: RecipeStep[]
+}

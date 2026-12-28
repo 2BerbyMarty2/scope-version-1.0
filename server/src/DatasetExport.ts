@@ -14,7 +14,8 @@ const HOUR = 60 * 60_000
 const MAX_LISTED = 100
 
 // Checks and writes a YOLO dataset from a project's reviewed images, with the dataset_export Python module.
-// Folders come from grants, so only ones confirmed in the system picker are read or written.
+// Folders come from grants, so only ones confirmed in the system picker are read or written. The folder to
+// save to has a grant of its own kind, given for saving, which `saveGrant` looks up.
 export function datasetExport(projectRoot: string, run: Runner = defaultRunner) {
   // Labels whose class or position is wrong never reach a dataset.
   function items({ images, classes }: Snapshot) {
@@ -79,14 +80,17 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
   }
 
   // Checks everything that can be checked without reading images, and gives back the job to run.
-  function prepare(db: ProjectRepository, input: unknown, grant: (id: string) => Folder | undefined) {
+  function prepare(
+    db: ProjectRepository, input: unknown, grant: (id: string) => Folder | undefined,
+    // The server passes its save grants here; a script that owns its folders can leave it out.
+    saveGrant: (id: string) => Folder | undefined = grant,
+  ) {
     const parsed = datasetExportRequest.safeParse(input)
     if (!parsed.success) throw new ImageRequestError(400, 'Check the export settings. The split must add up to 100.')
     const request: DatasetExportRequest = parsed.data
     const { roots, snapshot } = resolve(db, request, grant)
-    const destination = grant(request.destination.grant)
+    const destination = saveGrant(request.destination.grant)
     if (!destination) throw new ImageRequestError(403, 'Confirm the export folder again.')
-    db.checkExportDirectory(request.project, request.destination.directory, destination.path)
     const { good, invalid } = items(snapshot)
     if (invalid.length && !request.skipProblems) {
       throw new ImageRequestError(422, `Fix the labels of ${invalid[0].name} first, or choose to leave out images with problems.`)

@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 // What the export screen sends. A grant is a folder confirmed in the system picker (see project-images.ts).
 const folder = z.object({ directory: z.string().min(1).max(160), grant: z.string().min(1).max(160) })
+// Where to save: any folder confirmed in the picker for saving (`choose-destination`).
+const destination = folder.pick({ grant: true })
 const share = z.number().int().min(0).max(100)
 
 export const datasetCheckRequest = z.object({
@@ -13,7 +15,7 @@ export const datasetCheckRequest = z.object({
 export const findExportsRequest = z.object({ project: z.string().min(1).max(160), ...folder.shape })
 
 export const datasetExportRequest = datasetCheckRequest.extend({
-  destination: folder,
+  destination,
   split: z.object({ train: share.min(1), val: share.min(1), test: share })
     .refine(({ train, val, test }) => train + val + test === 100),
   seed: z.number().int().min(0).max(2 ** 31 - 1),

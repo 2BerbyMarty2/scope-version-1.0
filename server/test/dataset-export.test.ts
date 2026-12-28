@@ -49,9 +49,13 @@ for i, color in enumerate(("red", "green", "blue", "white", "black")):
     ] })
     const grants: Record<string, { root: string; path: string }> = { p: { root: photos, path: photos }, o: { root: out, path: out } }
     const grant = (id: string) => grants[id]
-    const { check, prepare } = datasetExport(root)
+    const job = datasetExport(root)
+    const { check } = job
+    // Only the grant given for saving is a destination.
+    const prepare = (store: ProjectRepository, input: unknown, sources: typeof grant) =>
+      job.prepare(store, input, sources, (id) => id === 'o' ? grants.o : undefined)
     const request = {
-      project: project.id, sources: [{ directory: 'in', grant: 'p' }], destination: { directory: 'out', grant: 'o' },
+      project: project.id, sources: [{ directory: 'in', grant: 'p' }], destination: { grant: 'o' },
       split: { train: 50, val: 50, test: 0 }, seed: 3, keepFrames: false, skipProblems: false, recipe: null,
     }
 
@@ -62,7 +66,7 @@ for i, color in enumerate(("red", "green", "blue", "white", "black")):
     const refused: [object, number][] = [
       [{ split: { train: 90, val: 20, test: 0 } }, 400], [{ split: { train: 100, val: 0, test: 0 } }, 400],
       [{ sources: [...request.sources, ...request.sources] }, 400], [{ sources: [{ directory: 'in', grant: 'x' }] }, 403],
-      [{ destination: { directory: 'ro', grant: 'o' } }, 403], [{ destination: { directory: 'out', grant: 'p' } }, 403],
+      [{ destination: { grant: 'x' } }, 403], [{ destination: { grant: 'p' } }, 403],
       [{ sources: [{ directory: 'out', grant: 'o' }] }, 403], [{ recipe: { id: recipe.id, revision: 9 } }, 409],
     ]
     for (const [change, status] of refused) assert.throws(() => prepare(db, { ...request, ...change }, grant), { status })

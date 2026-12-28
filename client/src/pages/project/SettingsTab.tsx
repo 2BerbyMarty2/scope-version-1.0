@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ExportProject } from '../../components/projects/ExportProject'
 import { ProjectFormDialog } from '../../components/projects/ProjectFormDialog'
 import { useProjectsStore } from '../../store/projects'
 import { btnSecondary, inputField } from '../../styles'
@@ -38,6 +39,7 @@ export function SettingsTab() {
             {readable.map((d) => <option key={d.id} value={d.id}>{d.path}</option>)}
           </select>
         </div>
+        <ExportProject project={project} />
       </div>
       <Link className="text-sm text-accent-soft hover:underline" to="/settings">Open app settings</Link>
       <ProjectFormDialog mode="edit" open={editing} initialName={project.name} initialMetadata={project} initialModelIds={project.modelIds}

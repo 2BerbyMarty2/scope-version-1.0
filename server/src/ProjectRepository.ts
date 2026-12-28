@@ -10,6 +10,9 @@ import { parseSteps } from '@scope/shared/preprocessSteps'
 import { graphSave, type SavedGraph } from '@scope/shared/graphSchema'
 import type { SavedExport } from '@scope/shared/datasetSchema'
 import type { RunRecord } from '@scope/shared/trainingSchema'
+import {
+  BUNDLE_VERSION, projectBundleSchema, type BundleAction, type BundleImportReply, type BundlePreview, type ProjectBundle,
+} from '@scope/shared/projectBundleSchema'
 import type { Recipe } from '@scope/shared/recipe'
 import type { Project } from '@scope/shared/types'
 
@@ -44,6 +47,18 @@ function recipeSteps(value: unknown) {
   const steps = parseSteps(value)
   if (!steps?.length) throw new ProjectError(400, 'Check the preprocessing steps and their settings.')
   return JSON.stringify(steps)
+}
+
+// Checked before anything is written.
+function readBundle(input: unknown): ProjectBundle {
+  const version = Object(input).schemaVersion
+  if (typeof version === 'number' && version > BUNDLE_VERSION) {
+    throw new ProjectError(400, 'This project file was made by a newer version of S.C.O.P.E.')
+  }
+  const result = projectBundleSchema.safeParse(input)
+  if (result.success) return result.data
+  const where = result.error.issues[0]?.path.join('.')
+  throw new ProjectError(400, `This is not a valid project file${where ? ` (check "${where}")` : ''}.`)
 }
 
 const SCHEMA_VERSION = 8
@@ -384,13 +399,6 @@ export class ProjectRepository {
     this.db.prepare('DELETE FROM runs WHERE id = ? AND project_id = ?').run(id, projectId)
   }
 
-  checkExportDirectory(projectId: string, directoryId: string, directoryPath: string) {
-    const project = this.list().find((entry) => entry.id === projectId)
-    if (!project?.directories.some((d) => d.id === directoryId && d.path === directoryPath && d.access !== 'read')) {
-      throw new ProjectError(403, 'This folder is not assigned for saving in the project.')
-    }
-  }
-
   // Moves labels to the file they belong to, after the listing recognized it under a new
   // directory assignment, path or name. Labels already saved for the target are kept.
   reconnect(identity: Omit<ImageIdentity, 'name'>, moved: [id: number, name: string][]) {
@@ -493,6 +501,13 @@ export class ProjectRepository {
       .map((row) => ({ id: String(row.id), name: String(row.name), revision: Number(row.revision), steps: JSON.parse(String(row.steps)) }))
   }
 
+  // Every saved version of a recipe's steps, newest first.
+  recipeRevisions(projectId: string, id: string): { revision: number; savedAt: string; steps: Recipe['steps'] }[] {
+    this.recipe(projectId, id)
+    return this.db.prepare('SELECT revision, saved_at, steps FROM recipe_revisions WHERE recipe_id = ? ORDER BY revision DESC').all(id)
+      .map((row) => ({ revision: Number(row.revision), savedAt: String(row.saved_at), steps: JSON.parse(String(row.steps)) }))
+  }
+
   private recipe(projectId: string, id: string): Recipe {
     const found = this.recipes(projectId).find((entry) => entry.id === id)
     if (!found) throw new ProjectError(404, 'This recipe no longer exists. Your steps are still here, so you can save them as a new recipe.')
@@ -548,6 +563,113 @@ export class ProjectRepository {
   removeRecipe(projectId: string, id: string) {
     const result = this.db.prepare('DELETE FROM recipes WHERE id = ? AND project_id = ?').run(id, projectId)
     if (result.changes === 0) throw new ProjectError(404, 'This recipe no longer exists.')
+  }
+
+  // Everything saved about a project, read in one moment. Images stay where they are.
+  exportBundle(projectId: string): ProjectBundle {
+    return this.transaction(() => {
+      const row = this.db.prepare('SELECT record FROM projects WHERE id = ?').get(projectId)
+      if (!row) throw new ProjectError(404, 'This project no longer exists.')
+      const classes = this.db.prepare('SELECT revision, classes FROM annotation_classes WHERE project_id = ?').get(projectId)
+      const known: { id: string; name: string; color: string }[] = classes ? JSON.parse(String(classes.classes)) : []
+      const kept = new Set(known.map((entry) => entry.id))
+      return {
+        schemaVersion: BUNDLE_VERSION,
+        exportedAt: new Date().toISOString(),
+        project: JSON.parse(String(row.record)),
+        classes: { revision: Number(classes?.revision ?? 0), classes: known },
+        images: this.db.prepare(`SELECT directory_id, directory_path, name, fingerprint, width, height, boxes, source_revision
+          FROM image_annotations WHERE project_id = ? ORDER BY rowid`).all(projectId).map((image) => ({
+          directoryId: String(image.directory_id), directoryPath: String(image.directory_path), name: String(image.name),
+          fingerprint: String(image.fingerprint), width: Number(image.width), height: Number(image.height),
+          sourceRevision: image.source_revision === null ? null : String(image.source_revision),
+          // An image whose file changed can still name a class that was deleted since; import would refuse it.
+          boxes: (JSON.parse(String(image.boxes)) as ProjectBundle['images'][number]['boxes']).filter((box) => kept.has(box.classId)),
+        })),
+        recipes: this.recipes(projectId).map(({ id, name, revision }) => ({
+          id, name, revision, revisions: this.recipeRevisions(projectId, id).reverse(),
+        })),
+        graph: this.graph(projectId),
+        runs: this.runs(projectId).map(({ createdAt, modelId, datasetName, epochs, imageSize, batch, seed }) =>
+          ({ createdAt, modelId, datasetName, epochs, imageSize, batch, seed })),
+        exports: this.exports(projectId).map(({ createdAt, name, path, seed, classes, counts }) => ({
+          createdAt, name, path, seed, classes,
+          images: Object.values(counts).reduce((total, split) => total + split.images, 0),
+        })),
+      }
+    })
+  }
+
+  // Never records folder grants: every folder has to be confirmed in the picker on this computer.
+  // Runs and exports are only counted, since their files are not in the bundle.
+  importBundle(input: unknown, action: BundleAction): BundleImportReply {
+    const bundle = readBundle(input)
+    const project = validate(bundle.project)
+    const preview = (): BundlePreview => {
+      const conflicts: BundlePreview['conflicts'] = []
+      if (this.db.prepare('SELECT 1 FROM projects WHERE id = ?').get(project.id)) conflicts.push('id')
+      if (this.db.prepare('SELECT 1 FROM projects WHERE name_key = ?').get(project.name.toLowerCase())) conflicts.push('name')
+      return {
+        name: project.name,
+        conflicts,
+        directories: project.directories.map((directory) => directory.path),
+        classes: bundle.classes.classes.length,
+        images: bundle.images.length,
+        boxes: bundle.images.reduce((total, image) => total + image.boxes.length, 0),
+        recipes: bundle.recipes.length,
+        flows: bundle.graph.content?.flows.length ?? 0,
+        runs: bundle.runs.length,
+        exports: bundle.exports.length,
+      }
+    }
+    if (action === 'preview') return { ...preview(), imported: null }
+    return this.transaction(() => {
+      const found = preview()
+      if (action === 'import' && found.conflicts.length) return { ...found, imported: null }
+      const copy = action === 'copy'
+      const saved = this.write(copy ? { ...project, id: randomUUID(), name: this.freeName(project.name) } : project)
+      if (bundle.classes.revision || bundle.classes.classes.length) {
+        this.db.prepare('INSERT INTO annotation_classes (project_id, revision, classes) VALUES (?, ?, ?)')
+          .run(saved.id, bundle.classes.revision, JSON.stringify(bundle.classes.classes))
+      }
+      const addImage = this.db.prepare(`INSERT INTO image_annotations
+        (project_id, directory_id, directory_path, name, fingerprint, width, height, boxes, source_revision)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      for (const image of bundle.images) {
+        addImage.run(saved.id, image.directoryId, image.directoryPath, image.name, image.fingerprint,
+          image.width, image.height, JSON.stringify(image.boxes), image.sourceRevision)
+      }
+      for (const recipe of bundle.recipes) {
+        // Recipe ids are unique across projects.
+        const id = copy || this.db.prepare('SELECT 1 FROM recipes WHERE id = ?').get(recipe.id) ? randomUUID() : recipe.id
+        this.db.prepare('INSERT INTO recipes (id, project_id, name, name_key, revision) VALUES (?, ?, ?, ?, ?)')
+          .run(id, saved.id, recipe.name, recipe.name.toLowerCase(), recipe.revision)
+        for (const entry of recipe.revisions) {
+          this.db.prepare('INSERT INTO recipe_revisions (recipe_id, revision, steps, saved_at) VALUES (?, ?, ?, ?)')
+            .run(id, entry.revision, JSON.stringify(entry.steps), entry.savedAt)
+        }
+      }
+      if (bundle.graph.content) {
+        this.db.prepare('INSERT INTO graphs (project_id, revision, content) VALUES (?, ?, ?)')
+          .run(saved.id, bundle.graph.revision, JSON.stringify(bundle.graph.content))
+      }
+      return { ...found, imported: { id: saved.id, name: saved.name } }
+    })
+  }
+
+  private freeName(name: string): string {
+    const taken = this.db.prepare('SELECT 1 FROM projects WHERE name_key = ?')
+    let candidate = name
+    for (let n = 1; taken.get(candidate.toLowerCase()); n++) {
+      const suffix = n === 1 ? ' (copy)' : ` (copy ${n})`
+      candidate = name.slice(0, 60 - suffix.length).trimEnd() + suffix
+    }
+    return candidate
+  }
+
+  // A complete copy of the database, taken while the app runs. `file` must be new or empty.
+  backupTo(file: string) {
+    this.db.prepare('VACUUM INTO ?').run(file)
   }
 
   importProjects(input: unknown) {

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { FolderRunProgress, FolderRunRequest, FolderRunResult } from '@scope/shared/batchSchema'
-import { directoryName } from '@scope/shared/directories'
-import { btnPrimary, btnSecondary, inputField } from '../../styles'
+import { btnPrimary, btnSecondary } from '../../styles'
 import type { Project } from '@scope/shared/types'
-import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
+import { imageUrl } from '../annotate/ProjectImageList'
+import { chooseDestination, SaveFolder, type Destination } from '../export/SaveFolder'
 import { parseSteps, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 const MAX_LISTED = 100
@@ -48,8 +49,7 @@ interface FolderRunProps {
 
 // Shown under the preprocessing steps: runs them on every image of the folder, into a new folder.
 export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: FolderRunProps) {
-  const writable = project.directories.filter((entry) => entry.access !== 'read')
-  const [destination, setDestination] = useState<{ id: string; grant: string }>()
+  const [destination, setDestination] = useState<Destination>()
   const [choosing, setChoosing] = useState(false)
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState<FolderRunProgress>()
@@ -90,26 +90,21 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
     }
   }, [running])
 
-  // A directory that was removed or became read-only no longer counts.
-  const chosen = writable.find((entry) => entry.id === destination?.id)
-
   function forget() {
     hold(undefined)
     setDestination(undefined)
   }
 
-  async function choose(id: string) {
+  async function choose(start?: string) {
     setError('')
-    setResult(undefined)
-    forget()
-    const directory = writable.find((entry) => entry.id === id)
-    if (!directory) return
     setChoosing(true)
     try {
-      const { grant } = await requestProjectImage<{ grant: string }>('choose', { path: directory.path }, { method: 'POST' })
-      if (!active.current) return release(grant)
-      hold(grant)
-      setDestination({ id, grant })
+      const chosen = await chooseDestination(start)
+      if (!chosen) return // cancelled: the folder chosen before stays
+      if (!active.current) return release(chosen.grant)
+      setResult(undefined)
+      hold(chosen.grant)
+      setDestination(chosen)
     } catch (failure) {
       if (active.current) setError(failure instanceof Error ? failure.message : 'Could not confirm the folder.')
     } finally {
@@ -118,11 +113,10 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
   }
 
   const blocked =
-    !writable.length ? 'Assign a directory to save to on the Overview tab first.'
-    : !sourceGrant ? 'Open the image folder first.'
+    !sourceGrant ? 'Open the image folder first.'
     : !steps.some((step) => step.enabled) ? 'Add a step, or turn one on.'
     : !parseSteps(steps) ? 'A step has a setting that is not allowed.'
-    : !chosen ? 'Choose where to save the images.'
+    : !destination ? 'Choose where to save the images.'
     : ''
 
   async function start() {
@@ -136,7 +130,7 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
     try {
       const value = await runFolder({
         project: project.id, source: { directory: sourceDirectoryId, grant: sourceGrant },
-        destination: { directory: destination.id, grant: destination.grant }, steps,
+        destination: { grant: destination.grant }, steps,
       }, controller.signal,
       (next) => { if (!controller.signal.aborted) setProgress(next) },
       () => { if (active.current) forget() })
@@ -154,17 +148,10 @@ export function FolderRun({ project, sourceDirectoryId, sourceGrant, steps }: Fo
         <h3 id="folder-run-heading" className="text-sm font-semibold">Whole folder</h3>
         <p className="text-xs text-muted">Run these steps on every image and save copies in a new numbered folder. Originals are not changed.</p>
       </div>
-      {writable.length > 0 && (
-        <>
-          <select aria-label="Save preprocessed images to" disabled={running || choosing} value={chosen?.id ?? ''}
-            onChange={(e) => void choose(e.target.value)} className={`${inputField} w-full min-w-0 truncate`}>
-            <option value="">Save to…</option>
-            {writable.map((entry) => <option key={entry.id} value={entry.id}>{directoryName(entry.path)}</option>)}
-          </select>
-          {chosen && <p className="break-all font-mono text-xs text-faint">{chosen.path}</p>}
-        </>
-      )}
-      {choosing && <p role="status" className="text-xs text-muted">Choose the assigned folder in the system picker…</p>}
+      <SaveFolder project={project} destination={destination} disabled={running || choosing}
+        assignLink={<Link to={`/project/${project.id}`} className="text-fg underline">Assign directories</Link>}
+        onChoose={(start) => void choose(start)} />
+      {choosing && <p role="status" className="text-xs text-muted">Choose the folder in the system picker…</p>}
       {error && <p role="alert" className="break-words text-xs text-danger-soft">{error}</p>}
       {running ? (
         <>

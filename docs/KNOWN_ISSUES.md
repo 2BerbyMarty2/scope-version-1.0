@@ -16,7 +16,8 @@
 - Model suggestions are not saved. Changing the image, reloading or running again discards them, and dismissed ones come back on the next run.
 - A suggestion counts as already labeled only if a box of the same class nearly matches it (overlap of 0.8 or more).
 - Every run starts Python and loads the model again, so it takes a few seconds.
-- The preprocessing preview shows 16-bit grayscale images almost white.
+- 16-bit grayscale images are contrast-stretched in the preprocessing preview only, before the steps, so steps such as thresholds see different input than a folder run or export. Folder runs, exports and thumbnails still show them almost white.
+- After importing a project file, labels return only as each image is opened; dataset export does not count them until then. Remove an old folder path that differs first.
 - A run can only be resumed if it finished an epoch and its dataset export is unchanged.
 - In the dev server, a finished model download or a model added from a run (by you or an agent) reloads the open page, so unsaved input there is lost.
 - With Look and train, an agent starts, cancels and publishes without a click in the app. Whether it asks first depends on the agent app.
@@ -28,7 +29,6 @@
 - If CUDA runs out of memory in the first epoch, Ultralytics lowers the batch size by itself. The page still shows the size you asked for; the log says what was used.
 - Just after the computer wakes, a running run can show as interrupted. Switch away from the page and back to read it again.
 - Preprocessing results larger than 1600 pixels on a side are shown reduced. The size in the panel is the real one. The practice sample still uses an approximation.
-- Earlier versions of a recipe are kept in the database, but the app can only open the latest one.
 - Rotating by anything but a quarter turn makes boxes looser, because a box stays upright and grows around the turned object.
 - A dataset export runs only while its page stays open. Leaving the page cancels it and removes the unfinished folder.
 - The list of exports shows only datasets exported since the list was added. A dataset folder that was moved shows as not found and cannot be linked again.

@@ -1,8 +1,9 @@
-import { useId } from 'react'
-import { directoryName } from '@scope/shared/directories'
+import { useId, useState } from 'react'
+import { directoryName, normalizePath } from '@scope/shared/directories'
 import type { DirectoryEditorState } from '../../hooks/useDirectoryEditor'
 import { btnSecondary, inputField } from '../../styles'
 import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '@scope/shared/types'
+import { requestProjectImage } from '../annotate/ProjectImageList'
 import { AccessMenu } from './AccessMenu'
 import { CloseIcon, FolderIcon, PlusIcon } from '../ui/icons'
 
@@ -11,11 +12,27 @@ const ACCESS_OPTIONS = Object.keys(DIRECTORY_ACCESS_LABELS) as DirectoryAccess[]
 // Assigns directories to a project. One bordered panel, like the model picker: at the top,
 // type a full path, say whether the project reads from it, saves to it or both, and add it;
 // below, the directories already assigned, each its own entry that can be changed or removed.
-// A browser can't browse the disk for a real path, so the path is typed for now.
+// A browser can't browse the disk for a real path, so Browse… asks the server to open the system's
+// folder picker; a path can still be typed, such as one on a drive that isn't connected.
 export function DirectoryEditor({ editor }: { editor: DirectoryEditorState }) {
   const errorId = useId()
   const radioName = useId()
   const { directories, path, access, error } = editor
+  const [choosing, setChoosing] = useState(false)
+
+  async function browse() {
+    editor.setError(null)
+    setChoosing(true)
+    try {
+      const reply = await requestProjectImage<{ path?: string }>('pick-directory', { start: path.trim() }, { method: 'POST' })
+      // Cancelling the picker leaves the form as it was.
+      if (reply.path) editor.setPath(normalizePath(reply.path))
+    } catch (failure) {
+      editor.setError(failure instanceof Error ? failure.message : 'Could not open the folder picker.')
+    } finally {
+      setChoosing(false)
+    }
+  }
 
   return (
     <div className="overflow-hidden rounded-md border border-line bg-panel">
@@ -47,11 +64,16 @@ export function DirectoryEditor({ editor }: { editor: DirectoryEditorState }) {
               className={`${inputField} w-full pl-9 font-mono`}
             />
           </div>
+          <button type="button" onClick={() => void browse()} disabled={choosing} className={`${btnSecondary} shrink-0`}>
+            Browse…
+          </button>
           <button type="button" onClick={editor.add} className={`${btnSecondary} shrink-0`}>
             <PlusIcon />
             Add
           </button>
         </div>
+
+        {choosing && <p role="status" className="text-sm text-muted">Choose a folder in the system picker…</p>}
 
         {error && (
           <p id={errorId} role="alert" className="text-sm text-danger-soft">

@@ -17,6 +17,8 @@ export interface ImagePreview {
   width: number
   height: number
   base64: string
+  // A 16-bit image, whose contrast was stretched for this picture only.
+  stretched?: boolean
   // Where the steps moved each box that was sent, in order. Null when none of it is left.
   boxes: (PreviewBox | null)[]
 }

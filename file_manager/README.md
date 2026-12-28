@@ -49,6 +49,7 @@ responsible for a piece of the API. Users only ever touch `FileManager`.
 | `project_images.py` | not a mixin: the read-only command the Node server runs (`choose`, `list`, `thumbnail`, `image`, `inspect`), printing one JSON result. Tested from `server/test/project-images.test.ts` |
 | `model_files.py` | not a mixin: the command the Node server runs to manage model files (`pick`, and `trash <models folder> <id>`, which only takes an ordinary folder directly inside it), printing one JSON result |
 | `run_files.py` | not a mixin: `trash <runs folder> <run id>` sends one training run's folder to the Trash, printing one JSON result |
+| `backup.py` | not a mixin: asks for the folder to save a database backup in, printing one JSON result |
 | `commands.py` | `run`, `CommandResult` (a fixed argument list, no shell, a timeout); `quote_applescript_string`, `quote_powershell_string` |
 | `status.py` | `ok`, `missing`, `denied`, `conflict`, `error`, `failed` - the five-status envelope every method returns |
 | `tests/test_file_manager.py` | real-filesystem tests for paths/browsing/writing, `mock.patch`-based tests for the OS-command methods |

@@ -15,8 +15,7 @@ import { findExportsRequest } from '@scope/shared/datasetSchema'
 import type { ImageSource } from '@scope/shared/annotationSchema'
 import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
-export function projectImageRoutes(projectRoot: string, databasePath: string): Routes {
-  const read = projectImages(projectRoot)
+export function projectImageRoutes(projectRoot: string, databasePath: string, read = projectImages(projectRoot)): Routes {
   const preview = imagePreview(projectRoot)
   const dataset = datasetExport(projectRoot)
   const batch = batchPreprocess(projectRoot)
@@ -28,11 +27,20 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
   // A restored grant came from a remembered folder. It is for reading only: saving needs the picker.
   type Grant = { root: string; path: string; project?: string; directory?: string; restored?: boolean }
   const grants = new Map<string, Grant>()
-  function addGrant(entry: Grant) {
-    if (grants.size >= 128) grants.delete(grants.keys().next().value!)
+  // Folders confirmed for saving. Kept apart, so they never give read access and only they can be written to.
+  const destinations = new Map<string, Grant>()
+  function addGrant(entry: Grant, list = grants) {
+    if (list.size >= 128) list.delete(list.keys().next().value!)
     const grant = randomUUID()
-    grants.set(grant, entry)
+    list.set(grant, entry)
     return grant
+  }
+  // Folders chosen with pick-directory, as real paths. One that is then assigned to a project for reading
+  // is remembered when the project first opens it, once. A path the page only typed is never in here.
+  const picked = new Set<string>()
+  const assignedPath = (path: string) => realpathSync(path.replace(/^~(?=$|[/\\])/, homedir()))
+  function unpick(path: string) {
+    try { picked.delete(assignedPath(path)) } catch { /* gone */ }
   }
   let repository: ProjectRepository | undefined
   let choosing = false
@@ -41,6 +49,31 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to access images.')
     const operation = url.pathname.slice('/api/project-images/'.length)
+    if (operation === 'pick-directory' || operation === 'choose-destination') {
+      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to open the folder picker.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Open the folder picker from the app.')
+      }
+      const start = url.searchParams.get('start') ?? ''
+      if (start.length > 4096 || start.includes('\0')) throw new ImageRequestError(400, 'Invalid starting folder.')
+      if (choosing) throw new ImageRequestError(409, 'A folder picker is already open.')
+      choosing = true
+      try {
+        const saving = operation === 'choose-destination'
+        const path = await read(saving ? 'destination' : 'pick', start) as string | null
+        if (res.destroyed) return
+        if (path === null) return sendJson(res, 200, { cancelled: true })
+        if (saving) return sendJson(res, 200, { path, grant: addGrant({ root: path, path }, destinations) })
+        try {
+          if (picked.size >= 64) picked.delete(picked.values().next().value!)
+          picked.add(realpathSync(path))
+        } catch { /* gone already: nothing to remember */ }
+        return sendJson(res, 200, { path })
+      } finally {
+        choosing = false
+      }
+    }
+
     if (operation === 'choose') {
       if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to open the folder picker.')
       if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
@@ -61,6 +94,7 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
           try {
             repository.rememberFolder({ projectId: project, directoryId: directory, directoryPath: path }, root)
             remembered = true
+            picked.delete(root)
           } catch (error) {
             if (!(error instanceof ProjectError)) throw error // not assigned for reading
           }
@@ -83,19 +117,34 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
       if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
         throw new ImageRequestError(403, 'Manage folder access from the app.')
       }
+      const assigned = () => repository!.list().find((entry) => entry.id === project)?.directories.find((entry) => entry.id === directory)
       if (operation === 'remembered') {
+        const folder = assigned()
+        if (folder) unpick(folder.path)
         repository.forgetFolder(project, directory)
         for (const [id, entry] of grants) if (entry.project === project && entry.directory === directory) grants.delete(id)
         return sendJson(res, 200, {})
       }
-      const saved = repository.rememberedFolder(project, directory)
+      let saved = repository.rememberedFolder(project, directory)
+      const folder = saved ? undefined : assigned()
+      if (folder && folder.access !== 'write') {
+        try {
+          const root = assignedPath(folder.path)
+          if (picked.has(root)) {
+            repository.rememberFolder({ projectId: project, directoryId: directory, directoryPath: folder.path }, root)
+            picked.delete(root)
+            saved = { path: folder.path, root }
+          }
+        } catch (error) {
+          if (error instanceof ProjectError) throw error // otherwise the folder is gone
+        }
+      }
       if (!saved) return sendJson(res, 200, {})
       // A folder that was moved, or became a link to somewhere else, needs the picker again.
       let same = false
       try {
         // The assigned path must still lead there too: it may be a link that was pointed elsewhere.
-        const assigned = saved.path.replace(/^~(?=$|[/\\])/, homedir())
-        same = realpathSync(saved.root) === saved.root && realpathSync(assigned) === saved.root && statSync(saved.root).isDirectory()
+        same = realpathSync(saved.root) === saved.root && assignedPath(saved.path) === saved.root && statSync(saved.root).isDirectory()
       } catch { /* gone */ }
       if (!same) return sendJson(res, 200, {})
       return sendJson(res, 200, { grant: addGrant({ ...saved, project, directory, restored: true }) })
@@ -112,6 +161,7 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
     const grant = url.searchParams.get('grant') ?? ''
     if (operation === 'grant' && req.method === 'DELETE') {
       grants.delete(grant)
+      destinations.delete(grant)
       return sendJson(res, 200, {})
     }
 
@@ -197,9 +247,8 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
         if (!res.destroyed) sendJson(res, 200, value)
         return
       }
-      if (grants.get(input?.destination?.grant)?.restored) throw new ImageRequestError(403, 'Confirm the export folder again.')
       if (exporting) throw new ImageRequestError(409, 'Another export is running. Wait for it to finish.')
-      const start = dataset.prepare(db, input, (id) => grants.get(id))
+      const start = dataset.prepare(db, input, (id) => grants.get(id), (id) => destinations.get(id))
       exporting = true
       // One JSON object per line: progress while it works, then the result or an error. Closing the page
       // drops the request, which stops the program and removes the unfinished folder.
@@ -225,10 +274,8 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): R
       const input = await readJson(req)
       repository ??= new ProjectRepository(databasePath)
       const db = repository
-      if (grants.get(input?.destination?.grant)?.restored) throw new ImageRequestError(403, 'Confirm the folder to save to again.')
       if (preprocessing) throw new ImageRequestError(409, 'A folder is already being preprocessed. Wait for it to finish.')
-      const start = batch.prepare(input, (id) => grants.get(id), (project, directory, path) => {
-        db.checkExportDirectory(project, directory, path)
+      const start = batch.prepare(input, (id) => grants.get(id), (id) => destinations.get(id), (project) => {
         // Also refuses a source folder that is no longer assigned for reading.
         const source = grants.get(input.source.grant)!
         return db.dataset(project, [{ directoryId: String(input.source.directory), directoryPath: source.path }]).project.name

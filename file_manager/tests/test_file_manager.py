@@ -18,7 +18,7 @@ import unittest
 from unittest import mock
 
 import file_manager.trash
-from file_manager import Directory, FileManager, model_files
+from file_manager import Directory, FileManager, model_files, project_images
 from file_manager.commands import CommandResult
 
 
@@ -619,6 +619,34 @@ class TrashModelFolder(unittest.TestCase):
             result, run = self.trash(name)
             self.assertEqual(result["status"], "denied", name)
             run.assert_not_called()
+
+
+class PickForProject(WithTempDirectory):
+    """The server's `pick` and `destination` operations. The picker itself is mocked."""
+
+    def run_pick(self, operation, start, picked):
+        reply = {"status": "ok", "value": picked}
+        with mock.patch.object(project_images.files, "pick_folder", return_value=reply) as pick_folder:
+            return project_images.run(operation, start, "read", ""), pick_folder.call_args[1]["initial_path"]
+
+    def test_starts_at_an_existing_folder_and_drops_the_trailing_slash(self):
+        result, start = self.run_pick("pick", self.tmp, self.tmp + "/")
+        self.assertEqual(result, {"status": "ok", "value": self.tmp})
+        self.assertEqual(start, self.tmp)
+
+    def test_a_starting_folder_that_is_not_there_is_left_out(self):
+        for start in ("", os.path.join(self.tmp, "gone")):
+            self.assertIsNone(self.run_pick("destination", start, self.tmp)[1])
+
+    def test_a_cancelled_picker_gives_no_value(self):
+        for operation in ("pick", "destination"):
+            self.assertEqual(self.run_pick(operation, "", None)[0], {"status": "ok", "value": None})
+
+    def test_a_save_destination_is_a_real_path(self):
+        link = os.path.join(self.tmp, "link")
+        os.mkdir(os.path.join(self.tmp, "real"))
+        os.symlink(os.path.join(self.tmp, "real"), link)
+        self.assertEqual(self.run_pick("destination", "", link)[0]["value"], os.path.join(self.tmp, "real"))
 
 
 class Structure(unittest.TestCase):

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Dialog } from '../components/ui/Dialog'
 import { ChevronDownIcon, SettingsIcon } from '../components/ui/icons'
 import { AgentAccess } from '../components/settings/AgentAccess'
+import { DatabaseBackup } from '../components/settings/DatabaseBackup'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useSettings, type Preferences } from '../store/settings'
@@ -82,6 +83,8 @@ export function SettingsPage() {
             checked={prefs.expandSidebar} onChange={(expandSidebar) => prefs.update({ expandSidebar })} />
         </div>
       </section>
+
+      <DatabaseBackup />
 
       <AgentAccess />
 

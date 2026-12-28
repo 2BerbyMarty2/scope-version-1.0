@@ -26,6 +26,31 @@ class StepFailed(Exception):
         self.step = step
 
 
+def display_source(source):
+    """A 16-bit grayscale file as 8-bit PNG bytes with its contrast stretched, or None for other images.
+
+    Only for showing on screen. Plain conversion cuts everything above 255 off, so a 12-bit picture comes out
+    almost white.
+    """
+    import numpy as np
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(source)) as image:
+        # Pillow has opened 16-bit grayscale as "I;16" or, in older versions, "I".
+        if image.mode != "I" and not image.mode.startswith("I;16"):
+            return None
+        pixels = np.asarray(ImageOps.exif_transpose(image))
+    low, high = np.percentile(pixels, (1, 99))
+    if high <= low:  # nearly all one value
+        low, high = float(pixels.min()), float(pixels.max())
+    if high <= low:  # one value only: its own brightness on the 16-bit scale
+        low, high = 0, 65535
+    gray = np.clip((pixels - low) * (255.0 / (high - low)), 0, 255).round().astype(np.uint8)
+    with io.BytesIO() as file:
+        Image.fromarray(gray).save(file, "PNG", compress_level=1)
+        return file.getvalue()
+
+
 def run_steps(source, steps, boxes=()):
     """Run the steps on an image file's bytes. Gives a Pillow image and the LabelTracker."""
     import numpy as np
@@ -60,8 +85,11 @@ def preview(root, name, fingerprint, steps, boxes=()):
     result = project_images.run("image", root, "read", name, fingerprint)
     if result["status"] != "ok":
         return result
+    source = base64.b64decode(result["value"]["base64"])
+    # The preview alone works on a stretched copy. Folder runs and exports call run_steps on the file as it is.
+    stretched = display_source(source)
     try:
-        output, labels = run_steps(base64.b64decode(result["value"]["base64"]), steps, boxes)
+        output, labels = run_steps(source if stretched is None else stretched, steps, boxes)
     except StepFailed as failure:
         return {**status.error(str(failure)), "step": failure.step}
     width, height = output.size
@@ -69,7 +97,8 @@ def preview(root, name, fingerprint, steps, boxes=()):
     with io.BytesIO() as file:
         output.save(file, "PNG", compress_level=1)
         data = base64.b64encode(file.getvalue()).decode("ascii")
-    return status.ok({"width": width, "height": height, "base64": data, "boxes": labels.boxes()})
+    return status.ok({"width": width, "height": height, "base64": data, "boxes": labels.boxes(),
+                      "stretched": stretched is not None})
 
 
 def main():

@@ -378,7 +378,10 @@ function AnnotationWorkspace() {
           ) : selection ? (
             <p className="text-sm text-muted">{loading ? 'Loading image and annotations…' : 'Image unavailable. Retry or select another image.'}</p>
           ) : practice ? (
-            <div style={tab === 'preprocess' ? computePreviewStyle(steps) : undefined} className="grid aspect-[4/3] w-full max-w-2xl place-items-center rounded-md bg-field text-sm text-muted">Sample image</div>
+            <div className="w-full max-w-2xl space-y-2">
+              {tab === 'preprocess' && <p className="text-xs font-medium text-warn">Practice sample: approximate CSS preview, not the real preprocessing result</p>}
+              <div style={tab === 'preprocess' ? computePreviewStyle(steps) : undefined} className="grid aspect-[4/3] w-full place-items-center rounded-md bg-field text-sm text-muted">Sample image</div>
+            </div>
           ) : (
             <div className="text-center">
               <p className="mb-3 text-sm text-muted">Select an image in the Images tab.</p>
@@ -569,6 +572,9 @@ function AnnotationWorkspace() {
                     <input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} className="size-3.5 cursor-pointer accent-accent" />
                     Show boxes
                   </label>}
+                  {preview.processed?.stretched && !preview.error && <p className="text-warn">
+                    16-bit image: this preview stretches its contrast to be readable. Folder runs and dataset exports don’t, so their results can look different.
+                  </p>}
                   {preview.processed && !preview.error && <BoxReport boxes={preview.processed.boxes} dropped={preview.processed.dropped} />}
                 </>}
               </div>
