@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto'
+import { realpathSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, dirname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { ImageRequestError, projectImages } from '../../server/src/ProjectImages.ts'
+import { findExports } from '../../server/src/ExportFinder.ts'
+import { batchPreprocess } from '../../server/src/BatchPreprocess.ts'
 import { datasetExport } from '../../server/src/DatasetExport.ts'
 import { imagePreview } from '../../server/src/ImagePreview.ts'
 import { modelInference } from '../../server/src/ModelInference.ts'
 import { ProjectError, ProjectRepository } from '../../server/src/ProjectRepository.ts'
+import { findExportsRequest } from '../src/data/datasetSchema'
 import type { ImageSource } from '../src/data/annotationSchema'
 import { readJson } from './projects'
 import { isOwnPage, sendJson } from './system-info'
@@ -15,11 +20,21 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
   const read = projectImages(projectRoot)
   const preview = imagePreview(projectRoot)
   const dataset = datasetExport(projectRoot)
+  const batch = batchPreprocess(projectRoot)
+  let preprocessing = false
   const predict = modelInference(projectRoot)
   let predicting = false
   let exporting = false
   let activePreviews = 0
-  const grants = new Map<string, { root: string; path: string }>()
+  // A restored grant came from a remembered folder. It is for reading only: saving needs the picker.
+  type Grant = { root: string; path: string; project?: string; directory?: string; restored?: boolean }
+  const grants = new Map<string, Grant>()
+  function addGrant(entry: Grant) {
+    if (grants.size >= 128) grants.delete(grants.keys().next().value!)
+    const grant = randomUUID()
+    grants.set(grant, entry)
+    return grant
+  }
   let repository: ProjectRepository | undefined
   let choosing = false
   let activeReads = 0
@@ -39,14 +54,52 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
       try {
         const root = await read('choose', path) as string
         if (res.destroyed) return
-        if (grants.size >= 128) grants.delete(grants.keys().next().value!)
-        const grant = randomUUID()
-        grants.set(grant, { root, path })
-        sendJson(res, 200, { grant })
+        const project = url.searchParams.get('project') ?? undefined
+        const directory = url.searchParams.get('directory') ?? undefined
+        let remembered = false
+        if (project && directory) {
+          repository ??= new ProjectRepository(databasePath)
+          try {
+            repository.rememberFolder({ projectId: project, directoryId: directory, directoryPath: path }, root)
+            remembered = true
+          } catch (error) {
+            if (!(error instanceof ProjectError)) throw error // not assigned for reading
+          }
+        }
+        sendJson(res, 200, { grant: addGrant({ root, path, project, directory }), remembered })
       } finally {
         choosing = false
       }
       return
+    }
+
+    if (operation === 'remembered' || operation === 'restore') {
+      const project = url.searchParams.get('project') ?? ''
+      const directory = url.searchParams.get('directory') ?? ''
+      repository ??= new ProjectRepository(databasePath)
+      if (operation === 'remembered' && req.method === 'GET') {
+        return sendJson(res, 200, { directories: repository.rememberedFolders(project) })
+      }
+      if (req.method !== (operation === 'restore' ? 'POST' : 'DELETE')) throw new ImageRequestError(405, 'Method not allowed.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Manage folder access from the app.')
+      }
+      if (operation === 'remembered') {
+        repository.forgetFolder(project, directory)
+        for (const [id, entry] of grants) if (entry.project === project && entry.directory === directory) grants.delete(id)
+        return sendJson(res, 200, {})
+      }
+      const saved = repository.rememberedFolder(project, directory)
+      if (!saved) return sendJson(res, 200, {})
+      // A folder that was moved, or became a link to somewhere else, needs the picker again.
+      let same = false
+      try {
+        // The assigned path must still lead there too: it may be a link that was pointed elsewhere.
+        const assigned = saved.path.replace(/^~(?=$|[/\\])/, homedir())
+        same = realpathSync(saved.root) === saved.root && realpathSync(assigned) === saved.root && statSync(saved.root).isDirectory()
+      } catch { /* gone */ }
+      if (!same) return sendJson(res, 200, {})
+      return sendJson(res, 200, { grant: addGrant({ ...saved, project, directory, restored: true }) })
     }
 
     const grant = url.searchParams.get('grant') ?? ''
@@ -100,6 +153,20 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
       return sendJson(res, 200, {})
     }
 
+    if (operation === 'find-exports') {
+      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to look for exports.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Look for exports from the app.')
+      }
+      const parsed = findExportsRequest.safeParse(await readJson(req))
+      const folder = parsed.success ? grants.get(parsed.data.grant) : undefined
+      if (!parsed.success || !folder) throw new ImageRequestError(403, 'Confirm folder access again.')
+      const found = await findExports(folder.root, parsed.data.project)
+      repository ??= new ProjectRepository(databasePath)
+      const added = repository.addFoundExports(parsed.data.project, parsed.data.directory, folder.path, found)
+      return sendJson(res, 200, { added, skipped: found.skipped })
+    }
+
     if (operation === 'dataset-check' || operation === 'dataset-export') {
       if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to export a dataset.')
       if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
@@ -123,6 +190,7 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
         if (!res.destroyed) sendJson(res, 200, value)
         return
       }
+      if (grants.get(input?.destination?.grant)?.restored) throw new ImageRequestError(403, 'Confirm the export folder again.')
       if (exporting) throw new ImageRequestError(409, 'Another export is running. Wait for it to finish.')
       const start = dataset.prepare(db, input, (id) => grants.get(id))
       exporting = true
@@ -137,6 +205,39 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
         send({ error: error instanceof ImageRequestError ? error.message : 'The export failed.' })
       } finally {
         exporting = false
+        res.end()
+      }
+      return
+    }
+
+    if (operation === 'preprocess-folder') {
+      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to preprocess a folder.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Preprocess folders from the app.')
+      }
+      const input = await readJson(req)
+      repository ??= new ProjectRepository(databasePath)
+      const db = repository
+      if (grants.get(input?.destination?.grant)?.restored) throw new ImageRequestError(403, 'Confirm the folder to save to again.')
+      if (preprocessing) throw new ImageRequestError(409, 'A folder is already being preprocessed. Wait for it to finish.')
+      const start = batch.prepare(input, (id) => grants.get(id), (project, directory, path) => {
+        db.checkExportDirectory(project, directory, path)
+        // Also refuses a source folder that is no longer assigned for reading.
+        const source = grants.get(input.source.grant)!
+        return db.dataset(project, [{ directoryId: String(input.source.directory), directoryPath: source.path }]).project.name
+      })
+      preprocessing = true
+      const dropped = new AbortController()
+      res.once('close', () => dropped.abort())
+      res.setHeader('Content-Type', 'application/x-ndjson')
+      res.setHeader('Cache-Control', 'no-store')
+      const send = (line: object) => { if (!res.destroyed) res.write(JSON.stringify(line) + '\n') }
+      try {
+        send({ result: await start((progress) => send({ progress }), dropped.signal) })
+      } catch (error) {
+        send({ error: error instanceof ImageRequestError ? error.message : 'Preprocessing failed.' })
+      } finally {
+        preprocessing = false
         res.end()
       }
       return
@@ -221,7 +322,7 @@ export function projectImageRoutes(projectRoot: string, databasePath: string): P
       }
       const anchor = url.searchParams.get('anchor') ?? undefined
       const delta = Number(url.searchParams.get('delta'))
-      if (anchor && (anchor.length > 1024 || (delta !== -1 && delta !== 1))) {
+      if (anchor && (anchor.length > 1024 || ![-1, 0, 1].includes(delta))) {
         throw new ImageRequestError(400, 'Invalid image navigation request.')
       }
       const value = await read(operation, folder.root, argument, 'read', fingerprint, { reviews, anchor, delta })

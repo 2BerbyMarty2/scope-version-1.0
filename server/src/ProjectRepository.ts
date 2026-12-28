@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
 import { projectFields, projectRecord, type ProjectInput } from '../../client/src/data/projectSchema.ts'
 import { seedProjects } from '../../client/src/data/sampleProjects.ts'
 import { annotationSave, type ImageAnnotations, type ImageIdentity, type ImageSource } from '../../client/src/data/annotationSchema.ts'
@@ -44,7 +45,7 @@ function recipeSteps(value: unknown) {
   return JSON.stringify(steps)
 }
 
-const SCHEMA_VERSION = 6
+const SCHEMA_VERSION = 7
 
 export class ProjectRepository {
   private db: DatabaseSync
@@ -110,6 +111,14 @@ export class ProjectRepository {
           record TEXT NOT NULL
         )`)
       }
+      if (version < 7) {
+        // Folders confirmed in the system picker, so they can be read again without it.
+        this.db.exec(`CREATE TABLE folder_grants (
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          directory_id TEXT NOT NULL, directory_path TEXT NOT NULL, root TEXT NOT NULL,
+          PRIMARY KEY (project_id, directory_id)
+        )`)
+      }
       if (version < SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
     })
   }
@@ -141,6 +150,15 @@ export class ProjectRepository {
     this.db.prepare(`INSERT INTO projects (id, name_key, record) VALUES (?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET name_key = excluded.name_key, record = excluded.record`)
       .run(project.id, key, JSON.stringify(project))
+    // Unassigning a folder, changing its path or taking away reading also forgets it. There is no
+    // table yet while an old database is being filled.
+    if (this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'folder_grants'").get()) {
+      for (const row of this.db.prepare('SELECT directory_id, directory_path FROM folder_grants WHERE project_id = ?').all(project.id)) {
+        if (!project.directories.some((d) => d.id === row.directory_id && d.path === row.directory_path && d.access !== 'write')) {
+          this.forgetFolder(project.id, String(row.directory_id))
+        }
+      }
+    }
     return project
   }
 
@@ -175,6 +193,34 @@ export class ProjectRepository {
       throw new ProjectError(403, 'This folder is no longer assigned for reading in the project.')
     }
     return project
+  }
+
+  // `root` is where the picker said the assigned path leads.
+  rememberFolder(identity: Omit<ImageIdentity, 'name'>, root: string) {
+    this.transaction(() => {
+      this.verifyImageDirectory(identity)
+      this.db.prepare('INSERT OR REPLACE INTO folder_grants (project_id, directory_id, directory_path, root) VALUES (?, ?, ?, ?)')
+        .run(identity.projectId, identity.directoryId, identity.directoryPath, root)
+    })
+  }
+
+  // Only while the folder is still assigned for reading under the same path.
+  rememberedFolder(projectId: string, directoryId: string): { path: string; root: string } | undefined {
+    const row = this.db.prepare('SELECT directory_path, root FROM folder_grants WHERE project_id = ? AND directory_id = ?')
+      .get(projectId, directoryId)
+    if (!row) return
+    const identity = { projectId, directoryId, directoryPath: String(row.directory_path) }
+    this.verifyImageDirectory(identity)
+    return { path: identity.directoryPath, root: String(row.root) }
+  }
+
+  rememberedFolders(projectId: string): string[] {
+    return this.db.prepare('SELECT directory_id FROM folder_grants WHERE project_id = ?').all(projectId)
+      .map((row) => String(row.directory_id))
+  }
+
+  forgetFolder(projectId: string, directoryId: string) {
+    this.db.prepare('DELETE FROM folder_grants WHERE project_id = ? AND directory_id = ?').run(projectId, directoryId)
   }
 
   // The folder's own reviews, plus detached ones: labels saved for a directory that is no longer
@@ -226,6 +272,36 @@ export class ProjectRepository {
     const record = { ...fields, id: randomUUID(), createdAt: new Date().toISOString() }
     this.db.prepare('INSERT OR REPLACE INTO exports (id, project_id, path, record) VALUES (?, ?, ?, ?)')
       .run(record.id, projectId, record.path, JSON.stringify(record))
+  }
+
+  // Records datasets found on disk. One whose folder was moved keeps its id, which training runs refer to.
+  addFoundExports(projectId: string, directoryId: string, directoryPath: string, found: Omit<SavedExport, 'id' | 'present'>[]) {
+    const project = this.list().find((entry) => entry.id === projectId)
+    if (!project?.directories.some((d) => d.id === directoryId && d.path === directoryPath)) {
+      throw new ProjectError(403, 'This folder is no longer assigned to the project.')
+    }
+    const same = (a: Omit<SavedExport, 'id' | 'present'>, b: Omit<SavedExport, 'id' | 'present'>) =>
+      Math.abs(Date.parse(a.createdAt) - Date.parse(b.createdAt)) < 60 * 60_000 &&
+      (['seed', 'split', 'counts', 'classes', 'recipe', 'cutBoxes', 'droppedBoxes'] as const)
+        .every((key) => isDeepStrictEqual(a[key], b[key]))
+    return this.transaction(() => {
+      let added = 0
+      for (const entry of found) {
+        const records = this.exports(projectId)
+        if (records.some((record) => record.path === entry.path && same(record, entry))) continue
+        // The closest in time, so two similar exports moved together don't swap records.
+        const apart = (record: SavedExport) => Math.abs(Date.parse(record.createdAt) - Date.parse(entry.createdAt))
+        const moved = records.filter((record) => !record.present && same(record, entry)).sort((a, b) => apart(a) - apart(b))[0]
+        const { present: _, ...record } = moved
+          ? { ...moved, name: entry.name, path: entry.path }
+          : { ...entry, id: randomUUID(), present: true }
+        if (moved) this.db.prepare('DELETE FROM exports WHERE path = ? AND id <> ?').run(entry.path, record.id)
+        this.db.prepare('INSERT OR REPLACE INTO exports (id, project_id, path, record) VALUES (?, ?, ?, ?)')
+          .run(record.id, projectId, record.path, JSON.stringify(record))
+        added++
+      }
+      return added
+    })
   }
 
   // Forgets the export. The files are not touched.

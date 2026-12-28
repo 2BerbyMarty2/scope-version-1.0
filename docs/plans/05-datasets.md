@@ -6,7 +6,7 @@
 
 - [x] Add an export action to project Overview and show counts for reviewed, confirmed empty, unreviewed, missing and changed images. Include a per-class distribution.
 - [x] Block export for unknown classes, invalid coordinates, unreadable selected files or changed source revisions, unless the user leaves those images out. List each problem image. Exclude unreviewed images by default.
-- [ ] Open the image itself from a listed problem.
+- [x] Open the image itself from a listed problem.
 - [x] Choose training, validation and optional test percentages totaling 100. Record the seed and exact image assignments. Keep duplicates and related frames together. Warn when small datasets cannot cover each class in each split.
 
 ## 05.2 · Write a versioned snapshot
@@ -19,7 +19,7 @@
 
 - [x] Record each finished export in the project and list them on Overview. Say when a folder is gone.
 - [ ] Let [training](06-training.md) select one.
-- [ ] Add a dataset folder that was exported earlier or moved.
+- [x] Add a dataset folder that was exported earlier or moved.
 
 ## Acceptance
 

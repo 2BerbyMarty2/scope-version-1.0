@@ -99,7 +99,7 @@ def run(operation, root, access, argument, expected="", listing=None):
         index = None
         anchor = listing.get("anchor")
         delta = listing.get("delta")
-        if anchor and delta in (-1, 1):
+        if anchor and delta in (-1, 0, 1):
             position = next((i for i, entry in enumerate(images) if entry["name"] == anchor), None)
             if position is None:
                 return status.missing("The selected image is no longer in this folder. Refresh the image list.")

@@ -49,7 +49,7 @@ const topics: Topic[] = [
       ['Choose access', 'Use Read from for source images, Save to for results or Read & save for both. Add the directory and save your changes.'],
       ['Check the Images menu', 'Open Annotation & Preprocessing and choose Images. Choose a readable directory and use Confirm folder access to select the matching path in the system picker.'],
     ],
-    note: 'The browser shows PNG, JPEG and WebP images in the selected folder. Confirm access again when you reopen the editor. Originals stay untouched.',
+    note: 'The browser shows PNG, JPEG and WebP images in the selected folder. A confirmed folder is remembered for reading; use Forget folder, or Forget access on Overview, to require the picker again. Originals stay untouched.',
     action: 'Open Overview', path: '', project: true,
   },
   {
@@ -105,6 +105,7 @@ const topics: Topic[] = [
       ['Start with one step', 'Open a project image, choose Preprocess and add Brightness / Contrast. Adjust one value at a time and watch the result.'],
       ['Compare the effect', 'Use Show original to compare, or toggle a step off and on. Try adding Grayscale and use the arrows to change the order of the steps.'],
       ['Check the boxes', 'Boxes move with the image when you crop, flip, resize or rotate it. The panel says when a box is cut off or no longer in the image. Your saved boxes do not change.'],
+      ['Process the whole folder', 'Under Whole folder, choose a directory to save to and Run on all images. The copies go into a new numbered folder. Stay on this page until it finishes.'],
       ['Save a recipe', 'Choose Save as new and name the steps. Pick the recipe again later in this project, and use Save to store changes as its next version.'],
       ['Return to labeling', 'Switch to Annotate to see the original image. Switch back to Preprocess to continue adjusting the preview.'],
     ],

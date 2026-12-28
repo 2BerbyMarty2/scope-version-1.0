@@ -30,7 +30,7 @@ folder scan and local diagnostics endpoints.
 
 ## Open work
 
-Trying a model (Annotate → Suggestions) training on an export and run history work. The editor has zoom, pan, undo and class rename. Next are the smaller gaps ([HANDOFF](../../HANDOFF.md) task 5).
+Trying a model (Annotate → Suggestions) training on an export and run history work. The editor has zoom, pan, undo and class rename. Confirmed folders are remembered, datasets can be re-added, and a whole folder can be preprocessed. Next are the later items ([HANDOFF](../../HANDOFF.md) task 6).
 
 Annotation shows folder review progress and can navigate across thumbnail pages.
 Graph flows are also temporary. The [eight plans](../plans/README.md)

@@ -10,6 +10,8 @@ export const datasetCheckRequest = z.object({
     .refine((list) => new Set(list.map((entry) => entry.directory)).size === list.length),
 })
 
+export const findExportsRequest = z.object({ project: z.string().min(1).max(160), ...folder.shape })
+
 export const datasetExportRequest = datasetCheckRequest.extend({
   destination: folder,
   split: z.object({ train: share.min(1), val: share.min(1), test: share })

@@ -152,12 +152,34 @@ test('version 3 databases gain recipes and keep their annotations', async () => 
     db.saveAnnotations(identity, source, { revision: 0, fingerprint: source.fingerprint, classes: [], boxes: [] })
     db.close()
     const old = new DatabaseSync(filename)
-    old.exec('DROP TABLE runs; DROP TABLE exports; DROP TABLE recipe_revisions; DROP TABLE recipes; PRAGMA user_version = 3')
+    old.exec('DROP TABLE folder_grants; DROP TABLE runs; DROP TABLE exports; DROP TABLE recipe_revisions; DROP TABLE recipes; PRAGMA user_version = 3')
     old.close()
     db = new ProjectRepository(filename)
     assert.equal(db.annotations(identity, source).reviewed, true)
     assert.equal(db.createRecipe(project.id, { name: 'Gray', steps: [{ op: 'grayscale', enabled: true, params: {} }] }).revision, 1)
     assert.equal((await readdir(directory)).filter((entry) => entry.includes('.v3-')).length, 1)
+  } finally {
+    db.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a remembered folder is forgotten when it is no longer read under the same path', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'scope-grants-'))
+  const db = new ProjectRepository(join(directory, 'projects.sqlite'))
+  try {
+    const assigned = { id: 'd', path: '/images', access: 'read' as const }
+    const project = db.create({ name: 'Grants', modelIds: [], directories: [assigned] })
+    const identity = { projectId: project.id, directoryId: 'd', directoryPath: '/images' }
+    db.rememberFolder(identity, '/real/images')
+    assert.deepEqual(db.rememberedFolder(project.id, 'd'), { path: '/images', root: '/real/images' })
+    db.update(project.id, { directories: [{ ...assigned, access: 'write' }] })
+    assert.deepEqual(db.rememberedFolders(project.id), [])
+    assert.throws(() => db.rememberFolder(identity, '/real/images'), { status: 403 })
+    db.update(project.id, { directories: [assigned] })
+    db.rememberFolder(identity, '/real/images')
+    db.update(project.id, { directories: [] })
+    assert.equal(db.rememberedFolder(project.id, 'd'), undefined)
   } finally {
     db.close()
     await rm(directory, { recursive: true, force: true })

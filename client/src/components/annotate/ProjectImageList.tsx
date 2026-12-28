@@ -43,7 +43,7 @@ export interface ImageSelection {
 }
 
 export function ProjectImageList({
-  path, projectId, directoryId, selected, onSelect, showThumbnails, showNavigation, disabled, reviewVersion,
+  path, projectId, directoryId, selected, onSelect, showThumbnails, showNavigation, disabled, reviewVersion, openName, onForget, onGrant,
 }: {
   path: string
   projectId: string
@@ -54,7 +54,14 @@ export function ProjectImageList({
   showNavigation: boolean
   disabled: boolean
   reviewVersion: number
+  // An image to open as soon as the folder can be read.
+  openName?: string
+  // Says whether the open image can be closed, before the folder is forgotten.
+  onForget: () => boolean
+  // Told the folder's grant, or '' when there is none any more.
+  onGrant: (grant: string) => void
 }) {
+  const [remembered, setRemembered] = useState(false)
   const [grant, setGrant] = useState('')
   const [page, setPage] = useState<ImagePage | null>(null)
   const [busy, setBusy] = useState(false)
@@ -76,15 +83,16 @@ export function ProjectImageList({
     }
   }, [])
 
-  async function load(next: number, authorize = false, delta?: -1 | 1) {
+  async function load(next: number, authorize = false, delta?: -1 | 0 | 1, anchor = selected?.name, known = grant) {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
     setError('')
     try {
-      let current = grant
+      let current = known
       if (authorize) {
-        const reply = await requestProjectImage<{ grant: string }>('choose', { path }, { method: 'POST' })
+        const reply = await requestProjectImage<{ grant: string; remembered: boolean }>('choose',
+          { path, project: projectId, directory: directoryId }, { method: 'POST' })
         if (!active.current) {
           release(reply.grant)
           return
@@ -92,10 +100,11 @@ export function ProjectImageList({
         current = reply.grant
         tokens.current.add(current)
         setGrant(current)
+        setRemembered(reply.remembered)
       }
       const result = await requestProjectImage<ImagePage>('list', {
         grant: current, offset: String(next), project: projectId, directory: directoryId,
-        ...(delta && selected ? { anchor: selected.name, delta: String(delta) } : {}),
+        ...(delta !== undefined && anchor ? { anchor, delta: String(delta) } : {}),
       })
       if (!active.current) return
       setPage(result)
@@ -112,6 +121,50 @@ export function ProjectImageList({
     }
   }
 
+  const report = useRef(onGrant)
+  report.current = onGrant
+  useEffect(() => {
+    report.current(grant)
+    return () => report.current('')
+  }, [grant])
+
+  const wanted = useRef(openName)
+  function open(current: string) {
+    const name = wanted.current
+    wanted.current = undefined
+    void load(0, false, name ? 0 : undefined, name, current)
+  }
+
+  // A remembered folder opens without the picker.
+  useEffect(() => {
+    let current = true
+    void requestProjectImage<{ grant?: string }>('restore', { project: projectId, directory: directoryId }, { method: 'POST' })
+      .then(({ grant: restored }) => {
+        if (!restored) return
+        if (!current || !active.current) return release(restored)
+        tokens.current.add(restored)
+        setGrant(restored)
+        setRemembered(true)
+        open(restored)
+      }).catch(() => {}) // the button still works
+    return () => { current = false }
+  }, [projectId, directoryId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function forget() {
+    if (!onForget()) return
+    setError('')
+    try {
+      await requestProjectImage('remembered', { project: projectId, directory: directoryId }, { method: 'DELETE' })
+      if (!active.current) return
+      tokens.current.clear()
+      setGrant('')
+      setPage(null)
+      setRemembered(false)
+    } catch (e) {
+      if (active.current) setError(e instanceof Error ? e.message : 'Could not forget the folder.')
+    }
+  }
+
   useEffect(() => {
     if (!grant || busy || seenReview.current === reviewVersion) return
     seenReview.current = reviewVersion
@@ -125,10 +178,17 @@ export function ProjectImageList({
     <div className="mb-3 space-y-3">
       {showThumbnails && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy || disabled} onClick={() => void load(0, true)} className={btnSecondary}>
+          <button type="button" disabled={busy || disabled} onClick={() => {
+            // Opened from a link before the folder was ever confirmed.
+            const name = wanted.current
+            wanted.current = undefined
+            void load(0, true, name ? 0 : undefined, name)
+          }} className={btnSecondary}>
             {grant ? 'Confirm folder again' : 'Confirm folder access'}
           </button>
           {grant && <button type="button" disabled={busy || disabled} onClick={() => void load(page?.offset ?? 0)} className={btnSecondary}>Refresh</button>}
+          {remembered && <button type="button" disabled={busy || disabled} onClick={() => void forget()} className={btnSecondary}>Forget folder</button>}
+          {remembered && <p className="text-xs text-faint">This folder is remembered, so the picker isn’t needed until you forget it.</p>}
         </div>
       )}
       {page && (

@@ -10,6 +10,7 @@ import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Project, ProjectDirectory } from '../../types'
 import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
 import { ExportList } from './ExportList'
+import { FindExports } from './FindExports'
 import { count, SPLITS } from './labels'
 
 const REASONS: Record<DatasetProblem, string> = {
@@ -59,6 +60,7 @@ export function DatasetExport({ project }: { project: Project }) {
       </div>
       {open && <ExportForm key={JSON.stringify(project.directories)} project={project} onSaved={() => setSaved((value) => value + 1)} />}
       <ExportList projectId={project.id} version={saved} />
+      <FindExports key={project.id} project={project} onFound={() => setSaved((value) => value + 1)} />
     </section>
   )
 }
@@ -143,18 +145,23 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     }
   }, [running])
 
-  async function confirm(directory: ProjectDirectory) {
+  async function confirm(directory: ProjectDirectory, forReading: boolean) {
     setError('')
-    if (grants[directory.id]) return true
+    const key = forReading ? directory.id : 'save:' + directory.id
+    if (grants[key]) return true
     setChoosing(true)
     try {
-      const { grant } = await requestProjectImage<{ grant: string }>('choose', { path: directory.path }, { method: 'POST' })
+      // A remembered folder can be read again without the picker; saving to one always asks.
+      const restored = forReading
+        ? (await requestProjectImage<{ grant?: string }>('restore', { project: project.id, directory: directory.id }, { method: 'POST' })).grant
+        : undefined
+      const grant = restored ?? (await requestProjectImage<{ grant: string }>('choose', { path: directory.path }, { method: 'POST' })).grant
       if (!active.current) {
         release(grant)
         return false
       }
       held.current.add(grant)
-      setGrants((all) => ({ ...all, [directory.id]: grant }))
+      setGrants((all) => ({ ...all, [key]: grant }))
       return true
     } catch (failure) {
       if (active.current) setError(failure instanceof Error ? failure.message : 'Could not confirm the folder.')
@@ -186,7 +193,7 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
     try {
       const value = await runExport({
         project: project.id, sources: included.map((directory) => ({ directory, grant: grants[directory] })),
-        destination: { directory: destination, grant: grants[destination] },
+        destination: { directory: destination, grant: grants['save:' + destination] },
         split, seed, keepFrames, skipProblems, recipe: recipe ? { id: recipe.id, revision: recipe.revision } : null,
       }, controller.signal, (next) => { if (!controller.signal.aborted) setProgress(next) })
       if (!active.current) return
@@ -210,7 +217,7 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
   return (
     <div className="flex flex-col gap-6 rounded-lg border border-line bg-panel p-4">
       <fieldset disabled={running} className="flex min-w-0 flex-col gap-6">
-        <Group title="Images" hint="You confirm each folder in the system picker.">
+        <Group title="Images" hint="You confirm each folder in the system picker, unless it is remembered.">
           <ul className="flex flex-col gap-2">
             {readable.map((directory) => (
               <li key={directory.id}>
@@ -218,8 +225,17 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
                   <input type="checkbox" className="size-3.5 shrink-0 cursor-pointer accent-accent" disabled={choosing}
                     checked={included.includes(directory.id)}
                     onChange={async (e) => {
-                      if (!e.target.checked) return setIncluded(included.filter((id) => id !== directory.id))
-                      if (await confirm(directory)) setIncluded((list) => [...list, directory.id])
+                      if (!e.target.checked) {
+                        // Ticking it again confirms afresh, in case its access was forgotten meanwhile.
+                        const old = grants[directory.id]
+                        if (old) {
+                          held.current.delete(old)
+                          release(old)
+                          setGrants(({ [directory.id]: _, ...rest }) => rest)
+                        }
+                        return setIncluded(included.filter((id) => id !== directory.id))
+                      }
+                      if (await confirm(directory, true)) setIncluded((list) => [...list, directory.id])
                     }} />
                   <span className="min-w-0">
                     <span className="block truncate">{directoryName(directory.path)}</span>
@@ -258,7 +274,7 @@ function ExportForm({ project, onSaved }: { project: Project; onSaved: () => voi
             onChange={async (e) => {
               const directory = writable.find((entry) => entry.id === e.target.value)
               if (!directory) return setDestination('')
-              if (await confirm(directory)) setDestination(directory.id)
+              if (await confirm(directory, false)) setDestination(directory.id)
             }}>
             <option value="">Choose a directory…</option>
             {writable.map((entry) => <option key={entry.id} value={entry.id}>{directoryName(entry.path)}</option>)}
@@ -345,10 +361,15 @@ function CheckReport({ check, project, onRecheck }: { check: DatasetCheck; proje
       )}
       {check.problemCount > 0 && (
         <div className="space-y-1">
-          <p className="text-warn">{count(check.problemCount, 'image')} with a problem. Open <Link to={`/project/${project.id}/annotation`} className="underline">Annotation</Link> to review, or choose to leave out images with problems.</p>
+          <p className="text-warn">{count(check.problemCount, 'image')} with a problem. Open one to review it, or choose to leave out images with problems.</p>
           <ul aria-label="Images with problems" className="max-h-40 overflow-y-auto text-xs text-muted">
             {check.problems.map((entry) => (
-              <li key={entry.directory + '/' + entry.name} className="break-all">{folder(entry.directory)}/{entry.name}: {REASONS[entry.reason]}</li>
+              <li key={entry.directory + '/' + entry.name} className="break-all">
+                {entry.reason === 'missing' ? <>{folder(entry.directory)}/{entry.name}</> : (
+                  <Link to={`/project/${project.id}/annotation?${new URLSearchParams({ directory: entry.directory, image: entry.name })}`}
+                    className="text-fg underline">{folder(entry.directory)}/{entry.name}</Link>
+                )}: {REASONS[entry.reason]}
+              </li>
             ))}
             {check.problemCount > check.problems.length && <li>And {check.problemCount - check.problems.length} more.</li>}
           </ul>

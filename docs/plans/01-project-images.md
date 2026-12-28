@@ -14,7 +14,7 @@
 - Moved to [08.2](08-project-restructure.md): the loopback-only Fastify service behind Vite’s `/api` proxy. Phase 01 can finish on the current Vite plugins.
 - [x] Store projects in SQLite outside version control. Record the location in Development and keep browser preferences separate.
 - [x] Store annotation revisions. Back up the database before a migration.
-- [ ] Store durable directory grants.
+- [x] Store durable directory grants: a confirmed folder is remembered for reading until it is forgotten, unassigned or the project deleted.
 - [x] Offer an explicit import of `scope-projects` v3. Preserve IDs, creation dates, assignments and default directories. Preview duplicates, leave existing browser data intact and make repeat imports safe. Inspect any existing `data/projects.json` before proposing a separate legacy import.
 - [x] Wire description, purpose and tags through the [project form](../../client/src/components/ProjectFormDialog.tsx), project schema and storage. Reopen the edit dialog to verify each field.
 - [ ] Let a user select a folder and confirm access mode. Reconfirm imported paths locally. Resolve grants on the server, check access on each operation and revoke access on unassignment. Never treat an editable browser path as proof of permission.
@@ -28,10 +28,10 @@
 
 ## Current implementation
 
-The image browser runs in the existing Vite development and preview servers. Native confirmation opens a read-only grant scoped to the confirmed folder. The editor releases the grant when leaving the workspace or changing folders. Grants are kept in memory and lost when the server restarts. The first version supports PNG, JPEG and WebP images in the immediate folder. The Node/Python contract test and Chrome workflow passed with disposable files. Chrome used a simulated picker response.
+The image browser runs in the existing Vite development and preview servers. Native confirmation opens a read-only grant scoped to the confirmed folder. The editor releases the grant when leaving the workspace or changing folders. Open grants are kept in memory; the confirmed folder is remembered in SQLite (`folder_grants`) and only ever reopened for reading. The first version supports PNG, JPEG and WebP images in the immediate folder. The Node/Python contract test and Chrome workflow passed with disposable files. Chrome used a simulated picker response.
 
 ## Acceptance and recovery
 
 Restart the service, reopen the imported project and select both same-named images. Verify distinct pixels and untouched sources. Revoke one folder and confirm old image links lose access. Cancel the picker and verify no grant was created. Simulate a failed import and confirm the previous database and browser records remain usable.
 
-Project records use the existing loopback Vite workflow. Storage defaults to `data/.scope/projects.sqlite`. Folder grants still expire when the editor closes. The v1 data file has a different schema and remains outside the browser import.
+Project records use the existing loopback Vite workflow. Storage defaults to `data/.scope/projects.sqlite`. Open grants still expire when the editor closes; a remembered folder gets a new one without the picker. The v1 data file has a different schema and remains outside the browser import.

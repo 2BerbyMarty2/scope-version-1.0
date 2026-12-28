@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { readAnnotationDraft, writeAnnotationDraft, type AnnotationDraft } from '../../components/annotate/annotationDraft'
 import { AnnotationCanvas } from '../../components/annotate/AnnotationCanvas'
 import { boxHistory, emptyHistory } from '../../components/annotate/boxHistory'
@@ -15,6 +16,7 @@ import { ProjectImageList, imageUrl, requestProjectImage, type ImageSelection } 
 import { btnPrimary, btnSecondary } from '../../styles'
 import { RecipeBar } from '../../components/preprocess/RecipeBar'
 import { LabelOverlay } from '../../components/preprocess/LabelOverlay'
+import { FolderRun } from '../../components/preprocess/FolderRun'
 import { PreprocessPanel } from '../../components/preprocess/PreprocessPanel'
 import { useProcessedImage } from '../../components/preprocess/useProcessedImage'
 import { SuggestionOverlay } from '../../components/suggest/SuggestionOverlay'
@@ -60,10 +62,17 @@ export function AnnotationTab() {
 
 function AnnotationWorkspace() {
   const project = useProject()
+  // A link to one image, such as a problem listed by the dataset export.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [linked, setLinked] = useState(() => ({ directory: searchParams.get('directory'), image: searchParams.get('image') }))
+  useEffect(() => {
+    if (searchParams.has('image')) setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
   const [tab, setTab] = useState<ToolsTab>('images')
   const [tool, setTool] = useState<ShapeTool>('box')
-  const [directoryId, setDirectoryId] = useState(project.defaultImageDirectoryId ?? '')
+  const [directoryId, setDirectoryId] = useState(linked.directory ?? project.defaultImageDirectoryId ?? '')
   const [selection, setSelection] = useState<ImageSelection>()
+  const [folderGrant, setFolderGrant] = useState('')
   const [saved, setSaved] = useState<ImageAnnotations>()
   const [loading, setLoading] = useState(false)
   const [reviewVersion, setReviewVersion] = useState(0)
@@ -417,6 +426,7 @@ function AnnotationWorkspace() {
                     <DirectoryMenu directories={readableDirectories} value={directoryId} onChange={(id) => {
                       if (id === directoryId || !closeImage()) return
                       setDirectoryId(id)
+                      setLinked({ directory: null, image: null })
                       setSelection(undefined)
                       setLoading(false)
                       setPractice(false)
@@ -432,6 +442,14 @@ function AnnotationWorkspace() {
               showThumbnails={tab === 'images'} showNavigation={tab === 'annotate' && !!selection}
               disabled={saving || gestureActive || loading || (dirty && !draftStored)}
               reviewVersion={reviewVersion}
+              openName={directory.id === linked.directory ? linked.image ?? undefined : undefined}
+              onGrant={setFolderGrant}
+              onForget={() => {
+                if (!closeImage()) return false
+                setSelection(undefined)
+                setLoading(false)
+                return true
+              }}
               onSelect={(next) => {
                 if (selection?.grant === next.grant && selection.name === next.name &&
                   selection.revision === next.revision && !error && !failedUrl) return
@@ -555,10 +573,15 @@ function AnnotationWorkspace() {
                 </>}
               </div>
             )}
-            {tab === 'preprocess' && <div className="flex min-h-0 flex-1 flex-col gap-3">
+            {tab === 'preprocess' && <div className="flex shrink-0 flex-col gap-3">
               <RecipeBar projectId={project.id} steps={steps} onStepsChange={setSteps} recipe={recipe} onRecipeChange={setRecipe} />
               <PreprocessPanel steps={steps} onChange={setSteps} />
             </div>}
+            {/* Kept while another tab is open, since removing it would stop a run. */}
+            <div hidden={tab !== 'preprocess'} className="mt-3 shrink-0">
+              <FolderRun project={project} sourceDirectoryId={directoryId}
+                sourceGrant={folderGrant || undefined} steps={steps} />
+            </div>
           </div>
         </div>
       </section>

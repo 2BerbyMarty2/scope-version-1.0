@@ -16,7 +16,7 @@ Finish the path from labeled photos to a trained model: try a model on an image,
 
 ## Before you start
 
-1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is commit `5f96cd8`. Task 2 is `09ca5d0`. Task 3 is `3c2bc5b`. Task 4 is on top, not committed; ask the user before committing. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
+1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is commit `5f96cd8`. Task 2 is `09ca5d0`. Task 3 is `3c2bc5b`. Task 4 is `32955bd`. Task 5 is committed on top of it. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
 2. **The user's own app may be running on port 5173 with their real database** (`data/.scope/projects.sqlite`). It restarts when server files change, so a half-written migration would run on real data. Ask the user to stop it before you change the tables. Use a separate database and port for your own checks (see [Testing in the browser](#testing-in-the-browser)).
 3. Read [CLAUDE.md](CLAUDE.md), then only the plan for the task at hand.
 
@@ -58,10 +58,10 @@ Done: see [components/annotate](client/src/components/annotate).
 
 ### 5. Smaller gaps
 
-- [ ] Remember confirmed folders, so the picker isn't needed each time ([plan 01.2](docs/plans/01-project-images.md)). This widens access to the user's files, so agree on how they revoke it first.
-- [ ] Open the image from a problem listed in the export form ([plan 05](docs/plans/05-datasets.md)).
-- [ ] Add a dataset folder that was moved or exported earlier.
-- [ ] Preprocess a whole folder without exporting a dataset ([plan 03](docs/plans/03-preprocessing.md)).
+- [x] Remember confirmed folders, so the picker isn't needed each time ([plan 01.2](docs/plans/01-project-images.md)). Read-only; revoked with Forget, unassigning or deleting the project. Saving always asks the picker.
+- [x] Open the image from a problem listed in the export form ([plan 05](docs/plans/05-datasets.md)).
+- [x] Add a dataset folder that was moved or exported earlier.
+- [x] Preprocess a whole folder without exporting a dataset ([plan 03](docs/plans/03-preprocessing.md)).
 
 ### 6. Later
 
@@ -107,7 +107,7 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 ## Facts worth knowing
 
 - **Machine:** Apple silicon with MPS, no CUDA. The `.venv` has Ultralytics 8.4.56 and PyTorch 2.12.0.
-- **Database:** version 6. For a new table, raise `SCHEMA_VERSION`, add an `if (version < N)` block and extend the migration test. A backup is made by itself.
+- **Database:** version 7. For a new table, raise `SCHEMA_VERSION`, add an `if (version < N)` block and extend the migration test. A backup is made by itself.
 - **Local only:** each route checks that the request comes from the app's own page, and changes also check `Origin`. Folders are reached through grants from the native picker. Keep both.
 - **Python calls:** `runImageModule` in [ProjectImages.ts](server/src/ProjectImages.ts) handles input, cancelling and progress lines on stderr. Python replies with `status` and `value` or `message`.
 - **Node runs the server files directly**, so no enums or parameter properties, and relative imports in `server/` end in `.ts`.
@@ -133,7 +133,7 @@ node --test server/test/*.test.ts
 for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
 ```
 
-On 2026-12-28 these passed: 114 server tests, 139 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
+On 2026-12-28 these passed: 122 server tests, 146 for `vision`, 71 for `file_manager`, 6 for `dataset_export` and 141 for `computer_diagnostics`.
 
 ### Testing in the browser
 
