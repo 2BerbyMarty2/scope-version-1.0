@@ -15,6 +15,7 @@ These choices are visible in the current implementation. Their tradeoffs explain
 | Assign multiple models and directories to a project | One workspace can hold several workflows. | Tools must filter directories by access mode and check model support separately. |
 | Run Python diagnostics through a Node adapter | The Device page can use OS and Python information unavailable in a browser. | The report format is a contract shared with the client. Keep the contract tests current. |
 | One pnpm workspace with the contracts in `shared/` (2026-12-28, [plan 08](plans/08-project-restructure.md)) | One install and one lockfile. Neither side imports the other's source. | Install from the root. The old plan's `apps/`, `features/` and `python/` moves were dropped, because they would break agent setups and demos for little gain. No data was migrated. |
+| An agent-started training run needs no click in the app (2026-12-28, [plan 09.4](plans/09-agent-access.md)) | The access level is the control, and only the person can choose Look and train. | An allowed agent can use the computer for hours without S.C.O.P.E. asking. |
 
 ## Decisions still open
 

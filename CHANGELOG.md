@@ -4,6 +4,7 @@
 
 This baseline describes the working tree reviewed on 2026-12-28. It does not assign release dates to existing features.
 
+- Agent access: an agent app can read projects and training runs through MCP and, if Look and train is chosen in Settings, start, cancel and publish training.
 - The web client now uses React, TypeScript and Vite. Projects and their assignments persist in a local SQLite database. Projects from earlier browser storage can be imported.
 - The model library combines catalog descriptions with local weight file information.
 - The Device page combines browser readings, Node system inspection and Python diagnostics.

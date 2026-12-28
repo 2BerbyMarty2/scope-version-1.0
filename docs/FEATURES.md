@@ -16,7 +16,7 @@ Reviewed against the v2 source on 2026-12-28. “Available” means the describe
 | Dataset export | Partial | Save reviewed images and boxes as a versioned YOLO dataset from Overview, with a repeatable split and an optional recipe. See earlier exports and open their folders. | [Select an export for training](plans/06-training.md). |
 | Graph | Available | Build flows that are saved per project; reassign items that are no longer assigned. | Define execution behavior. |
 | Training | Partial | Train a detection model on an exported dataset, follow progress and logs, and cancel. A run goes on when the app is closed. | Resume. |
-| Agent access | Partial | An agent app can list projects, datasets, models and training runs, and count images, through MCP. Off by default; turned on in Settings, which shows the setup text. | Starting and stopping training. |
+| Agent access | Partial | An agent app can list projects, datasets, models and training runs, and count images, through MCP. With Look and train it can also start, cancel and publish training. Off by default; turned on in Settings, which shows the setup text. | Exporting datasets; not yet tried from Claude Code or Claude Desktop. |
 | History | Partial | See every run with its best metrics, compare runs on the same export, and add a completed run to the model library. | Delete runs and trained models. |
 | Settings | Available | Customize appearance, project order, sidebar, graph grid and speed tests. Edit a project and choose its default image directory. | Keep controls in sync as tools gain settings. |
 

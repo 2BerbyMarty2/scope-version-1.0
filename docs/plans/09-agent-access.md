@@ -101,10 +101,12 @@ claude mcp add scope -- node /full/path/to/scope/server/src/mcp/index.ts
 
 ## 09.4 · Training tools
 
-- [ ] Add the start, cancel and publish routes and tools. Mark none as read-only, and mark cancel as destructive.
-- [ ] Record who started a run (`app` or `agent`) and show "Started by an agent" in Training and History. This needs a database migration, with the usual backup.
-- [ ] Make the app notice agent changes. The Training tab checks repeatedly only while it knows of an active run, so also check slowly when idle. Reload projects and model folders when the page is shown again, since publishing changes both.
-- [ ] Test: refused at Look only, two starts at once create one run, a dataset without validation images, a missing dataset, a second cancel, publishing twice.
+- [x] Add the start, cancel and publish routes and tools. Mark none as read-only, and mark cancel as destructive.
+- [x] Record who started a run (`app` or `agent`) and show "Started by an agent" in Training and History. No migration was needed: a run's record is a JSON column, and one without `startedBy` means `app`.
+- [x] Make the app notice agent changes. Training and History also check about every 10 s while idle and visible, projects reload when the page is shown again, and a newly published model shows a notice with a Reload button (the model list is still read once per page load).
+- [x] Test: refused at Look only, two starts at once create one run, a dataset without validation images, a missing dataset, a second cancel, publishing twice.
+
+A run starts as soon as an allowed agent asks; the control is the access level, which the person sets in Settings.
 
 ## Acceptance
 

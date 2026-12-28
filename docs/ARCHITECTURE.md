@@ -6,7 +6,7 @@ The request, reply and saved-file shapes both sides use live in `shared/src/`, t
 
 ## Agent access
 
-An agent app starts [the MCP program](../server/src/mcp/index.ts) over stdio. It calls the running server's read-only `/api/agent/*` routes with a key, and the server decides whether access is on and what is sent. Access is set in the app under Settings, and kept by the server, not the browser. See [server/README.md](../server/README.md#agent-access).
+An agent app starts [the MCP program](../server/src/mcp/index.ts) over stdio. It calls the running server's `/api/agent/*` routes (read-only unless the level is `train`, which also allows starting, cancelling and publishing training) with a key, and the server decides whether access is on and what is sent. Access is set in the app under Settings, and kept by the server, not the browser. See [server/README.md](../server/README.md#agent-access).
 
 ## Data paths
 

@@ -18,7 +18,8 @@
 - Every run starts Python and loads the model again, so it takes a few seconds.
 - The preprocessing preview shows 16-bit grayscale images almost white.
 - A stopped training run cannot be resumed.
-- In the dev server, a finished model download reloads the open page, so unsaved input there is lost.
+- In the dev server, a finished model download or a model added from a run (by you or an agent) reloads the open page, so unsaved input there is lost.
+- With Look and train, an agent starts, cancels and publishes without a click in the app. Whether it asks first depends on the agent app.
 - A folder preprocessing run stops if you leave the Annotation page.
 - Removing the last box, by deleting or undoing, is saved only after you choose "Mark as reviewed (empty)". Until then the saved image keeps that box.
 - Undo does not cover adding or renaming a class.
