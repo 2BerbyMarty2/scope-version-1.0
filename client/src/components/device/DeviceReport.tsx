@@ -1,13 +1,13 @@
 import { useEffect, type ReactNode } from 'react'
-import type { BenchmarkStep, DeviceInfo, GpuInfo } from '../device/types'
-import { formatDuration, formatMemory, memoryNote } from '../data/compat'
-import { mainGpu } from '../device/merge'
-import { useDeviceStore, useEffective } from '../store/device'
-import { useSettings } from '../store/settings'
-import { DiagnosticsDetails } from './diagnostics/DiagnosticsDetails'
+import type { BenchmarkStep, DeviceInfo, GpuInfo } from '../../device/types'
+import { formatDuration, formatMemory, memoryNote } from '../../data/compat'
+import { mainGpu } from '../../device/merge'
+import { useDeviceStore, useEffective } from '../../store/device'
+import { useSettings } from '../../store/settings'
+import { DiagnosticsDetails } from '../diagnostics/DiagnosticsDetails'
 import { MoreDetails } from './MoreDetails'
 import { SystemDetails } from './SystemDetails'
-import { btnPrimary, btnSecondary } from '../styles'
+import { btnPrimary, btnSecondary } from '../../styles'
 
 const STEP_TEXT: Record<BenchmarkStep, (threads: number) => string> = {
   model: () => 'Timing a small YOLO model on the processor and the graphics card (this can take 10 seconds or more)…',

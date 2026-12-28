@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ImageIcon } from '../icons'
+import { ImageIcon } from '../ui/icons'
 import { clamp01, type AnnotationClass, type BoxAnnotation } from './types'
 import { moveBox, resizeBox, type View } from './viewMath'
 import { ZoomViewport } from './ZoomViewport'

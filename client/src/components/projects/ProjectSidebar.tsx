@@ -11,7 +11,7 @@ import {
   OverviewIcon,
   SettingsIcon,
   TrainingIcon,
-} from './icons'
+} from '../ui/icons'
 
 const tabs = [
   { path: '', label: 'Overview', Icon: OverviewIcon },

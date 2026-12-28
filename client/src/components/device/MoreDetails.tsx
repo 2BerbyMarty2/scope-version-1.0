@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
-import type { DisplayInfo, ExtraInfo, GpuDetails, PressureState, Reading } from '../device/types'
-import { useDeviceStore, useEffective } from '../store/device'
-import { btnPrimary, btnSecondary } from '../styles'
-import { CheckIcon, CloseIcon } from './icons'
+import type { DisplayInfo, ExtraInfo, GpuDetails, PressureState, Reading } from '../../device/types'
+import { useDeviceStore, useEffective } from '../../store/device'
+import { btnPrimary, btnSecondary } from '../../styles'
+import { CheckIcon, CloseIcon } from '../ui/icons'
 
 // What is read, and what it would say, before the user has agreed.
 const ITEMS = [

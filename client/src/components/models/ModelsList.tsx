@@ -1,16 +1,16 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { Link, type To } from 'react-router-dom'
-import { models } from '../data/models'
+import { models } from '../../data/models'
 import { MODEL_TYPE_LABELS, type Model } from '@scope/shared/types'
-import { inputField } from '../styles'
-import { useModelListStore } from '../store/modelList'
-import { isActive, percent, useDownloadsStore, useTransfer } from '../store/downloads'
+import { inputField } from '../../styles'
+import { useModelListStore } from '../../store/modelList'
+import { isActive, percent, useDownloadsStore, useTransfer } from '../../store/downloads'
 import { ImportWeights } from './ImportWeights'
 import { KindFilter, type KindFilterValue } from './KindFilter'
 import { ModelFilter, type ModelFilterValue } from './ModelFilter'
 import { SUPPORT_STYLES } from './SupportBadge'
 import { TrainedBadge } from './TrainedBadge'
-import { CheckIcon, FilterIcon, SearchIcon } from './icons'
+import { CheckIcon, FilterIcon, SearchIcon } from '../ui/icons'
 
 interface ModelsListProps {
   // The model to highlight and scroll into view.

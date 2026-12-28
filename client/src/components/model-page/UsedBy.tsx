@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useProjectsStore } from '../../store/projects'
 import type { Model } from '@scope/shared/types'
 import { btnSecondary } from '../../styles'
-import { PlusIcon } from '../icons'
+import { PlusIcon } from '../ui/icons'
 import { AssignToProjectsDialog } from './AssignToProjectsDialog'
 import { Panel } from './Panel'
 

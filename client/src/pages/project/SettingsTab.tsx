@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ProjectFormDialog } from '../../components/ProjectFormDialog'
+import { ProjectFormDialog } from '../../components/projects/ProjectFormDialog'
 import { useProjectsStore } from '../../store/projects'
 import { btnSecondary, inputField } from '../../styles'
 import { useProject } from './useProject'

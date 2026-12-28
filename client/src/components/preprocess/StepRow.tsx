@@ -1,4 +1,4 @@
-import { ChevronDownIcon, CloseIcon } from '../icons'
+import { ChevronDownIcon, CloseIcon } from '../ui/icons'
 import { ParamControl } from './ParamControl'
 import { findOpDefinition, type ParamValue, type PipelineStep } from '@scope/shared/preprocessSteps'
 

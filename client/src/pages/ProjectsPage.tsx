@@ -3,11 +3,11 @@ import { browserProjects, useProjectsStore } from '../store/projects'
 import { useSettings } from '../store/settings'
 import type { Project } from '@scope/shared/types'
 import { btnDanger, btnPrimary, btnSecondary, inputField } from '../styles'
-import { Dialog } from '../components/Dialog'
-import { ProjectFormDialog } from '../components/ProjectFormDialog'
-import { ProjectCard } from '../components/ProjectCard'
-import { PlusIcon } from '../components/icons'
-import { ModelsLink } from '../components/ModelsLink'
+import { Dialog } from '../components/ui/Dialog'
+import { ProjectFormDialog } from '../components/projects/ProjectFormDialog'
+import { ProjectCard } from '../components/projects/ProjectCard'
+import { PlusIcon } from '../components/ui/icons'
+import { ModelsLink } from '../components/models/ModelsLink'
 
 export function ProjectsPage() {
   const projects = useProjectsStore((s) => s.projects)

@@ -1,24 +1,26 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '@scope/shared/types'
-import { CheckIcon, ChevronDownIcon } from './icons'
-
-const OPTIONS = Object.keys(DIRECTORY_ACCESS_LABELS) as DirectoryAccess[]
+import { directoryName } from '@scope/shared/directories'
+import type { ProjectDirectory } from '@scope/shared/types'
+import { CheckIcon, ChevronDownIcon } from '../ui/icons'
 
 // The menu's width in px, or less on a screen that is narrower.
 const MENU_WIDTH = 320
 
-interface AccessMenuProps {
-  value: DirectoryAccess
-  onChange: (value: DirectoryAccess) => void
-  // The accessible name of the button, e.g. which directory it is for.
+interface DirectoryMenuProps {
+  directories: ProjectDirectory[]
+  value: string
+  onChange: (id: string) => void
+  // The accessible name of the button, e.g. what it is choosing a directory for.
   label: string
+  placeholder?: string
 }
 
-// What a project does with a directory, chosen from a small menu that says what each
-// choice means. The menu is a popover, which opens in the browser's top layer, so a dialog's
-// scrolling or a list's rounded corners can't cut it off. The browser handles clicking
-// outside and Escape (and puts focus back on the button); arrow keys move through the choices.
-export function AccessMenu({ value, onChange, label }: AccessMenuProps) {
+// Picks one of the project's assigned directories - the same popover pattern as AccessMenu,
+// and for the same reason: a native <select>'s open list ignores the page's dark theme, so
+// it opens in the browser's top layer instead (a card's rounded corners or scrolling can't
+// cut it off), the browser handles clicking outside, Escape and returning focus, and arrow
+// keys move through the choices.
+export function DirectoryMenu({ directories, value, onChange, label, placeholder = 'Choose a directory…' }: DirectoryMenuProps) {
   const menuId = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -57,7 +59,7 @@ export function AccessMenu({ value, onChange, label }: AccessMenuProps) {
     }
   }, [])
 
-  function choose(next: DirectoryAccess) {
+  function choose(next: string) {
     onChange(next)
     menuRef.current?.hidePopover()
     buttonRef.current?.focus()
@@ -77,6 +79,8 @@ export function AccessMenu({ value, onChange, label }: AccessMenuProps) {
     else if (e.key === 'Tab') menuRef.current?.hidePopover()
   }
 
+  const current = directories.find((d) => d.id === value)
+
   return (
     <>
       <button
@@ -86,17 +90,17 @@ export function AccessMenu({ value, onChange, label }: AccessMenuProps) {
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={DIRECTORY_ACCESS_HINTS[value]}
+        title={current?.path}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             menuRef.current?.showPopover()
           }
         }}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-line bg-field py-1 pl-2 pr-1.5 text-xs text-muted transition-colors hover:bg-line hover:text-fg aria-expanded:bg-line aria-expanded:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-soft"
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-field px-3 py-1.5 text-sm text-fg transition-colors hover:bg-line aria-expanded:bg-line focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent-soft"
       >
-        {DIRECTORY_ACCESS_LABELS[value]}
-        <ChevronDownIcon width={14} height={14} />
+        <span className={`truncate ${current ? '' : 'text-faint'}`}>{current ? directoryName(current.path) : placeholder}</span>
+        <ChevronDownIcon width={14} height={14} className="shrink-0 text-faint" />
       </button>
 
       <div
@@ -104,27 +108,29 @@ export function AccessMenu({ value, onChange, label }: AccessMenuProps) {
         id={menuId}
         popover="auto"
         role="listbox"
-        aria-label="What the project does with this directory"
+        aria-label={label}
         onKeyDown={onMenuKeyDown}
         className="fixed m-0 rounded-lg border border-line bg-canvas p-1 text-fg shadow-2xl"
       >
-        {OPTIONS.map((option) => {
-          const selected = option === value
+        {directories.map((d) => {
+          const selected = d.id === value
           return (
             <button
-              key={option}
+              key={d.id}
               type="button"
               role="option"
               aria-selected={selected}
-              onClick={() => choose(option)}
+              onClick={() => choose(d.id)}
               className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-soft"
             >
               <span className="mt-0.5 grid size-4 shrink-0 place-items-center text-accent-soft">
                 {selected && <CheckIcon width={14} height={14} />}
               </span>
               <span className="min-w-0">
-                <span className="block text-sm">{DIRECTORY_ACCESS_LABELS[option]}</span>
-                <span className="block text-xs text-faint">{DIRECTORY_ACCESS_HINTS[option]}</span>
+                <span className="block truncate text-sm">{directoryName(d.path)}</span>
+                <span className="block truncate font-mono text-xs text-faint" title={d.path}>
+                  {d.path}
+                </span>
               </span>
             </button>
           )

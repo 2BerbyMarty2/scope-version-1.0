@@ -1,6 +1,6 @@
 import { models } from '../../data/models'
 import type { Model } from '@scope/shared/types'
-import { ModelRow } from '../ModelRow'
+import { ModelRow } from '../models/ModelRow'
 import { Panel } from './Panel'
 
 // "2.6M" -> 2.6 (in millions).

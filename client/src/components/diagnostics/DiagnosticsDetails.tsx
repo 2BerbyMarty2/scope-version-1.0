@@ -3,7 +3,7 @@ import { isSectionName, type Diagnostics, type DiagnosticsSectionName } from '@s
 import type { DiagnosticsPlanSection, ServerReading } from '../../device/types'
 import { useDeviceStore } from '../../store/device'
 import { btnPrimary, btnSecondary } from '../../styles'
-import { AlertIcon, HelpIcon } from '../icons'
+import { AlertIcon, HelpIcon } from '../ui/icons'
 import { RENDERERS, WIDE } from './sections'
 
 // The detailed report on this computer, read by a Python check (the computer_diagnostics module) that the

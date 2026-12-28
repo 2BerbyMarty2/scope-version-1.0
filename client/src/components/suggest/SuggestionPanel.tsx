@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import { models } from '../../data/models'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { AnnotationClass, BoxAnnotation } from '../annotate/types'
-import { CloseIcon, PlusIcon } from '../icons'
+import { CloseIcon, PlusIcon } from '../ui/icons'
 import {
   acceptedOnImage, acceptSuggestions, isAlreadyLabeled, MAX_THRESHOLD, MIN_THRESHOLD, resolveMapping,
   visibleSuggestions, type AcceptedBox, type Suggestion,

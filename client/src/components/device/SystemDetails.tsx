@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
-import type { GpuInfo, Probe, PythonInfo } from '../device/types'
-import { NEEDS_THE_SERVER } from '../device/types'
-import { useDeviceStore } from '../store/device'
-import { btnPrimary, btnSecondary } from '../styles'
+import type { GpuInfo, Probe, PythonInfo } from '../../device/types'
+import { NEEDS_THE_SERVER } from '../../device/types'
+import { useDeviceStore } from '../../store/device'
+import { btnPrimary, btnSecondary } from '../../styles'
 import { Row, muted } from './MoreDetails'
 
 // The things a browser can never see, read by the S.C.O.P.E. server on this computer: the processor

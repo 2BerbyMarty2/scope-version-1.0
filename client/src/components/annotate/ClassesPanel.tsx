@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { btnSecondary, inputField } from '../../styles'
-import { PencilIcon, PlusIcon, TrashIcon } from '../icons'
+import { PencilIcon, PlusIcon, TrashIcon } from '../ui/icons'
 import { MAX_CLASS_NAME, renameError } from './classRename'
 import type { AnnotationClass, BoxAnnotation } from './types'
 

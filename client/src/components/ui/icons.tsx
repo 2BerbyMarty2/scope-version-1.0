@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react'
-import logoUrl from '../assets/logo.png'
+import logoUrl from '../../assets/logo.png'
 
 function Icon({ className, ...props }: SVGProps<SVGSVGElement>) {
   return (

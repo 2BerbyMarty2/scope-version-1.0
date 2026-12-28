@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { btnSecondary } from '../../styles'
-import { ChevronDownIcon, PlusIcon } from '../icons'
+import { ChevronDownIcon, PlusIcon } from '../ui/icons'
 import { CATEGORY_LABELS, OP_DEFINITIONS, type OpCategory, type OpDefinition } from '@scope/shared/preprocessSteps'
 
 const POPOVER_WIDTH = 280

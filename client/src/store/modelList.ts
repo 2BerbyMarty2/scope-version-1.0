@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import type { KindFilterValue } from '../components/KindFilter'
-import type { ModelFilterValue } from '../components/ModelFilter'
+import type { KindFilterValue } from '../components/models/KindFilter'
+import type { ModelFilterValue } from '../components/models/ModelFilter'
 
 // The search text and filters of the models list. They live here, not in the
 // list component, so they survive moving between model pages and between the

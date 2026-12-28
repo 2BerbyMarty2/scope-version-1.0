@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { Dialog } from '../Dialog'
+import { Dialog } from '../ui/Dialog'
 import { btnDanger, btnSecondary } from '../../styles'
-import { CheckIcon, ChevronDownIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from '../icons'
+import { CheckIcon, ChevronDownIcon, CopyIcon, PencilIcon, PlusIcon, TrashIcon } from '../ui/icons'
 import { MAX_FLOWS, MAX_NAME } from './persist'
 import type { GraphFlow } from './types'
 

@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { models } from '../data/models'
-import { useProjectsStore } from '../store/projects'
+import { models } from '../../data/models'
+import { useProjectsStore } from '../../store/projects'
 import type { Project } from '@scope/shared/types'
-import { btnSecondary } from '../styles'
+import { btnSecondary } from '../../styles'
 import { AssignModelsDialog } from './AssignModelsDialog'
-import { ModelRow } from './ModelRow'
-import { PlusIcon } from './icons'
+import { ModelRow } from '../models/ModelRow'
+import { PlusIcon } from '../ui/icons'
 
 // The models assigned to a project, shown on its Overview tab. The rows are the
 // same ones as in the models library, so they open the model's page.

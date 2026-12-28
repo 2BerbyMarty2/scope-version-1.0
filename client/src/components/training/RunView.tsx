@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { models } from '../../data/models'
 import type { EpochMetrics, Run, RunDetail, RunState } from '@scope/shared/trainingSchema'
 import { btnDanger, btnSecondary } from '../../styles'
-import { Dialog } from '../Dialog'
+import { Dialog } from '../ui/Dialog'
 import { trainingApi } from './api'
 import { DEVICE_LABELS, elapsed, formatMetric, isActive, STATE_LABELS } from './runs'
 

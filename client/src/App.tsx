@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
-import { LogoMark, SettingsIcon } from './components/icons'
+import { LogoMark, SettingsIcon } from './components/ui/icons'
 import { useProjectsStore } from './store/projects'
 import { useSettings } from './store/settings'
 import { SettingsPage } from './pages/SettingsPage'

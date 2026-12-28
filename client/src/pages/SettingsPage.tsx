@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { Dialog } from '../components/Dialog'
-import { ChevronDownIcon, SettingsIcon } from '../components/icons'
+import { Dialog } from '../components/ui/Dialog'
+import { ChevronDownIcon, SettingsIcon } from '../components/ui/icons'
 import { AgentAccess } from '../components/settings/AgentAccess'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { usePageTitle } from '../hooks/usePageTitle'

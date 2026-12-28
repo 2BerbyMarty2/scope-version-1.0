@@ -1,12 +1,12 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { useDirectoryEditor } from '../hooks/useDirectoryEditor'
-import { btnPrimary, btnSecondary, inputField } from '../styles'
+import { useDirectoryEditor } from '../../hooks/useDirectoryEditor'
+import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Project, ProjectDirectory } from '@scope/shared/types'
 import type { ProjectInput } from '@scope/shared/projectSchema'
-import { useProjectsStore } from '../store/projects'
-import { Dialog } from './Dialog'
+import { useProjectsStore } from '../../store/projects'
+import { Dialog } from '../ui/Dialog'
 import { DirectoryEditor } from './DirectoryEditor'
-import { ModelPicker } from './ModelPicker'
+import { ModelPicker } from '../models/ModelPicker'
 
 interface ProjectFormDialogProps {
   mode: 'create' | 'edit'

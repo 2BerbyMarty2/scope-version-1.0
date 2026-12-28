@@ -1,4 +1,4 @@
-import { CloseIcon } from '../icons'
+import { CloseIcon } from '../ui/icons'
 import type { AnnotationClass, BoxAnnotation } from './types'
 
 interface AnnotationListProps {

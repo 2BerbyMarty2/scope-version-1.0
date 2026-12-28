@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { btnSecondary } from '../styles'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { ArrowLeftIcon } from '../components/icons'
+import { ArrowLeftIcon } from '../components/ui/icons'
 
 interface NotFoundPageProps {
   title?: string

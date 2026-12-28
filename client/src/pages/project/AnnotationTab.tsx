@@ -9,7 +9,7 @@ import { toolButton, ZoomViewport } from '../../components/annotate/ZoomViewport
 import { AnnotationList } from '../../components/annotate/AnnotationList'
 import { ClassesPanel } from '../../components/annotate/ClassesPanel'
 import { createBox, createClass, type AnnotationClass, type BoxAnnotation } from '../../components/annotate/types'
-import { DirectoryMenu } from '../../components/DirectoryMenu'
+import { DirectoryMenu } from '../../components/projects/DirectoryMenu'
 import type { Recipe } from '@scope/shared/recipe'
 import type { ImageAnnotations } from '@scope/shared/annotationSchema'
 import { ProjectImageList, imageUrl, requestProjectImage, type ImageSelection } from '../../components/annotate/ProjectImageList'

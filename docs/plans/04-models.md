@@ -14,7 +14,7 @@ Done 2026-12-28. Boxes come back as fractions of the upright image, like saved l
 ## 04.2 · Manage model files
 
 - [x] Extend [catalog metadata](../../model-info/README.md) with reviewed download sources, expected sizes, integrity information and license details. Enable transfers only for entries with verified sources.
-- [x] Connect [ModelAction](../../client/src/components/ModelAction.tsx) to queued, downloading, verifying, complete, cancelled and failed states. Stage partial files outside recognized model folders. Publish verified files atomically and refresh the library.
+- [x] Connect [ModelAction](../../client/src/components/models/ModelAction.tsx) to queued, downloading, verifying, complete, cancelled and failed states. Stage partial files outside recognized model folders. Publish verified files atomically and refresh the library.
 - [x] Support trusted local imports with metadata validation and a unique ID. Keep IDs stable when renaming. Before removal, show affected projects and history, require confirmation and provide recovery.
 
 Downloads are offered for the five YOLO11 detection sizes. GitHub publishes no checksums for that release, so the recorded ones are from a fetch on 2026-12-28.

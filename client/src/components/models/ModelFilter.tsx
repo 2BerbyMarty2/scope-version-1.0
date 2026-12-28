@@ -1,5 +1,5 @@
 import { MODEL_TYPE_LABELS, type ModelType } from '@scope/shared/types'
-import { ChipFilter } from './ChipFilter'
+import { ChipFilter } from '../ui/ChipFilter'
 
 export type ModelFilterValue = 'all' | ModelType
 

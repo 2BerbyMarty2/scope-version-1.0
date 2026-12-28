@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useDirectoryEditor } from '../hooks/useDirectoryEditor'
-import { useProjectsStore } from '../store/projects'
-import { btnPrimary, btnSecondary } from '../styles'
+import { useDirectoryEditor } from '../../hooks/useDirectoryEditor'
+import { useProjectsStore } from '../../store/projects'
+import { btnPrimary, btnSecondary } from '../../styles'
 import type { ProjectDirectory } from '@scope/shared/types'
 import { DirectoryEditor } from './DirectoryEditor'
-import { Dialog } from './Dialog'
+import { Dialog } from '../ui/Dialog'
 
 interface AssignDirectoriesDialogProps {
   open: boolean

@@ -1,7 +1,7 @@
 import { Dashboard } from '../../components/dashboard/Dashboard'
 import { DatasetExport } from '../../components/export/DatasetExport'
-import { ProjectDirectories } from '../../components/ProjectDirectories'
-import { ProjectModels } from '../../components/ProjectModels'
+import { ProjectDirectories } from '../../components/projects/ProjectDirectories'
+import { ProjectModels } from '../../components/projects/ProjectModels'
 import { useProject } from './useProject'
 
 export function OverviewTab() {

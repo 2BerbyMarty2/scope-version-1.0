@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useProjectsStore } from '../store/projects'
-import { btnPrimary, btnSecondary } from '../styles'
-import { Dialog } from './Dialog'
-import { ModelPicker } from './ModelPicker'
+import { useProjectsStore } from '../../store/projects'
+import { btnPrimary, btnSecondary } from '../../styles'
+import { Dialog } from '../ui/Dialog'
+import { ModelPicker } from '../models/ModelPicker'
 
 interface AssignModelsDialogProps {
   open: boolean

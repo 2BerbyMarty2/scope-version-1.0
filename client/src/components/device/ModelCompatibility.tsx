@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ASSUMPTIONS, type CompatReport } from '../data/compat'
+import { ASSUMPTIONS, type CompatReport } from '../../data/compat'
 import type { Model } from '@scope/shared/types'
 import { CheckStatusIcon, VERDICT_STYLES } from './CheckStatusIcon'
-import { ModelTypeBadge } from './ModelTypeBadge'
-import { SupportBadge } from './SupportBadge'
-import { TrainedBadge } from './TrainedBadge'
+import { ModelTypeBadge } from '../models/ModelTypeBadge'
+import { SupportBadge } from '../models/SupportBadge'
+import { TrainedBadge } from '../models/TrainedBadge'
 
 // How one model is expected to run on this computer: an overall verdict, then each check with
 // what it found and why, and how the estimates were made.

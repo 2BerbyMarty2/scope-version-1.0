@@ -4,7 +4,7 @@ import { ModelAction } from './ModelAction'
 import { ModelTypeBadge } from './ModelTypeBadge'
 import { SupportBadge } from './SupportBadge'
 import { TrainedBadge } from './TrainedBadge'
-import { ModelIcon } from './icons'
+import { ModelIcon } from '../ui/icons'
 
 // The whole row opens the model's page. The name is the one real link for that
 // (its ::after stretches over the row); the status/action sits above it (z-10)

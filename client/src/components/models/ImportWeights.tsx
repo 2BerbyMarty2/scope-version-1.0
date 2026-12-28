@@ -1,11 +1,11 @@
 import { useId, useState, type FormEvent } from 'react'
-import { catalogIds, models } from '../data/models'
+import { catalogIds, models } from '../../data/models'
 import { importRequest, type ChosenFile } from '@scope/shared/modelFilesSchema'
-import { formatBytes, modelRequest } from '../store/downloads'
-import { btnPrimary, btnSecondary, inputField } from '../styles'
-import { Dialog } from './Dialog'
+import { formatBytes, modelRequest } from '../../store/downloads'
+import { btnPrimary, btnSecondary, inputField } from '../../styles'
+import { Dialog } from '../ui/Dialog'
 import { readNotice, saveNotice } from './modelNoticeStorage'
-import { PlusIcon } from './icons'
+import { PlusIcon } from '../ui/icons'
 
 // The models a .pt file can have been trained from.
 const bases = models.filter(

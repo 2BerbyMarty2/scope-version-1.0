@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { directoryName } from '@scope/shared/directories'
-import { useProjectsStore } from '../store/projects'
-import { btnSecondary } from '../styles'
+import { useProjectsStore } from '../../store/projects'
+import { btnSecondary } from '../../styles'
 import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type Project } from '@scope/shared/types'
-import { requestProjectImage } from './annotate/ProjectImageList'
+import { requestProjectImage } from '../annotate/ProjectImageList'
 import { AssignDirectoriesDialog } from './AssignDirectoriesDialog'
-import { FolderIcon, PlusIcon } from './icons'
+import { FolderIcon, PlusIcon } from '../ui/icons'
 
 // The directories assigned to a project, shown on its Overview tab under the models.
 export function ProjectDirectories({ project }: { project: Project }) {

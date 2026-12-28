@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import { models } from '../data/models'
-import { ArrowRightIcon, ModelIcon } from './icons'
+import { models } from '../../data/models'
+import { ArrowRightIcon, ModelIcon } from '../ui/icons'
 
 // A slim entry point to the models library, for the projects page.
 export function ModelsLink() {

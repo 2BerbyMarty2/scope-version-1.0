@@ -1,8 +1,8 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS } from '@scope/shared/types'
-import { ModelTypeBadge } from '../ModelTypeBadge'
-import { SupportBadge } from '../SupportBadge'
-import { CloseIcon, FolderIcon, ModelIcon } from '../icons'
+import { ModelTypeBadge } from '../models/ModelTypeBadge'
+import { SupportBadge } from '../models/SupportBadge'
+import { CloseIcon, FolderIcon, ModelIcon } from '../ui/icons'
 import { useGraphNodeContext } from './GraphNodeContext'
 import { NODE_WIDTH, type FlowNode } from './types'
 

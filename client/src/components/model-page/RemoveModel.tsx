@@ -5,9 +5,9 @@ import type { ModelUsage } from '@scope/shared/modelFilesSchema'
 import { modelRequest, useDownloadsStore } from '../../store/downloads'
 import { btnDanger, btnSecondary } from '../../styles'
 import type { Model } from '@scope/shared/types'
-import { Dialog } from '../Dialog'
-import { saveNotice } from '../modelNoticeStorage'
-import { TrashIcon } from '../icons'
+import { Dialog } from '../ui/Dialog'
+import { saveNotice } from '../models/modelNoticeStorage'
+import { TrashIcon } from '../ui/icons'
 
 export function RemoveModel({ model }: { model: Model }) {
   const [open, setOpen] = useState(false)

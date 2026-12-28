@@ -17,7 +17,7 @@ import {
   type OnNodesChange,
   type Viewport,
 } from '@xyflow/react'
-import { FitIcon, ZoomInIcon, ZoomOutIcon } from '../icons'
+import { FitIcon, ZoomInIcon, ZoomOutIcon } from '../ui/icons'
 import { GraphEdge } from './GraphEdge'
 import { GraphEdgeContext } from './GraphEdgeContext'
 import { GraphNodeCard } from './GraphNodeCard'

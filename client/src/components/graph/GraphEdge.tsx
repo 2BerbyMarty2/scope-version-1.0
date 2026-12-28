@@ -1,5 +1,5 @@
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, useEdges, type EdgeProps } from '@xyflow/react'
-import { CloseIcon } from '../icons'
+import { CloseIcon } from '../ui/icons'
 import { useGraphEdgeContext } from './GraphEdgeContext'
 import { CONNECTION_KINDS, type ConnectionKind, type FlowEdge } from './types'
 

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { models } from '../../data/models'
 import { MODEL_TYPE_LABELS, type Model } from '@scope/shared/types'
-import { ExternalLink } from '../ExternalLink'
+import { ExternalLink } from '../ui/ExternalLink'
 
 // Where the model comes from: its family, who made it and when, what it was
 // trained on, the paper, the license, and links to the docs, code and weights.

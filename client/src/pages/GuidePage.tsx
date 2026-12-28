@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon } from '../components/icons'
+import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon } from '../components/ui/icons'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useProjectsStore } from '../store/projects'

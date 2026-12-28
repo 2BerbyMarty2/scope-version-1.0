@@ -3,8 +3,8 @@ import { renameRequest } from '@scope/shared/modelFilesSchema'
 import { modelRequest } from '../../store/downloads'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Model } from '@scope/shared/types'
-import { Dialog } from '../Dialog'
-import { PencilIcon } from '../icons'
+import { Dialog } from '../ui/Dialog'
+import { PencilIcon } from '../ui/icons'
 
 export function RenameModel({ model }: { model: Model }) {
   const [open, setOpen] = useState(false)

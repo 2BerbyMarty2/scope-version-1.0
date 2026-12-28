@@ -1,10 +1,10 @@
 import { useId } from 'react'
 import { directoryName } from '@scope/shared/directories'
-import type { DirectoryEditorState } from '../hooks/useDirectoryEditor'
-import { btnSecondary, inputField } from '../styles'
+import type { DirectoryEditorState } from '../../hooks/useDirectoryEditor'
+import { btnSecondary, inputField } from '../../styles'
 import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '@scope/shared/types'
 import { AccessMenu } from './AccessMenu'
-import { CloseIcon, FolderIcon, PlusIcon } from './icons'
+import { CloseIcon, FolderIcon, PlusIcon } from '../ui/icons'
 
 const ACCESS_OPTIONS = Object.keys(DIRECTORY_ACCESS_LABELS) as DirectoryAccess[]
 

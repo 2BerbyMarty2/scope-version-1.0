@@ -3,8 +3,8 @@ import { Link, Outlet, useParams } from 'react-router-dom'
 import { useProjectsStore } from '../store/projects'
 import { useSettings } from '../store/settings'
 import { btnSecondary } from '../styles'
-import { ProjectSidebar } from '../components/ProjectSidebar'
-import { ArrowLeftIcon } from '../components/icons'
+import { ProjectSidebar } from '../components/projects/ProjectSidebar'
+import { ArrowLeftIcon } from '../components/ui/icons'
 
 // The shell around an opened project: a collapsible sidebar with the project
 // name and its tabs beside the content. Each tab is a nested route (see

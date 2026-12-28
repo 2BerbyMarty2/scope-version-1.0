@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { models } from '../data/models'
+import { models } from '../../data/models'
 import { readNotice, saveNotice, type Notice } from './modelNoticeStorage'
-import { CloseIcon } from './icons'
+import { CloseIcon } from '../ui/icons'
 
 // What to show now: an import is only done once its model is listed, and a removal once
 // the model's folder is gone.

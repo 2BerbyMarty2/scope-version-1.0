@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
 import type { Model } from '@scope/shared/types'
-import { formatBytes, isActive, percent, useDownloadsStore, useTransfer } from '../store/downloads'
-import { btnPrimary, btnSecondary } from '../styles'
-import { Dialog } from './Dialog'
-import { CheckIcon, DownloadIcon } from './icons'
+import { formatBytes, isActive, percent, useDownloadsStore, useTransfer } from '../../store/downloads'
+import { btnPrimary, btnSecondary } from '../../styles'
+import { Dialog } from '../ui/Dialog'
+import { CheckIcon, DownloadIcon } from '../ui/icons'
 
 // A model's status: downloaded, a download in progress or failed, or available to download.
 // `detailed` also says in words why a model can't be downloaded.

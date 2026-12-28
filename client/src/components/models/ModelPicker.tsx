@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { models } from '../data/models'
+import { models } from '../../data/models'
 import { MODEL_TYPE_LABELS, type Model } from '@scope/shared/types'
-import { inputField } from '../styles'
+import { inputField } from '../../styles'
 import { ModelTypeBadge } from './ModelTypeBadge'
 import { SupportBadge } from './SupportBadge'
 import { TrainedBadge } from './TrainedBadge'
-import { ExternalLinkIcon, SearchIcon } from './icons'
+import { ExternalLinkIcon, SearchIcon } from '../ui/icons'
 
 const STATUS: Record<Model['status'], { text: string; className: string }> = {
   downloaded: { text: 'Downloaded', className: 'text-accent-soft' },

@@ -118,7 +118,7 @@ Also open Preprocess, Training and Device, edit a file in `shared/` with `dev` r
 
 ## Step 3 · Sort the loose components
 
-- [ ] Move 33 files within `client/src/components/` with `git mv`:
+- [x] Move 33 files within `client/src/components/` with `git mv`:
 
   | To | Files |
   | --- | --- |
@@ -127,9 +127,9 @@ Also open Preprocess, Training and Device, edit a file in `shared/` with `dev` r
   | `projects/` | `AccessMenu`, `AssignDirectoriesDialog`, `AssignModelsDialog`, `DirectoryEditor`, `DirectoryMenu`, `ProjectCard`, `ProjectDirectories`, `ProjectFormDialog`, `ProjectModels`, `ProjectSidebar` |
   | `device/` | `CheckStatusIcon`, `DeviceReport`, `ModelCompatibility`, `MoreDetails`, `SystemDetails` |
 
-- [ ] Delete `TabPlaceholder.tsx`, which nothing imports.
-- [ ] Rewrite the imports (60 files in the trial, all in `client/src`).
-- [ ] Update the component paths in `CLAUDE.md` (it names about 27 components) and the links in plans 01 and 04.
+- [x] Delete `TabPlaceholder.tsx`, which nothing imports.
+- [x] Rewrite the imports (60 files in the trial, all in `client/src`).
+- [x] Update the component paths in `CLAUDE.md` (it names about 27 components) and the links in plans 01 and 04.
 
 **Check:** all the [checks](#checks). The built CSS was identical before and after, and the script had the same size, so any difference needs a look.
 

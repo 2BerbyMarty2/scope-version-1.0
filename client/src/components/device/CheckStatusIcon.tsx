@@ -1,5 +1,5 @@
-import type { CheckStatus } from '../data/compat'
-import { AlertIcon, CheckIcon, CloseIcon, HelpIcon } from './icons'
+import type { CheckStatus } from '../../data/compat'
+import { AlertIcon, CheckIcon, CloseIcon, HelpIcon } from '../ui/icons'
 
 const STATUS: Record<CheckStatus, { label: string; className: string; Icon: typeof CheckIcon }> = {
   ok: { label: 'Passed', className: 'text-accent-soft', Icon: CheckIcon },

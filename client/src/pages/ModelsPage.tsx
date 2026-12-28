@@ -4,8 +4,8 @@ import { getLastModelId } from '../data/lastModel'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { ModelsList } from '../components/ModelsList'
-import { ModelNotice } from '../components/ModelNotice'
+import { ModelsList } from '../components/models/ModelsList'
+import { ModelNotice } from '../components/models/ModelNotice'
 
 // There is no page that is only a list of models on a wide screen: the list lives
 // on the left of every model's page, so /models opens the model you were last on

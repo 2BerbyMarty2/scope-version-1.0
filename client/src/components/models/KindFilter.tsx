@@ -1,5 +1,5 @@
 import type { ModelKind } from '@scope/shared/types'
-import { ChipFilter } from './ChipFilter'
+import { ChipFilter } from '../ui/ChipFilter'
 
 export type KindFilterValue = 'all' | ModelKind
 

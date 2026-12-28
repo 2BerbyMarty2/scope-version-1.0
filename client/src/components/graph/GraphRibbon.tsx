@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { Dialog } from '../Dialog'
+import { Dialog } from '../ui/Dialog'
 import { directoryName } from '@scope/shared/directories'
 import { btnDanger, btnSecondary } from '../../styles'
 import type { Model, Project } from '@scope/shared/types'
-import { ArrangeIcon, ChevronDownIcon, FolderIcon, ModelIcon, TrashIcon } from '../icons'
+import { ArrangeIcon, ChevronDownIcon, FolderIcon, ModelIcon, TrashIcon } from '../ui/icons'
 import { CONNECTION_KINDS, type ConnectionKind, type GraphNodeKind } from './types'
 
 const POPOVER_WIDTH = 260

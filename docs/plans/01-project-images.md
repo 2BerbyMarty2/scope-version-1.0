@@ -16,7 +16,7 @@
 - [x] Store annotation revisions. Back up the database before a migration.
 - [x] Store durable directory grants: a confirmed folder is remembered for reading until it is forgotten, unassigned or the project deleted.
 - [x] Offer an explicit import of `scope-projects` v3. Preserve IDs, creation dates, assignments and default directories. Preview duplicates, leave existing browser data intact and make repeat imports safe. Inspect any existing `data/projects.json` before proposing a separate legacy import.
-- [x] Wire description, purpose and tags through the [project form](../../client/src/components/ProjectFormDialog.tsx), project schema and storage. Reopen the edit dialog to verify each field.
+- [x] Wire description, purpose and tags through the [project form](../../client/src/components/projects/ProjectFormDialog.tsx), project schema and storage. Reopen the edit dialog to verify each field.
 - [ ] Let a user select a folder and confirm access mode. Reconfirm imported paths locally. Resolve grants on the server, check access on each operation and revoke access on unassignment. Never treat an editable browser path as proof of permission.
 
 ## 01.3 · Replace sample tiles

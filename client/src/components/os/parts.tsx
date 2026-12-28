@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ACCELERATOR_STATUS_TEXT, OS_NAMES, type AcceleratorStatus, type OsId, type OsProfile } from '../../data/osProfiles'
 import type { DeviceInfo } from '../../device/types'
 import { btnSecondary } from '../../styles'
-import { CheckIcon, CopyIcon } from '../icons'
+import { CheckIcon, CopyIcon } from '../ui/icons'
 
 // The pieces the operating-system panels are built from. Each panel (MacOsPanel, WindowsPanel,
 // LinuxPanel) picks and orders them, so each can be changed without touching the others.
