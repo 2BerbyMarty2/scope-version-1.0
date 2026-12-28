@@ -14,6 +14,7 @@ import { findWeights, modelType } from './ModelInference.ts'
 import { pythonCandidates } from './process.ts'
 import { ImageRequestError } from './ProjectImages.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
+import type { SavedExport } from '../../client/src/data/datasetSchema.ts'
 
 // Starts and follows training runs. Each run is a folder in `runsDir` that the Python worker
 // (`python -m vision.train_worker <folder>`) reports into, so a run goes on when the server stops.
@@ -28,7 +29,7 @@ const SILENT_MS = 10 * 60_000
 // How long a cancelled worker gets to stop by itself before a second cancel kills it.
 const KILL_AFTER_MS = 10_000
 const LOG_BYTES = 256 * 1024
-const LOG_CHARACTERS = 16 * 1024
+export const LOG_CHARACTERS = 16 * 1024
 
 // Run folders being started right now, so two requests can't both find nothing running.
 const starting = new Set<string>()
@@ -47,6 +48,26 @@ const spawnDetached: SpawnWorker = (python, args, cwd, logFile) => {
   } finally {
     closeSync(log)
   }
+}
+
+// Why a dataset can't be trained on, if it can't.
+export function datasetProblem(dataset: SavedExport): { status: number; message: string } | undefined {
+  if (!dataset.present) return { status: 409, message: 'This dataset is no longer where it was saved. Export it again.' }
+  if (!dataset.counts.train?.images || !dataset.counts.val?.images) {
+    return { status: 422, message: 'Training needs images to learn from and images to check against. Export the dataset again with a training and a validation share.' }
+  }
+}
+
+// The weights a run would start from. Throws why the model can't be trained.
+export async function trainableWeights(root: string, modelId: string): Promise<string> {
+  const weights = await findWeights(path.join(root, 'models'), modelId)
+  const type = await modelType(root, modelId)
+  if (type !== 'detection') {
+    throw new ImageRequestError(422, type === undefined
+      ? 'The details of this model could not be read.'
+      : 'Only object detection models can be trained so far.')
+  }
+  return weights
 }
 
 export function trainingRuns(projectRoot: string, runsDir: string, repository: () => ProjectRepository, spawnWorker: SpawnWorker = spawnDetached) {
@@ -126,23 +147,13 @@ export function trainingRuns(projectRoot: string, runsDir: string, repository: (
 
       const dataset = repository().exports(projectId).find((entry) => entry.id === request.exportId)
       if (!dataset) throw new ImageRequestError(404, 'This export is not in the project.')
-      if (!dataset.present) {
-        throw new ImageRequestError(409, 'This dataset is no longer where it was saved. Export it again.')
-      }
-      if (!dataset.counts.train?.images || !dataset.counts.val?.images) {
-        throw new ImageRequestError(422, 'Training needs images to learn from and images to check against. Export the dataset again with a training and a validation share.')
-      }
+      const problem = datasetProblem(dataset)
+      if (problem) throw new ImageRequestError(problem.status, problem.message)
 
       if (starting.has(runs)) throw new ImageRequestError(409, 'Another training run is being started.')
       starting.add(runs)
       try {
-        const weights = await findWeights(path.join(root, 'models'), request.modelId)
-        const type = await modelType(root, request.modelId)
-        if (type !== 'detection') {
-          throw new ImageRequestError(422, type === undefined
-            ? 'The details of this model could not be read.'
-            : 'Only object detection models can be trained so far.')
-        }
+        const weights = await trainableWeights(root, request.modelId)
         if (anyActive()) {
           throw new ImageRequestError(409, 'Another training run is still going. Wait for it to finish or cancel it.')
         }
@@ -290,7 +301,7 @@ function takenIds(root: string): Set<string> {
 }
 
 // What the base says about itself: its own model.json wins over the catalog, as in the app.
-const baseModel = (root: string, id: string) =>
+export const baseModel = (root: string, id: string) =>
   readJsonFile(path.join(root, 'models', id, 'model.json')) ?? readJsonFile(path.join(root, 'model-info', `${id}.json`))
 
 // The classes and image counts of the export, from the copy of its manifest in the run folder.

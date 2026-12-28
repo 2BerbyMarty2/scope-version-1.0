@@ -286,9 +286,13 @@ export class ProjectRepository {
     })
   }
 
+  classNames(projectId: string): string[] {
+    const saved = this.db.prepare('SELECT classes FROM annotation_classes WHERE project_id = ?').get(projectId)
+    return saved ? (JSON.parse(String(saved.classes)) as ImageAnnotations['classes']).map((entry) => entry.name) : []
+  }
+
   // Counts of the saved labels, for the dashboard.
   labelCounts(projectId: string) {
-    const classes = this.db.prepare('SELECT classes FROM annotation_classes WHERE project_id = ?').get(projectId)
     // Only folders still assigned for reading: detached and copied-from labels would count twice.
     const read = this.db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(boxes = '[]'), 0) AS empty,
       COALESCE(SUM(json_array_length(boxes)), 0) AS boxes FROM image_annotations
@@ -302,7 +306,7 @@ export class ProjectRepository {
       images.boxes += Number(row.boxes)
     }
     return {
-      classes: classes ? (JSON.parse(String(classes.classes)) as unknown[]).length : 0,
+      classes: this.classNames(projectId).length,
       labeledImages: Number(images.total) - Number(images.empty),
       emptyImages: Number(images.empty),
       boxes: Number(images.boxes),

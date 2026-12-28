@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Dialog } from '../components/Dialog'
 import { ChevronDownIcon, SettingsIcon } from '../components/icons'
+import { AgentAccess } from '../components/settings/AgentAccess'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useSettings, type Preferences } from '../store/settings'
@@ -44,7 +45,7 @@ export function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-7">
       <div>
         <h1 ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">Settings</h1>
-        <p className="mt-1 text-sm text-muted">Changes save automatically in this browser and apply across projects.</p>
+        <p className="mt-1 text-sm text-muted">These apply across projects. Preferences save automatically in this browser; agent access is saved by S.C.O.P.E.’s server.</p>
       </div>
 
       <section>
@@ -82,6 +83,8 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <AgentAccess />
+
       <details className={`group ${panel}`}>
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-5 py-4 focus-visible:outline-accent-soft [&::-webkit-details-marker]:hidden">
           <SettingsIcon className="shrink-0 text-muted" />
@@ -105,7 +108,7 @@ export function SettingsPage() {
 
       <button className={btnSecondary} onClick={() => setConfirmReset(true)}>Restore defaults</button>
       <Dialog title="Restore default settings?" open={confirmReset} onClose={() => setConfirmReset(false)}>
-        <p className="my-4 text-sm text-muted">This resets the preferences on this page, including advanced settings. Projects, device permissions and test results stay unchanged.</p>
+        <p className="my-4 text-sm text-muted">This resets the preferences on this page, including advanced settings. Agent access, projects, device permissions and test results stay as they are.</p>
         <div className="flex flex-wrap justify-end gap-2">
           <button className={btnSecondary} onClick={() => setConfirmReset(false)}>Cancel</button>
           <button className={btnPrimary} onClick={() => { prefs.reset(); setConfirmReset(false) }}>Restore defaults</button>

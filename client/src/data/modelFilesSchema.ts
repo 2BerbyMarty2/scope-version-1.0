@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+// A model is downloaded once its folder holds one of these.
+export const WEIGHT_EXTENSIONS = ['.pt', '.pth', '.onnx', '.safetensors', '.ckpt', '.weights']
+export const hasWeights = (files: { name: string }[]) =>
+  files.some((f) => WEIGHT_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext)))
+
 // Downloading, importing, renaming and removing model files: /api/models.
 export const modelId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
 

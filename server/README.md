@@ -51,3 +51,11 @@ node --test server/test/*.test.ts
 ## Model files
 
 `ModelDownloads.ts` fetches the weights named in a catalog entry's `download` block into a hidden folder in `models/`, checks size and SHA-256, then moves them into place. `ModelFiles.ts` imports, renames and removes (to the Trash). Routes are in `server/src/routes/models.ts`.
+
+## Agent access
+
+`src/mcp/index.ts` is an MCP program an agent app starts over stdio. It has six read-only tools and only calls the running server, at `/api/agent/*` (`src/routes/agent.ts`; reply shapes in `client/src/data/agentSchema.ts`). Those routes need the key from `agent.json` beside the database (`src/AgentAccess.ts`), refuse requests with `Origin` or `Sec-Fetch-Site`, and answer nothing while the level is off, which is the default. Replies hold no paths, descriptions or image names; training output is cleaned by `src/redact.ts`, as well as free text can be. A program running as the same user can still read the key and the database.
+
+Turn access on in the app: Settings, Agent access. The same section shows the Claude Code command and the Claude Desktop settings for this computer (`client/src/data/agentSetup.ts`; `GET /api/agent-access` supplies the Node and script paths and any non-default `SCOPE_*` values, to the app's own page only).
+
+It reads `SCOPE_ROOT`, `SCOPE_PROJECT_DB` and `SCOPE_PORT` like the server, so give it the same values. `agent.test.ts` covers the routes and starts the real program; `agent-setup.test.ts` covers the setup text.

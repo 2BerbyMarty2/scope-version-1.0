@@ -135,12 +135,23 @@ const topics: Topic[] = [
     action: 'Open Settings', path: '/settings',
   },
   {
+    id: 'agent', label: 'Connect an agent', title: 'Ask an agent about your projects',
+    intro: 'An agent app on this computer, such as Claude Code or Claude Desktop, can look through your projects and training runs. It can’t change anything.',
+    steps: [
+      ['Turn access on', 'Open Settings and, under Agent access, read what is shared and choose Look only. It is off until you do.'],
+      ['Set up the agent app', 'Copy the command for Claude Code, or the settings for Claude Desktop, from the same place. They are made for this computer.'],
+      ['Ask a question', 'With S.C.O.P.E. running, try “Which projects do I have, and how many images are in each?” A folder is only counted after you have opened it once in Annotation & Preprocessing.'],
+    ],
+    note: 'With a cloud model, names, counts and cleaned training logs leave this computer; pictures and full paths are not sent. Choose Off to stop access at once.',
+    action: 'Open Settings', path: '/settings',
+  },
+  {
     id: 'limits', label: 'Saving & limits', title: 'Know what stays saved',
     intro: 'Before working with a dataset, check which parts of the app keep your changes.',
     steps: [
       ['Saved projects and preferences', 'Projects, their assignments and annotations on real images are saved to a local database. App preferences, device permissions and the last speed test are saved in this browser.'],
-      ['Temporary tools', 'Practice boxes, unsaved preprocessing steps are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
-      ['Planned tools', 'Training and History are placeholders. You cannot start a training job or review previous runs there yet.'],
+      ['Temporary tools', 'Practice boxes and unsaved preprocessing steps are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
+      ['Training runs', 'Runs are saved on this computer. A run continues if you close the page, and History keeps it. A stopped run can’t be resumed.'],
     ],
     note: 'For projects made before the local database, open your original browser profile and address and use Review browser import.',
     action: 'Open Projects', path: '/',

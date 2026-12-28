@@ -1,6 +1,10 @@
 # Architecture
 
-S.C.O.P.E. v2 runs locally. A [Fastify server](../server/src/app.ts) on this computer serves the `/api` routes and the built React client; in development [Vite](../client/vite.config.ts) serves the client and proxies `/api` to it. The Node modules in [server](../server/README.md) run through Vite. There is no separate Fastify process to start.
+S.C.O.P.E. v2 runs locally. A [Fastify server](../server/src/app.ts) on this computer serves the `/api` routes and the built React client; in development [Vite](../client/vite.config.ts) serves the client and proxies `/api` to it. The server is its own process (see [server](../server/README.md)); `pnpm dev` starts it together with Vite.
+
+## Agent access
+
+An agent app starts [the MCP program](../server/src/mcp/index.ts) over stdio. It calls the running server's read-only `/api/agent/*` routes with a key, and the server decides whether access is on and what is sent. Access is set in the app under Settings, and kept by the server, not the browser. See [server/README.md](../server/README.md#agent-access).
 
 ## Data paths
 

@@ -12,6 +12,7 @@ Phases 01, 02, 03 and 05 are in progress. The remaining plans are drafts. The ch
 | [06 · Training and history](06-training.md) | 04 and 05 | Review a completed run and open its model. |
 | [07 · Graph and dashboard](07-graph-dashboard.md) | 01 for storage, 02 and 06 for metrics | Restore diagrams and see real project progress. |
 | [08 · Project restructure](08-project-restructure.md) | Existing v2 app | Standalone Fastify server, shared schemas, feature-sliced web app, unified Python workspace. |
+| [09 · Agent access](09-agent-access.md) | 06, 07 and 08.2 | Ask an agent about projects and image counts, then train through it. |
 
 ## Start here
 

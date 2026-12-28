@@ -1,4 +1,5 @@
 import { modelInfoSchema, type Model, type ModelInfo, type ModelState, type ModelSupport } from '../types'
+import { hasWeights } from './modelFilesSchema'
 import { folders } from './modelFolders'
 
 // Where the models come from:
@@ -17,10 +18,6 @@ import { folders } from './modelFolders'
 // A file that doesn't validate is skipped and reported in the console, so one
 // typo can't take the whole app down.
 const catalogFiles = import.meta.glob('../../../model-info/*.json', { eager: true, import: 'default' })
-
-const WEIGHT_EXTENSIONS = ['.pt', '.pth', '.onnx', '.safetensors', '.ckpt', '.weights']
-const hasWeights = (files: { name: string }[]) =>
-  files.some((f) => WEIGHT_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext)))
 
 function parse(source: string, json: unknown, expectedId?: string): ModelInfo | null {
   const result = modelInfoSchema.safeParse(json)

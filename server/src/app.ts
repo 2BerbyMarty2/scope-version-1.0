@@ -5,6 +5,7 @@ import path from 'node:path'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Config } from './config.ts'
+import { agentRoutes } from './routes/agent.ts'
 import { isLocalHost, sendJson, type Routes } from './routes/http.ts'
 import { modelFolderRoutes } from './routes/model-folders.ts'
 import { modelRoutes } from './routes/models.ts'
@@ -26,6 +27,7 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
     projectRoutes(config.database, training.busy),
     modelRoutes(config.root, config.database),
     training,
+    agentRoutes(config, training),
   ]
 
   let listener!: RequestListener

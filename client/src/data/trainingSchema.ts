@@ -65,7 +65,8 @@ export const workerStatusSchema = z.object({
 
 export type WorkerStatus = z.infer<typeof workerStatusSchema>
 
-export type RunState = 'queued' | 'running' | 'cancelling' | 'cancelled' | 'failed' | 'interrupted' | 'completed'
+export const runState = z.enum(['queued', 'running', 'cancelling', 'cancelled', 'failed', 'interrupted', 'completed'])
+export type RunState = z.infer<typeof runState>
 
 export interface Run extends Omit<RunRecord, 'device'>, Omit<WorkerStatus, 'state' | 'startedAt' | 'updatedAt'> {
   // What was asked for; `device` is what the worker picked.

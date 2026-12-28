@@ -7,6 +7,7 @@ import path from 'node:path'
 import {
   importRequest, modelId, renameRequest, type ChosenFile, type ModelUsage,
 } from '../../client/src/data/modelFilesSchema.ts'
+import { WEIGHT_EXTENSIONS } from '../../client/src/data/modelFilesSchema.ts'
 import { defaultRunner, type Runner } from './process.ts'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
@@ -23,7 +24,6 @@ export const SPARE_BYTES = 100 * 1024 * 1024
 const TOKEN_MS = 60 * 60_000
 // Ids that would be mistaken for a route under /api/models.
 const RESERVED = ['downloads', 'import']
-const WEIGHTS = ['.pt', '.pth', '.onnx', '.safetensors', '.ckpt', '.weights']
 const WORK_PREFIXES = ['.download-', '.import-']
 
 export type FreeBytes = (folder: string) => Promise<number>
@@ -78,7 +78,7 @@ export function modelFolder(modelsDir: string, id: string): string | undefined {
 }
 
 export const hasWeights = (folder: string) =>
-  entries(folder).some((name) => !name.startsWith('.') && WEIGHTS.some((extension) => name.toLowerCase().endsWith(extension)))
+  entries(folder).some((name) => !name.startsWith('.') && WEIGHT_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension)))
 
 // A hidden folder inside models/ to build a file in: the app's scan skips it, and it is on the same disk
 // as where it ends up, so it can be renamed into place. The process id says whose it is.

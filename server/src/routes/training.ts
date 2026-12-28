@@ -7,9 +7,14 @@ import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // Training runs. Each is a separate process that keeps going when this server stops; its folder
 // sits beside the database, in `runs/`.
-export function trainingRoutes(projectRoot: string, databasePath: string): Routes & { busy: (projectId: string) => boolean } {
+export function trainingRoutes(projectRoot: string, databasePath: string): Routes & {
+  busy: (projectId: string) => boolean
+  runs: ReturnType<typeof trainingRuns>
+  runsDir: string
+} {
   let repository: ProjectRepository | undefined
-  const runs = trainingRuns(projectRoot, join(dirname(databasePath), 'runs'), () => repository ??= new ProjectRepository(databasePath))
+  const runsDir = join(dirname(databasePath), 'runs')
+  const runs = trainingRuns(projectRoot, runsDir, () => repository ??= new ProjectRepository(databasePath))
 
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to train models.')
@@ -48,6 +53,8 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Route
   return {
     handler: middleware,
     close,
+    runs,
+    runsDir,
     // Deleting a project while it trains would leave a run that nothing can show or cancel.
     busy: (projectId) => runs.list(projectId).some((run) => ['queued', 'running', 'cancelling'].includes(run.state)),
   }

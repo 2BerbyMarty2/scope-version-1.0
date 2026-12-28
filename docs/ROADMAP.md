@@ -24,4 +24,8 @@ Use [model management](plans/04-models.md) to verify one detector on a real pict
 
 The [project restructure](plans/08-project-restructure.md) adds a standalone server and shared schemas. Its first two parts are best done before model downloads and training, which are long-running jobs. The [handoff](../HANDOFF.md) suggests a way to train without waiting for it.
 
+## Later · Connect an agent
+
+[Agent access](plans/09-agent-access.md) lets an agent app on this computer read project progress and start training through the local server. Its read-only part can begin at any time.
+
 See the [implementation checklist and dependencies](plans/README.md) for sequencing and [feature inventory](FEATURES.md) for current capabilities. These milestones are proposals without committed delivery dates.

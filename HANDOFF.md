@@ -70,8 +70,19 @@ Done: see [components/annotate](client/src/components/annotate).
 - [x] Move the server out of Vite ([plan 08.2](docs/plans/08-project-restructure.md)).
 - [ ] Regroup folders (plan 08, other phases). It touches nearly every file, so do it alone. Its Python step must also include `dataset_export/`.
 
+### 7. Agent access, read-only part ([plan 09.1 and 09.2](docs/plans/09-agent-access.md))
+
+- [x] 09.1: `AgentAccess.ts`, `/api/agent-access`, `/api/agent/*` read routes, `agentSchema.ts` and tests.
+- [x] 09.2: the MCP program in `server/src/mcp/` with six read tools, tested by starting the real program.
+- [x] 09.3: the Agent access section in Settings and the Connect an agent topic.
+
+Built on 2026-12-28, not committed. Decided: stdio, always through the running server, own key and routes, off by default. Ruled out: opening SQLite from the MCP program, faking the page's `Origin`, a "confirm" argument, and relying on MCP elicitation. Settings and the Guide topic (09.3) are built too: access is turned on in Settings, which shows the setup text. Training tools (09.4) come later; "Look and train" is not offered until then. No table changes. Not tried from Claude Code or Claude Desktop, only with the SDK's client. Log redaction is best effort: ordinary replies hold no paths, but the log tail is a training library's free text.
+
+Test on demo data ([DEVELOPMENT.md](docs/DEVELOPMENT.md#demo-data)): `createDemo(folder)` in [demo-data.ts](server/scripts/demo-data.ts) makes a separate root anywhere. The demo command, plan 09 and their docs are not committed yet.
+
 ## Decisions for the user
 
+- Agent access: whether project and class names may go to a cloud model, and whether each agent-started run should wait for a click in the app. The plan assumes yes and no. Neither blocks task 7 on demo data.
 - Whether weights in `models/` should stay in git. Each published run adds one.
 
 ## Working with subagents
