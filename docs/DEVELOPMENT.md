@@ -32,6 +32,22 @@ absolute path to use a separate database, such as for a disposable browser test.
 Stop the app before copying the database for a backup. The Projects page can import
 earlier browser records without removing the originals.
 
+## Demo data
+
+To try training and other features without your own pictures, run this from `client/`. It needs the `.venv` with the training packages.
+
+```sh
+corepack pnpm demo           # http://localhost:5273/
+corepack pnpm demo --reset   # stop the demo first; deletes its data and makes it again
+```
+
+| Project | Use it for |
+| --- | --- |
+| Demo shapes | 75 generated pictures with circles, squares and triangles: 60 reviewed, 15 left to label. Its dataset `demo-shapes-v1` is ready in the Training tab. 15 epochs at image size 320 took about half a minute on an Apple M3. |
+| Demo unlabeled | 12 pictures without labels or a dataset, to see what a project that can't be trained looks like. |
+
+The two standard sample projects are there too, and their folders don't exist. The demo has its own database, runs and copy of `models/` in the ignored `data/.scope/demo/`, and its own ports (5273 and 5274), so it can run beside the normal app and never changes your data. The scores say nothing about real photos: the shapes are easy on purpose. The generator is [demo-data.ts](../server/scripts/demo-data.ts).
+
 ## Python modules
 
 The baseline used Python 3.13.6. Reuse an existing `.venv` if available. For a new environment on macOS or Linux, run from the repository root.
