@@ -1,4 +1,4 @@
-import { MODEL_TYPE_LABELS, type ModelType } from '../types'
+import { MODEL_TYPE_LABELS, type ModelType } from '@scope/shared/types'
 
 export function ModelTypeBadge({ type }: { type: ModelType }) {
   return (

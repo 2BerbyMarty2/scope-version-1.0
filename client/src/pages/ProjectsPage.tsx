@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { browserProjects, useProjectsStore } from '../store/projects'
 import { useSettings } from '../store/settings'
-import type { Project } from '../types'
+import type { Project } from '@scope/shared/types'
 import { btnDanger, btnPrimary, btnSecondary, inputField } from '../styles'
 import { Dialog } from '../components/Dialog'
 import { ProjectFormDialog } from '../components/ProjectFormDialog'

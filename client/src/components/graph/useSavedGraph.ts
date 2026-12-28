@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { graphContent, type SavedGraph } from '../../data/graphSchema'
+import { graphContent, type SavedGraph } from '@scope/shared/graphSchema'
 import { projectRequest, useProjectsStore } from '../../store/projects'
 import { GraphSaver, durableContent, toFlows } from './persist'
 import { createFlow } from './types'

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { FolderRunProgress } from '../../client/src/data/batchSchema.ts'
+import type { FolderRunProgress } from '@scope/shared/batchSchema'
 import { batchPreprocess } from '../src/BatchPreprocess.ts'
 import { pythonCandidates, type Runner } from '../src/process.ts'
 

@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, open, rm, statfs } from 'node:fs/promises'
 import path from 'node:path'
 import {
   importRequest, modelId, renameRequest, type ChosenFile, type ModelUsage,
-} from '../../client/src/data/modelFilesSchema.ts'
-import { WEIGHT_EXTENSIONS } from '../../client/src/data/modelFilesSchema.ts'
+} from '@scope/shared/modelFilesSchema'
+import { WEIGHT_EXTENSIONS } from '@scope/shared/modelFilesSchema'
 import { defaultRunner, type Runner } from './process.ts'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'

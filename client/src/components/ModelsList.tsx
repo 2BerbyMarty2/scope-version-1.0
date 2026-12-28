@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { Link, type To } from 'react-router-dom'
 import { models } from '../data/models'
-import { MODEL_TYPE_LABELS, type Model } from '../types'
+import { MODEL_TYPE_LABELS, type Model } from '@scope/shared/types'
 import { inputField } from '../styles'
 import { useModelListStore } from '../store/modelList'
 import { isActive, percent, useDownloadsStore, useTransfer } from '../store/downloads'

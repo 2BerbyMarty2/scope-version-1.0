@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { downloadSource } from './data/modelFilesSchema.ts'
+import { downloadSource } from './modelFilesSchema.ts'
 
 // What a project may do with a directory assigned to it: take data from it, save to it, or both.
 export type DirectoryAccess = 'read' | 'write' | 'both'
@@ -28,7 +28,7 @@ export interface Project {
   id: string
   name: string
   createdAt: string
-  // Ids of the models assigned to this project (see data/models.ts).
+  // Ids of the models assigned to this project (see client/src/data/models.ts).
   modelIds: string[]
   // Directories assigned to this project, each one its own object.
   directories: ProjectDirectory[]

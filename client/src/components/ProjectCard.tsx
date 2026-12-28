@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { models } from '../data/models'
-import type { Project } from '../types'
+import type { Project } from '@scope/shared/types'
 import { IconButton } from './IconButton'
 import { SUPPORT_STYLES } from './SupportBadge'
 import { ArrowRightIcon, FolderIcon, ModelIcon, PencilIcon, TrashIcon } from './icons'

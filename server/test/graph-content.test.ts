@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { GraphSaver, MAX_NAME, copyName, durableContent, isResolved, toFlows } from '../../client/src/components/graph/persist.ts'
 import type { GraphFlow } from '../../client/src/components/graph/types.ts'
-import { graphContent, type GraphContent, type SavedGraph } from '../../client/src/data/graphSchema.ts'
+import { graphContent, type GraphContent, type SavedGraph } from '@scope/shared/graphSchema'
 
 const flow: GraphFlow = {
   id: 'f1',

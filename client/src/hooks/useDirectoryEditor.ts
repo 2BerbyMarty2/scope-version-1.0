@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { isFullPath, normalizePath, pathKey } from '../data/directories'
-import type { DirectoryAccess, ProjectDirectory } from '../types'
+import { isFullPath, normalizePath, pathKey } from '@scope/shared/directories'
+import type { DirectoryAccess, ProjectDirectory } from '@scope/shared/types'
 
 // The state behind DirectoryEditor: the directories being assigned, and the path being
 // typed to add next. It lives in a hook, not in the editor, so a form can ask for the

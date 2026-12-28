@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { publishRequest, type Run } from '../../data/trainingSchema'
+import { publishRequest, type Run } from '@scope/shared/trainingSchema'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import { Dialog } from '../Dialog'
 import { trainingApi } from '../training/api'

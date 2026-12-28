@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ASSUMPTIONS, type CompatReport } from '../data/compat'
-import type { Model } from '../types'
+import type { Model } from '@scope/shared/types'
 import { CheckStatusIcon, VERDICT_STYLES } from './CheckStatusIcon'
 import { ModelTypeBadge } from './ModelTypeBadge'
 import { SupportBadge } from './SupportBadge'

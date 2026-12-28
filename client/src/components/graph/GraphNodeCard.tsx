@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS } from '../../types'
+import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS } from '@scope/shared/types'
 import { ModelTypeBadge } from '../ModelTypeBadge'
 import { SupportBadge } from '../SupportBadge'
 import { CloseIcon, FolderIcon, ModelIcon } from '../icons'

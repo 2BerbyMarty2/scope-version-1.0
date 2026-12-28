@@ -1,8 +1,8 @@
 import { useId, useState, type FormEvent } from 'react'
-import { renameRequest } from '../../data/modelFilesSchema'
+import { renameRequest } from '@scope/shared/modelFilesSchema'
 import { modelRequest } from '../../store/downloads'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 import { Dialog } from '../Dialog'
 import { PencilIcon } from '../icons'
 

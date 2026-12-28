@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { SavedExport } from '../../data/datasetSchema'
+import type { SavedExport } from '@scope/shared/datasetSchema'
 import { projectRequest } from '../../store/projects'
 import { btnSecondary } from '../../styles'
 import { requestProjectImage } from '../annotate/ProjectImageList'

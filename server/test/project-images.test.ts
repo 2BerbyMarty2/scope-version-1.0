@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { projectImages } from '../src/ProjectImages.ts'
 import { ProjectRepository } from '../src/ProjectRepository.ts'
 import { pythonCandidates } from '../src/process.ts'
-import type { ImageSource } from '../../client/src/data/annotationSchema.ts'
+import type { ImageSource } from '@scope/shared/annotationSchema'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const python = pythonCandidates(root, process.platform)[0].file

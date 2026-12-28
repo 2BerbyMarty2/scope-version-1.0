@@ -1,4 +1,4 @@
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 
 export function About({ model }: { model: Model }) {
   const overview = model.about?.overview ?? [model.details.summary]

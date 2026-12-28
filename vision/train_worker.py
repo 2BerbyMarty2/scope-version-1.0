@@ -4,7 +4,7 @@
 
 Started from the repository root as its own process, with stdout and stderr in RUN_DIR/log.txt. It reads
 RUN_DIR/config.json, keeps RUN_DIR/status.json up to date (the shape is `workerStatusSchema` in
-client/src/data/trainingSchema.ts) and stops when RUN_DIR/cancel appears or on SIGTERM. Nothing is downloaded or
+shared/src/trainingSchema.ts) and stops when RUN_DIR/cancel appears or on SIGTERM. Nothing is downloaded or
 sent anywhere. The weights named in the config must already have been checked: loading a .pt file can run code.
 """
 

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { constants, cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { ImageSource } from '../../client/src/data/annotationSchema.ts'
+import type { ImageSource } from '@scope/shared/annotationSchema'
 import { loadConfig } from '../src/config.ts'
 import { datasetExport } from '../src/DatasetExport.ts'
 import { pythonCandidates } from '../src/process.ts'

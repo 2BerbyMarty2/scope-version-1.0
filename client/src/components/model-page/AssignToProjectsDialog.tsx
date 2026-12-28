@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useProjectsStore } from '../../store/projects'
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 import { btnPrimary, btnSecondary } from '../../styles'
 import { Dialog } from '../Dialog'
 

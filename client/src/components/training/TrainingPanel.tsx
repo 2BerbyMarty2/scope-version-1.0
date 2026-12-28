@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { Project } from '../../types'
+import type { Project } from '@scope/shared/types'
 import { RunList, RunView } from './RunView'
 import { isActive } from './runs'
 import { TrainingForm } from './TrainingForm'

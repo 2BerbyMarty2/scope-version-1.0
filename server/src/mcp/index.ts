@@ -3,7 +3,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { z } from 'zod'
 import {
   agentDatasetList, agentModelList, agentProject, agentProjectList, agentRun, agentRunList,
-} from '../../../client/src/data/agentSchema.ts'
+} from '@scope/shared/agentSchema'
 import { readAgentFile } from '../AgentAccess.ts'
 import { loadConfig } from '../config.ts'
 

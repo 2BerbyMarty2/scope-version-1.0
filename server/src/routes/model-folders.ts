@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isOwnPage, sendJson, type Routes } from './http.ts'
-import type { ModelFolder } from '../types.ts'
+import type { ModelFolder } from '@scope/shared/systemInfo'
 
 // GET /api/model-folders: the folders in models/, one per onboarded model. The browser can't read the disk,
 // so the app asks when it loads. Only folder names, file names and sizes are read, plus each folder's

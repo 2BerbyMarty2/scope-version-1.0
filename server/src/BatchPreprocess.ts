@@ -1,5 +1,5 @@
-import { findOpDefinition, parseSteps, toPipeline } from '../../client/src/components/preprocess/types.ts'
-import { folderRunRequest, type FolderRunProgress, type FolderRunResult } from '../../client/src/data/batchSchema.ts'
+import { findOpDefinition, parseSteps, toPipeline } from '@scope/shared/preprocessSteps'
+import { folderRunRequest, type FolderRunProgress, type FolderRunResult } from '@scope/shared/batchSchema'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 

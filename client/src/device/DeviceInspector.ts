@@ -1,5 +1,5 @@
 import { gpuGflops } from '../benchmark/webgpu'
-import { parseDiagnostics, parseDiagnosticsPlan, type Diagnostics } from './diagnostics'
+import { parseDiagnostics, parseDiagnosticsPlan, type Diagnostics } from '@scope/shared/diagnostics'
 import type {
   BatteryInfo,
   BenchmarkResult,

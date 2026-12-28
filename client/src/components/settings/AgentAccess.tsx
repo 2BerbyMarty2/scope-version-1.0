@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { agentAccessReply, type AgentAccessReply, type AgentLevel } from '../../data/agentSchema'
+import { agentAccessReply, type AgentAccessReply, type AgentLevel } from '@scope/shared/agentSchema'
 import { claudeCodeCommand, claudeDesktopConfig } from '../../data/agentSetup'
 import { btnSecondary } from '../../styles'
 import { CopyButton } from '../os/parts'

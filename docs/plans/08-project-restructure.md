@@ -87,8 +87,8 @@ The scripts in `client/` and `server/` stay, so `corepack pnpm dev` in `client/`
 
 ## Step 2 · Shared contracts
 
-- [ ] Add `shared/package.json`: name `@scope/shared`, private, `"type": "module"`, `"exports": { "./*": "./src/*.ts" }`, dependency `zod`. Add `shared` to `pnpm-workspace.yaml`, and `"@scope/shared": "workspace:*"` to the client's and server's dependencies.
-- [ ] Move these 18 files with `git mv`:
+- [x] Add `shared/package.json`: name `@scope/shared`, private, `"type": "module"`, `"exports": { "./*": "./src/*.ts" }`, dependency `zod`. Add `shared` to `pnpm-workspace.yaml`, and `"@scope/shared": "workspace:*"` to the client's and server's dependencies.
+- [x] Move these 18 files with `git mv`:
 
   | From | To |
   | --- | --- |
@@ -99,10 +99,10 @@ The scripts in `client/` and `server/` stay, so `corepack pnpm dev` in `client/`
   | `server/src/types.ts` | `shared/src/systemInfo.ts` |
   | `client/src/data/sampleProjects.ts` | `server/src/sampleProjects.ts` (only the server uses it) |
 
-- [ ] Rewrite the imports to `@scope/shared/<file>`. In the trial that changed 114 files: 83 in `client/src`, 18 in `server/src`, 12 tests and `demo-data.ts`. Imports inside `shared/` keep the `.ts` ending, because Node runs these files directly.
-- [ ] Run `corepack pnpm install`. Only the new package may change in the lockfile. `tsconfig.json`, `tsconfig.node.json` and `vite.config.ts` need no change.
-- [ ] Update the paths named in comments: `file_manager/paths.py`, `vision/project_predict.py`, `vision/train_worker.py`, and several files in `client/src`, `server/src` and `server/test`.
-- [ ] Update the paths in `CLAUDE.md`, `HANDOFF.md`, `docs/DEVELOPMENT.md`, plans 03 and 09, and the READMEs of `server`, `vision`, `computer_diagnostics` and `model-info`. Add the import rule to `CLAUDE.md`.
+- [x] Rewrite the imports to `@scope/shared/<file>`. In the trial that changed 114 files: 83 in `client/src`, 18 in `server/src`, 12 tests and `demo-data.ts`. Imports inside `shared/` keep the `.ts` ending, because Node runs these files directly.
+- [x] Run `corepack pnpm install`. Only the new package may change in the lockfile. `tsconfig.json`, `tsconfig.node.json` and `vite.config.ts` need no change.
+- [x] Update the paths named in comments: `file_manager/paths.py`, `vision/project_predict.py`, `vision/train_worker.py`, and several files in `client/src`, `server/src` and `server/test`.
+- [x] Update the paths in `CLAUDE.md`, `HANDOFF.md`, `docs/DEVELOPMENT.md`, plans 03 and 09, and the READMEs of `server`, `vision`, `computer_diagnostics` and `model-info`. Add the import rule to `CLAUDE.md`.
 
 **Check:** all the [checks](#checks), and that this prints nothing:
 

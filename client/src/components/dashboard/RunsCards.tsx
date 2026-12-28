@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { bestEpoch, type Run } from '../../data/trainingSchema'
+import { bestEpoch, type Run } from '@scope/shared/trainingSchema'
 import { modelName, when } from '../history/format'
 import { trainingApi } from '../training/api'
 import { formatMetric, isActive, STATE_LABELS } from '../training/runs'

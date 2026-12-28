@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { predictionSchema, type Prediction } from '../../data/predictionSchema'
+import { predictionSchema, type Prediction } from '@scope/shared/predictionSchema'
 import { requestProjectImage } from '../annotate/ProjectImageList'
 import { DEFAULT_THRESHOLD } from './suggestions'
 

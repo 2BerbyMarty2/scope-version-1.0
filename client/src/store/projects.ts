@@ -1,6 +1,6 @@
 import { create } from 'zustand'
-import type { ProjectInput } from '../data/projectSchema'
-import type { Project } from '../types'
+import type { ProjectInput } from '@scope/shared/projectSchema'
+import type { Project } from '@scope/shared/types'
 
 interface ProjectsState {
   projects: Project[]

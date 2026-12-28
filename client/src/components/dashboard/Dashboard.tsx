@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { btnSecondary } from '../../styles'
-import type { Project } from '../../types'
+import type { Project } from '@scope/shared/types'
 import { CountsCard } from './CountsCard'
 import { ExportCard } from './ExportCard'
 import { RunsCards } from './RunsCards'

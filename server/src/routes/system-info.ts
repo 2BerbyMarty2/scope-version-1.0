@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { DiagnosticsRunner } from '../DiagnosticsRunner.ts'
 import { SystemInspector } from '../SystemInspector.ts'
-import type { DiagnosticsPart } from '../types.ts'
+import type { DiagnosticsPart } from '@scope/shared/systemInfo'
 import { isOwnPage, sendJson, type Routes } from './http.ts'
 
 // The calls the Device page makes, answered with SystemInspector (what a browser can't read) and

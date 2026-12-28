@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import {
   acceptedOnImage, acceptSuggestions, iou, isAlreadyLabeled, listSuggestions, resolveMapping, visibleSuggestions,
 } from '../../client/src/components/suggest/suggestions.ts'
-import type { Prediction } from '../../client/src/data/predictionSchema.ts'
+import type { Prediction } from '@scope/shared/predictionSchema'
 
 // What happens to a model's suggested boxes before any of them becomes a label.
 // Run with: node --test server/test/*.test.ts   (from the repository root)

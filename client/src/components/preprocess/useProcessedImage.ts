@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { requestProjectImage } from '../annotate/ProjectImageList'
 import type { BoxAnnotation } from '../annotate/types'
-import type { PipelineStep } from './types'
+import type { PipelineStep } from '@scope/shared/preprocessSteps'
 
 export interface ProcessedImage {
   url: string

@@ -1,4 +1,4 @@
-import type { ModelFolder } from '../../../server/src/types'
+import type { ModelFolder } from '@scope/shared/systemInfo'
 
 // The folders in models/, asked for once, before the app renders (main.tsx imports data/models, which
 // imports this). If the server can't answer, the catalog is still shown, with nothing downloaded and

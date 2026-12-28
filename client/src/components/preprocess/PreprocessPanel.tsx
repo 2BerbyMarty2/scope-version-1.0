@@ -1,6 +1,6 @@
 import { AddStepMenu } from './AddStepMenu'
 import { StepRow } from './StepRow'
-import { createStep, type OpDefinition, type PipelineStep } from './types'
+import { createStep, type OpDefinition, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 interface PreprocessPanelProps {
   steps: PipelineStep[]

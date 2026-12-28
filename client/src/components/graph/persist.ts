@@ -1,8 +1,8 @@
 // What of a graph is saved, and when. No React or DOM, so Node can test it.
-import type { GraphContent, SavedGraph } from '../../data/graphSchema.ts'
+import type { GraphContent, SavedGraph } from '@scope/shared/graphSchema'
 import type { FlowEdge, FlowNode, GraphFlow, GraphNodeData } from './types.ts'
 
-// The server's limits (data/graphSchema.ts).
+// The server's limits (shared/src/graphSchema.ts).
 export const MAX_FLOWS = 50
 export const MAX_NAME = 60
 export const MAX_NODES = 500

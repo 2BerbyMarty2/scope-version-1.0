@@ -1,6 +1,6 @@
 import { realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import type { FolderSummary, ProjectSummary } from '../../client/src/data/summarySchema.ts'
+import type { FolderSummary, ProjectSummary } from '@scope/shared/summarySchema'
 import { ProjectError, type ProjectRepository } from './ProjectRepository.ts'
 
 type Reviews = ReturnType<ProjectRepository['imageReviews']>

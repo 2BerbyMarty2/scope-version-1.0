@@ -1,5 +1,5 @@
 import { inputField } from '../../styles'
-import type { ParamSpec, ParamValue } from './types'
+import type { ParamSpec, ParamValue } from '@scope/shared/preprocessSteps'
 
 interface ParamControlProps {
   spec: ParamSpec

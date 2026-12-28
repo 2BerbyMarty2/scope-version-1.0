@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { models } from '../../data/models'
-import type { EpochMetrics, Run, RunDetail, RunState } from '../../data/trainingSchema'
+import type { EpochMetrics, Run, RunDetail, RunState } from '@scope/shared/trainingSchema'
 import { btnDanger, btnSecondary } from '../../styles'
 import { Dialog } from '../Dialog'
 import { trainingApi } from './api'

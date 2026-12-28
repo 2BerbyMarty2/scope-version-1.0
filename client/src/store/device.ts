@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { useSettings } from './settings'
 import { persist } from 'zustand/middleware'
 import { DeviceInspector } from '../device/DeviceInspector'
-import type { Diagnostics } from '../device/diagnostics'
+import type { Diagnostics } from '@scope/shared/diagnostics'
 import { computeEffective, speedFromReading } from '../device/merge'
 import type { BenchmarkResult, BenchmarkStep, DeviceInfo, DiagnosticsPart, DiagnosticsPlan, ExtraInfo, ServerReading, SystemInfo, SystemPlan } from '../device/types'
 

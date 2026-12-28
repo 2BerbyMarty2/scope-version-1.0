@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { btnSecondary } from '../../styles'
 import { ChevronDownIcon, PlusIcon } from '../icons'
-import { CATEGORY_LABELS, OP_DEFINITIONS, type OpCategory, type OpDefinition } from './types'
+import { CATEGORY_LABELS, OP_DEFINITIONS, type OpCategory, type OpDefinition } from '@scope/shared/preprocessSteps'
 
 const POPOVER_WIDTH = 280
 const CATEGORY_ORDER: OpCategory[] = ['color', 'enhancement', 'filters', 'threshold', 'morphology', 'geometry', 'edges']

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { OP_DEFINITIONS, createStep, toPipeline, type ParamValue } from '../../client/src/components/preprocess/types.ts'
+import { OP_DEFINITIONS, createStep, toPipeline, type ParamValue } from '@scope/shared/preprocessSteps'
 import { pythonCandidates } from '../src/process.ts'
 
 // The Preprocess panel and the Python pipeline describe the same steps. This runs each step the panel

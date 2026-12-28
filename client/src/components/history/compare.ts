@@ -1,5 +1,5 @@
 // Pure helpers for the History tab, so node --test can load this file.
-import { bestEpoch, type Run } from '../../data/trainingSchema.ts'
+import { bestEpoch, type Run } from '@scope/shared/trainingSchema'
 
 // Figures are only comparable when they were measured on the same export. A new export can take an old
 // one's name, so this goes by id.

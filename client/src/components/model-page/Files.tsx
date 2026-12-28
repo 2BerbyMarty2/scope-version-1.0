@@ -1,6 +1,6 @@
 import { ownInfoIds } from '../../data/models'
 import { useDownloadsStore } from '../../store/downloads'
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 import { RemoveModel } from './RemoveModel'
 import { RenameModel } from './RenameModel'
 

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { DiagnosticSection, DiagnosticsPlan, DiagnosticsReport } from '../../../server/src/types'
+import type { DiagnosticSection, DiagnosticsPlan, DiagnosticsReport } from './systemInfo.ts'
 
 // What the computer_diagnostics Python module reports (see computer_diagnostics/README.md), and a check of it.
 //

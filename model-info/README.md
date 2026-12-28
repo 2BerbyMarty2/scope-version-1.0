@@ -1,6 +1,6 @@
 # model-info: the catalog
 
-One JSON file per model that **can be downloaded**, named after the model's `id`. These are the standard models in the app's Models list. The app reads every `*.json` file in this folder and validates it against `modelInfoSchema` in `client/src/types.ts`. A file that doesn't match is skipped and reported in the browser console, so a typo can't break the app.
+One JSON file per model that **can be downloaded**, named after the model's `id`. These are the standard models in the app's Models list. The app reads every `*.json` file in this folder and validates it against `modelInfoSchema` in `shared/src/types.ts`. A file that doesn't match is skipped and reported in the browser console, so a typo can't break the app.
 
 ## Onboarded is not downloaded
 

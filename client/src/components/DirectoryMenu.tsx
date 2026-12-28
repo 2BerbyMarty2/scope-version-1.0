@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { directoryName } from '../data/directories'
-import type { ProjectDirectory } from '../types'
+import { directoryName } from '@scope/shared/directories'
+import type { ProjectDirectory } from '@scope/shared/types'
 import { CheckIcon, ChevronDownIcon } from './icons'
 
 // The menu's width in px, or less on a screen that is narrower.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { DiagnosticsRunner, SUPPORTED_SCHEMA_VERSION } from '../src/DiagnosticsRunner.ts'
 import type { RunResult, Runner } from '../src/process.ts'
-import type { DiagnosticsPlan } from '../src/types.ts'
+import type { DiagnosticsPlan } from '@scope/shared/systemInfo'
 
 // Run with: node --test server/test/*.test.ts   (from the repository root)
 

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { Run } from '../../data/trainingSchema'
+import type { Run } from '@scope/shared/trainingSchema'
 import { btnSecondary } from '../../styles'
 import { DEVICE_CHOICES, DEVICE_LABELS, elapsed, formatMetric, STATE_LABELS } from '../training/runs'
 import { BEST_METRICS, bestEpoch, differs } from './compare'

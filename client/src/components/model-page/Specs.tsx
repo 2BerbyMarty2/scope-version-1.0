@@ -1,4 +1,4 @@
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 
 export function Specs({ model }: { model: Model }) {
   const { details } = model

@@ -2,7 +2,7 @@
 
 ## Web client
 
-The baseline used Node.js 24.18.1 and pnpm 10.11.0. The root [package.json](../package.json) pins pnpm, and one install covers `client/` and `server/`. With Corepack available, start at the repository root.
+The baseline used Node.js 24.18.1 and pnpm 10.11.0. The root [package.json](../package.json) pins pnpm, and one install covers `client/`, `server/` and `shared/`. With Corepack available, start at the repository root.
 
 ```sh
 corepack pnpm install --frozen-lockfile
@@ -79,6 +79,8 @@ node --test server/test/*.test.ts
 
 ## Conventions
 
-Use the theme tokens in [index.css](../client/src/index.css) and shared controls in [components](../client/src/components/). When changing saved project fields, update the [project schema](../client/src/data/projectSchema.ts). When changing tables, raise `user_version` and extend the migration in the [project repository](../server/src/ProjectRepository.ts). When changing diagnostic output, test both the Python producer and the TypeScript parser.
+`client/src` and `server/src` never import from each other: what both need is in `shared/src/`, imported as `@scope/shared/<file>`. Keep React, browser and Node code out of `shared/`, and Tailwind classes too, since Tailwind doesn't look there. Tests may import from both sides.
+
+Use the theme tokens in [index.css](../client/src/index.css) and shared controls in [components](../client/src/components/). When changing saved project fields, update the [project schema](../shared/src/projectSchema.ts). When changing tables, raise `user_version` and extend the migration in the [project repository](../server/src/ProjectRepository.ts). When changing diagnostic output, test both the Python producer and the TypeScript parser.
 
 After a significant change, update [feature status](FEATURES.md), [known limitations](KNOWN_ISSUES.md) and the [handoff](memory/MEMORY.md) where relevant.

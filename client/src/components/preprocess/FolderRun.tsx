@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FolderRunProgress, FolderRunRequest, FolderRunResult } from '../../data/batchSchema'
-import { directoryName } from '../../data/directories'
+import type { FolderRunProgress, FolderRunRequest, FolderRunResult } from '@scope/shared/batchSchema'
+import { directoryName } from '@scope/shared/directories'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
-import type { Project } from '../../types'
+import type { Project } from '@scope/shared/types'
 import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
-import { parseSteps, type PipelineStep } from './types'
+import { parseSteps, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 const MAX_LISTED = 100
 

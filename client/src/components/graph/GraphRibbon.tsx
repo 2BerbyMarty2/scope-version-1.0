@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Dialog } from '../Dialog'
-import { directoryName } from '../../data/directories'
+import { directoryName } from '@scope/shared/directories'
 import { btnDanger, btnSecondary } from '../../styles'
-import type { Model, Project } from '../../types'
+import type { Model, Project } from '@scope/shared/types'
 import { ArrangeIcon, ChevronDownIcon, FolderIcon, ModelIcon, TrashIcon } from '../icons'
 import { CONNECTION_KINDS, type ConnectionKind, type GraphNodeKind } from './types'
 

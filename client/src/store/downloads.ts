@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { Download } from '../data/modelFilesSchema'
-import type { Model } from '../types'
+import type { Download } from '@scope/shared/modelFilesSchema'
+import type { Model } from '@scope/shared/types'
 
 export async function modelRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch('/api/models' + path, {

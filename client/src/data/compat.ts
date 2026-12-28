@@ -1,5 +1,5 @@
 import { hasGpu, type BenchmarkResult, type DeviceInfo, type SystemInfo } from '../device/types'
-import type { Model } from '../types'
+import type { Model } from '@scope/shared/types'
 
 // A compatibility report: how a model is expected to run on this computer. It combines what the
 // catalog says about the model (its size and how much computing it needs) with what is known about

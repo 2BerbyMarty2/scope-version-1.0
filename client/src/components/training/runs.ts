@@ -1,6 +1,6 @@
 // Pure helpers for the Training tab. Type imports only, so node --test can load this file.
-import type { Run, RunState } from '../../data/trainingSchema'
-import type { SavedExport } from '../../data/datasetSchema'
+import type { Run, RunState } from '@scope/shared/trainingSchema'
+import type { SavedExport } from '@scope/shared/datasetSchema'
 
 export const STATE_LABELS: Record<RunState, string> = {
   queued: 'Waiting to start',

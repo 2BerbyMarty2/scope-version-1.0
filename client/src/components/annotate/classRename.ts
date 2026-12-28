@@ -1,6 +1,6 @@
 import type { AnnotationClass } from './types'
 
-// The same limit as annotationSave in data/annotationSchema.ts.
+// The same limit as annotationSave in shared/src/annotationSchema.ts.
 export const MAX_CLASS_NAME = 100
 
 // Why a class can't take this name, or undefined when it can.

@@ -1,4 +1,4 @@
-import { annotationSave } from '../../data/annotationSchema'
+import { annotationSave } from '@scope/shared/annotationSchema'
 import type { AnnotationClass, BoxAnnotation } from './types'
 
 export interface AnnotationDraft {

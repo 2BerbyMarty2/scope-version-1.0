@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { agentLevel, type AgentLevel, type AgentSetup } from '../../client/src/data/agentSchema.ts'
+import { agentLevel, type AgentLevel, type AgentSetup } from '@scope/shared/agentSchema'
 import { loadConfig, type Config } from './config.ts'
 
 // Whether an agent app may use /api/agent/*, kept in agent.json beside the database with the key it

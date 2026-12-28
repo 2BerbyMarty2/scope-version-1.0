@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import type { DiagnosticsSectionName, DiagnosticsValues } from '../../device/diagnostics'
+import type { DiagnosticsSectionName, DiagnosticsValues } from '@scope/shared/diagnostics'
 import { Bar, Chips, Fact, Facts, Muted, gigabytes, milliseconds, shortVersion } from './parts'
 
 // What each section of the detailed report looks like once it has been read. One function per section; each gets
-// the section's checked value (see device/diagnostics.ts) and returns what to show inside its card.
+// the section's checked value (see shared/src/diagnostics.ts) and returns what to show inside its card.
 
 type Renderers = { [K in DiagnosticsSectionName]: (value: DiagnosticsValues[K]) => ReactNode }
 

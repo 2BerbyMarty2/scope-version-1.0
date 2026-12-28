@@ -1,4 +1,4 @@
-import type { PipelineStep } from '../components/preprocess/types.ts'
+import type { PipelineStep } from './preprocessSteps.ts'
 
 export type RecipeStep = Omit<PipelineStep, 'id'>
 

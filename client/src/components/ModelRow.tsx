@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import type { Model } from '../types'
+import type { Model } from '@scope/shared/types'
 import { ModelAction } from './ModelAction'
 import { ModelTypeBadge } from './ModelTypeBadge'
 import { SupportBadge } from './SupportBadge'

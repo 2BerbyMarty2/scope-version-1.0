@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDirectoryEditor } from '../hooks/useDirectoryEditor'
 import { useProjectsStore } from '../store/projects'
 import { btnPrimary, btnSecondary } from '../styles'
-import type { ProjectDirectory } from '../types'
+import type { ProjectDirectory } from '@scope/shared/types'
 import { DirectoryEditor } from './DirectoryEditor'
 import { Dialog } from './Dialog'
 

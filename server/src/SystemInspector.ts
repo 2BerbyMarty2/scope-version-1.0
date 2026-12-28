@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { defaultRunner, pythonCandidates } from './process.ts'
 import type { PythonCandidate, Runner } from './process.ts'
-import type { CpuInfo, DiskInfo, GpuInfo, GpuVendor, MemoryInfo, Probe, PythonInfo, SystemInfo, SystemPlan, TorchInfo } from './types.ts'
+import type { CpuInfo, DiskInfo, GpuInfo, GpuVendor, MemoryInfo, Probe, PythonInfo, SystemInfo, SystemPlan, TorchInfo } from '@scope/shared/systemInfo'
 
 // Reads what a browser can't see about the computer the server runs on: the processor model, the exact
 // memory, the graphics cards and their drivers, the free disk space, and the Python / PyTorch install.

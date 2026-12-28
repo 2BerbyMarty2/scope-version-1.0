@@ -1,5 +1,5 @@
-import { findOpDefinition, parseSteps, toPipeline } from '../../client/src/components/preprocess/types.ts'
-import { annotationSave } from '../../client/src/data/annotationSchema.ts'
+import { findOpDefinition, parseSteps, toPipeline } from '@scope/shared/preprocessSteps'
+import { annotationSave } from '@scope/shared/annotationSchema'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 

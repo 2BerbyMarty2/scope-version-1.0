@@ -92,7 +92,7 @@ Use subagents for the building. The main session plans, owns the shared files, c
 **Per task**
 
 1. If the code is unfamiliar, send one read-only `Explore` agent and ask for the files, functions and line numbers that matter.
-2. Settle the contract yourself: the request, the reply, the table and the Python command's input and output. Write the shared types in `client/src/data/` first.
+2. Settle the contract yourself: the request, the reply, the table and the Python command's input and output. Write the shared types in `shared/src/` first.
 3. Run up to three `general-purpose` agents at once, each with its own files:
 
    | Agent | Task 1 | Task 2 |
@@ -135,7 +135,7 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 
 ## Checks
 
-From the repo root (`corepack pnpm install` there covers `client/` and `server/`):
+From the repo root (`corepack pnpm install` there covers `client/`, `server/` and `shared/`):
 
 ```bash
 corepack pnpm build

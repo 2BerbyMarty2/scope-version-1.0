@@ -1,5 +1,5 @@
 import type { Node, Edge, Viewport } from '@xyflow/react'
-import type { DirectoryAccess, Model } from '../../types'
+import type { DirectoryAccess, Model } from '@scope/shared/types'
 
 // What a graph node stands for: a model or a directory assigned to the project.
 export type GraphNodeKind = 'model' | 'directory'

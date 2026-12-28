@@ -1,4 +1,4 @@
-import type { AgentSetup } from './agentSchema.ts'
+import type { AgentSetup } from '@scope/shared/agentSchema'
 
 // The two ways of telling an agent app about S.C.O.P.E.: a command for Claude Code and a block of
 // settings for Claude Desktop.

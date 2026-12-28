@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Run, RunDetail } from '../../data/trainingSchema'
+import type { Run, RunDetail } from '@scope/shared/trainingSchema'
 import { trainingApi } from './api'
 import { isActive } from './runs'
 

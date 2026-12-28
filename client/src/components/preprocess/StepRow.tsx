@@ -1,6 +1,6 @@
 import { ChevronDownIcon, CloseIcon } from '../icons'
 import { ParamControl } from './ParamControl'
-import { findOpDefinition, type ParamValue, type PipelineStep } from './types'
+import { findOpDefinition, type ParamValue, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 interface StepRowProps {
   step: PipelineStep

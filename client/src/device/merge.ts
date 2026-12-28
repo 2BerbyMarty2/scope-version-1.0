@@ -1,4 +1,4 @@
-import type { Diagnostics, DiagnosticsSectionName, DiagnosticsValues } from './diagnostics'
+import type { Diagnostics, DiagnosticsSectionName, DiagnosticsValues } from '@scope/shared/diagnostics'
 import type { BenchmarkResult, CpuInfo, DeviceInfo, GpuInfo, MemoryInfo, Probe, PythonInfo, ServerReading, SystemInfo } from './types'
 
 // The Device page knows about the computer from three places, and this file decides which one wins, field by field:

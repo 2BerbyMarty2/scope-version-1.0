@@ -74,7 +74,7 @@ Return only the fields each tool lists. Never return full paths, project descrip
 - [x] Add `server/src/AgentAccess.ts`: read and write `agent.json`, create the key, compare it in constant time, turn access off if the file is damaged.
 - [x] Add `GET` and `PUT /api/agent-access` for the Settings page, with the same own-page checks as other changes. Never return the key.
 - [x] Add `server/src/routes/agent.ts` with the read routes, and register it in [app.ts](../../server/src/app.ts). Share the existing training runs object instead of creating another.
-- [x] Define the reply shapes with Zod in `client/src/data/agentSchema.ts`. Build replies field by field, so a new database column is never sent by accident.
+- [x] Define the reply shapes with Zod in `shared/src/agentSchema.ts`. Build replies field by field, so a new database column is never sent by accident.
 - [x] Let only one image count run at a time, because each folder starts Python.
 - [x] Test: off by default, wrong or missing key, browser headers refused, foreign `Host` refused, no paths in any reply, an uncountable folder, an unknown project.
 

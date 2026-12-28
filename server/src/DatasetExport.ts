@@ -1,8 +1,8 @@
-import { findOpDefinition, toPipeline } from '../../client/src/components/preprocess/types.ts'
+import { findOpDefinition, toPipeline } from '@scope/shared/preprocessSteps'
 import {
   datasetCheckRequest, datasetExportRequest,
   type DatasetCheck, type DatasetExportRequest, type DatasetProblem, type DatasetProgress, type DatasetReply, type DatasetResult,
-} from '../../client/src/data/datasetSchema.ts'
+} from '@scope/shared/datasetSchema'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'

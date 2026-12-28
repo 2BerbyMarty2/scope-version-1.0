@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { defaultRunner, pythonCandidates } from './process.ts'
 import type { Runner } from './process.ts'
-import type { DiagnosticsPart, DiagnosticsPlan, DiagnosticsReport } from './types.ts'
+import type { DiagnosticsPart, DiagnosticsPlan, DiagnosticsReport } from '@scope/shared/systemInfo'
 
 // Runs the Python module computer_diagnostics (the repository's top-level folder of that name) and hands back
 // what it printed: a report on this computer (CPU load, disks, graphics, displays, installed packages and

@@ -1,8 +1,8 @@
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import type { SavedExport } from '../../client/src/data/datasetSchema.ts'
-import { manifestSchema } from '../../client/src/data/manifestSchema.ts'
+import type { SavedExport } from '@scope/shared/datasetSchema'
+import { manifestSchema } from '@scope/shared/manifestSchema'
 import { ImageRequestError } from './ProjectImages.ts'
 
 // Finds datasets this project exported, by their manifest.json, in a folder and its immediate

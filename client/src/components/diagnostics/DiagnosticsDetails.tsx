@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { isSectionName, type Diagnostics, type DiagnosticsSectionName } from '../../device/diagnostics'
+import { isSectionName, type Diagnostics, type DiagnosticsSectionName } from '@scope/shared/diagnostics'
 import type { DiagnosticsPlanSection, ServerReading } from '../../device/types'
 import { useDeviceStore } from '../../store/device'
 import { btnPrimary, btnSecondary } from '../../styles'
@@ -192,7 +192,7 @@ function Card({ section, sections, loading }: { section: DiagnosticsPlanSection;
 }
 
 // One section's value, drawn by that section's own function. The value was checked against the section's schema
-// when it was read (device/diagnostics.ts), so the function gets the shape it expects.
+// when it was read (shared/src/diagnostics.ts), so the function gets the shape it expects.
 function Body({ name, value }: { name: DiagnosticsSectionName; value: unknown }) {
   const render = RENDERERS[name] as (v: unknown) => ReactNode
   return <>{render(value)}</>

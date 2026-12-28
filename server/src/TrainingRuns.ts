@@ -9,12 +9,12 @@ import path from 'node:path'
 import {
   bestEpoch, publishRequest, trainingRequest, workerStatusSchema,
   type Run, type RunDetail, type RunRecord, type RunState, type WorkerStatus,
-} from '../../client/src/data/trainingSchema.ts'
+} from '@scope/shared/trainingSchema'
 import { findWeights, modelType } from './ModelInference.ts'
 import { pythonCandidates } from './process.ts'
 import { ImageRequestError } from './ProjectImages.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
-import type { SavedExport } from '../../client/src/data/datasetSchema.ts'
+import type { SavedExport } from '@scope/shared/datasetSchema'
 
 // Starts and follows training runs. Each run is a folder in `runsDir` that the Python worker
 // (`python -m vision.train_worker <folder>`) reports into, so a run goes on when the server stops.

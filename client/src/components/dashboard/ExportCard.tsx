@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import type { SavedExport } from '../../data/datasetSchema'
+import type { SavedExport } from '@scope/shared/datasetSchema'
 import { projectRequest } from '../../store/projects'
 import { count, SPLITS } from '../export/labels'
 import { when } from '../history/format'

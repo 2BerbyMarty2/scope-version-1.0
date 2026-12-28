@@ -4,7 +4,7 @@
 
 Prints one JSON line. WEIGHTS_PATH is an absolute .pt path that the server has already checked (loading a .pt
 file can run code, so never pass an untrusted one). The image and the weights are only read, and nothing is
-downloaded. The reply's shape is `predictionSchema` in client/src/data/predictionSchema.ts.
+downloaded. The reply's shape is `predictionSchema` in shared/src/predictionSchema.ts.
 """
 
 import base64

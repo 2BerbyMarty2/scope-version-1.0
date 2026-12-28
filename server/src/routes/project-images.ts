@@ -11,8 +11,8 @@ import { datasetExport } from '../DatasetExport.ts'
 import { imagePreview } from '../ImagePreview.ts'
 import { modelInference } from '../ModelInference.ts'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
-import { findExportsRequest } from '../../../client/src/data/datasetSchema.ts'
-import type { ImageSource } from '../../../client/src/data/annotationSchema.ts'
+import { findExportsRequest } from '@scope/shared/datasetSchema'
+import type { ImageSource } from '@scope/shared/annotationSchema'
 import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 export function projectImageRoutes(projectRoot: string, databasePath: string): Routes {

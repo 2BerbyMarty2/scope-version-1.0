@@ -1,9 +1,9 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import type { Recipe, RecipeStep } from '../../data/recipe'
+import type { Recipe, RecipeStep } from '@scope/shared/recipe'
 import { projectRequest } from '../../store/projects'
 import { btnDanger, btnPrimary, btnSecondary, inputField } from '../../styles'
 import { Dialog } from '../Dialog'
-import { parseSteps, type PipelineStep } from './types'
+import { parseSteps, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 interface RecipeBarProps {
   projectId: string

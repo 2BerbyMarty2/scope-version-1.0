@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import type { Project } from '../types'
+import type { Project } from '@scope/shared/types'
 import {
   AnnotationIcon,
   ArrowLeftIcon,

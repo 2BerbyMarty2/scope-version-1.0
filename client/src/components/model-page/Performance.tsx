@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { models } from '../../data/models'
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 
 // These pairs measure the same thing (COCO average precision over IoU .5:.95),
 // so they are compared together even though the two sources name them differently.

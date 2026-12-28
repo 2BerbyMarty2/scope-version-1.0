@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useProjectsStore } from '../../store/projects'
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 import { btnSecondary } from '../../styles'
 import { PlusIcon } from '../icons'
 import { AssignToProjectsDialog } from './AssignToProjectsDialog'

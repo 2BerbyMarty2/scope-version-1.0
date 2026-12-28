@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { catalogIds, models } from '../data/models'
-import { importRequest, type ChosenFile } from '../data/modelFilesSchema'
+import { importRequest, type ChosenFile } from '@scope/shared/modelFilesSchema'
 import { formatBytes, modelRequest } from '../store/downloads'
 import { btnPrimary, btnSecondary, inputField } from '../styles'
 import { Dialog } from './Dialog'

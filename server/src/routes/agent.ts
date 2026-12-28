@@ -5,11 +5,11 @@ import path from 'node:path'
 import {
   agentAccessSetting, type AgentDatasetList, type AgentModelList, type AgentProject, type AgentProjectList,
   type AgentRun, type AgentRunList,
-} from '../../../client/src/data/agentSchema.ts'
-import { hasWeights } from '../../../client/src/data/modelFilesSchema.ts'
-import { directoryName } from '../../../client/src/data/directories.ts'
-import { bestEpoch, epochMetricsSchema, type EpochMetrics, type Run } from '../../../client/src/data/trainingSchema.ts'
-import type { Project } from '../../../client/src/types.ts'
+} from '@scope/shared/agentSchema'
+import { hasWeights } from '@scope/shared/modelFilesSchema'
+import { directoryName } from '@scope/shared/directories'
+import { bestEpoch, epochMetricsSchema, type EpochMetrics, type Run } from '@scope/shared/trainingSchema'
+import type { Project } from '@scope/shared/types'
 import { agentAccess, setupFor } from '../AgentAccess.ts'
 import type { Config } from '../config.ts'
 import { readJsonFile } from '../ModelFiles.ts'

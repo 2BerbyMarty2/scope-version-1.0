@@ -1,5 +1,5 @@
 import { models } from '../../data/models'
-import type { Model } from '../../types'
+import type { Model } from '@scope/shared/types'
 import { ModelRow } from '../ModelRow'
 import { Panel } from './Panel'
 

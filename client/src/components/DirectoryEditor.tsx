@@ -1,8 +1,8 @@
 import { useId } from 'react'
-import { directoryName } from '../data/directories'
+import { directoryName } from '@scope/shared/directories'
 import type { DirectoryEditorState } from '../hooks/useDirectoryEditor'
 import { btnSecondary, inputField } from '../styles'
-import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '../types'
+import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '@scope/shared/types'
 import { AccessMenu } from './AccessMenu'
 import { CloseIcon, FolderIcon, PlusIcon } from './icons'
 

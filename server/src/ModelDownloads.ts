@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { chmodSync, createReadStream, existsSync, linkSync, renameSync } from 'node:fs'
 import { open, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { downloadRequest, downloadSource, type Download, type DownloadSource } from '../../client/src/data/modelFilesSchema.ts'
+import { downloadRequest, downloadSource, type Download, type DownloadSource } from '@scope/shared/modelFilesSchema'
 import {
   catalogEntry, checkId, freeBytes, hasWeights, modelFolder, removeLeftovers, SPARE_BYTES, workFolder, type FreeBytes,
 } from './ModelFiles.ts'

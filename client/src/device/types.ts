@@ -143,10 +143,10 @@ export type {
   SystemInfo,
   SystemPlan,
   TorchInfo,
-} from '../../../server/src/types'
+} from '@scope/shared/systemInfo'
 
-// What the computer_diagnostics Python module reports, through the server (see device/diagnostics.ts).
-export type { DiagnosticSection, DiagnosticsPart, DiagnosticsPlan, DiagnosticsPlanSection, DiagnosticsReport } from '../../../server/src/types'
+// What the computer_diagnostics Python module reports, through the server (see shared/src/diagnostics.ts).
+export type { DiagnosticSection, DiagnosticsPart, DiagnosticsPlan, DiagnosticsPlanSection, DiagnosticsReport } from '@scope/shared/systemInfo'
 
 // One call to the server: it answered, or it can't be reached (no server behind this page, or the network
 // call failed), or it answered with an error.

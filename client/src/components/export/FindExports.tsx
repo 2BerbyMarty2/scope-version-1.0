@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { directoryName } from '../../data/directories'
+import { directoryName } from '@scope/shared/directories'
 import { btnSecondary, inputField } from '../../styles'
-import type { Project } from '../../types'
+import type { Project } from '@scope/shared/types'
 import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
 import { count } from './labels'
 

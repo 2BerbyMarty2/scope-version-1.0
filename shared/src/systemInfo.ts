@@ -93,7 +93,7 @@ export interface SystemPlan {
 //
 // What `python -m computer_diagnostics` prints, read by DiagnosticsRunner.ts. The field names are the ones the
 // Python module writes (snake_case), passed through untouched. The details of each section's value are described
-// (and checked) on the client, in client/src/device/diagnostics.ts, since only the Device page shows them.
+// in diagnostics.ts and checked on the client, since only the Device page shows them.
 // See computer_diagnostics/README.md for the whole contract.
 
 // One section of the report, and how it went: it was read (`ok`), it can't be read here (`missing`), it failed

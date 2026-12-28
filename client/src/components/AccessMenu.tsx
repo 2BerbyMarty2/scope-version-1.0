@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '../types'
+import { DIRECTORY_ACCESS_HINTS, DIRECTORY_ACCESS_LABELS, type DirectoryAccess } from '@scope/shared/types'
 import { CheckIcon, ChevronDownIcon } from './icons'
 
 const OPTIONS = Object.keys(DIRECTORY_ACCESS_LABELS) as DirectoryAccess[]

@@ -1,4 +1,4 @@
-import type { ModelSupport, SupportStatus } from '../types'
+import type { ModelSupport, SupportStatus } from '@scope/shared/types'
 
 export const SUPPORT_STYLES: Record<SupportStatus, { label: string; dot: string }> = {
   supported: { label: 'Supported', dot: 'bg-accent-soft' },

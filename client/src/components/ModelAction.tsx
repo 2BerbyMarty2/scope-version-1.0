@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { Model } from '../types'
+import type { Model } from '@scope/shared/types'
 import { formatBytes, isActive, percent, useDownloadsStore, useTransfer } from '../store/downloads'
 import { btnPrimary, btnSecondary } from '../styles'
 import { Dialog } from './Dialog'

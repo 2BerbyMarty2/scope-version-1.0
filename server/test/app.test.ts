@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createStep, OP_DEFINITIONS } from '../../client/src/components/preprocess/types.ts'
+import { createStep, OP_DEFINITIONS } from '@scope/shared/preprocessSteps'
 import { startServer } from '../src/app.ts'
 import { loadConfig } from '../src/config.ts'
 

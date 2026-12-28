@@ -1,5 +1,5 @@
-import { modelInfoSchema, type Model, type ModelInfo, type ModelState, type ModelSupport } from '../types'
-import { hasWeights } from './modelFilesSchema'
+import { modelInfoSchema, type Model, type ModelInfo, type ModelState, type ModelSupport } from '@scope/shared/types'
+import { hasWeights } from '@scope/shared/modelFilesSchema'
 import { folders } from './modelFolders'
 
 // Where the models come from:

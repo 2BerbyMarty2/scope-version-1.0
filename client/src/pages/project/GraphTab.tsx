@@ -37,7 +37,7 @@ import {
   type GraphNodeKind,
   type ResolvedGraphNode,
 } from '../../components/graph/types'
-import { directoryName } from '../../data/directories'
+import { directoryName } from '@scope/shared/directories'
 import { models } from '../../data/models'
 import { btnSecondary } from '../../styles'
 import { useProject } from './useProject'

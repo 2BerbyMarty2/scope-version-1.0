@@ -37,7 +37,7 @@ class Directory:
 
 # A full path: starts at the root ("/"), the home folder ("~"), a Windows drive
 # ("C:\") or a network share ("\\server\..."). The same shape
-# client/src/data/directories.ts's isFullPath checks, reimplemented here so this
+# shared/src/directories.ts's isFullPath checks, reimplemented here so this
 # package stays independent of client/.
 _FULL_PATH = re.compile(r"^(~([\\/]|$)|/|[A-Za-z]:[\\/]|\\\\)")
 

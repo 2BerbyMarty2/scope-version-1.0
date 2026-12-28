@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { models } from '../data/models'
-import { MODEL_TYPE_LABELS, type Model } from '../types'
+import { MODEL_TYPE_LABELS, type Model } from '@scope/shared/types'
 import { inputField } from '../styles'
 import { ModelTypeBadge } from './ModelTypeBadge'
 import { SupportBadge } from './SupportBadge'

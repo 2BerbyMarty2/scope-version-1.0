@@ -1,4 +1,4 @@
-import type { DatasetSplit } from '../../data/datasetSchema'
+import type { DatasetSplit } from '@scope/shared/datasetSchema'
 
 export const SPLITS: { id: DatasetSplit; label: string }[] = [
   { id: 'train', label: 'Training' },

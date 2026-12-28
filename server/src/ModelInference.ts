@@ -1,6 +1,6 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { predictionRequest, predictionSchema, type Prediction } from '../../client/src/data/predictionSchema.ts'
+import { predictionRequest, predictionSchema, type Prediction } from '@scope/shared/predictionSchema'
 import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 

@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { DiagnosticsRunner } from '../src/DiagnosticsRunner.ts'
-import type { DiagnosticsReport } from '../src/types.ts'
-import { SECTION_SCHEMAS, parseDiagnostics, parseDiagnosticsPlan } from '../../client/src/device/diagnostics.ts'
+import type { DiagnosticsReport } from '@scope/shared/systemInfo'
+import { SECTION_SCHEMAS, parseDiagnostics, parseDiagnosticsPlan } from '@scope/shared/diagnostics'
 
-// The Python module (computer_diagnostics) and the page's schemas (client/src/device/diagnostics.ts) describe the same
+// The Python module (computer_diagnostics) and the page's schemas (shared/src/diagnostics.ts) describe the same
 // report from two sides. These tests keep them from drifting apart: the first group runs the real module and checks that
 // the page understands every section it prints; the second checks how the page copes with a report that is wrong.
 //

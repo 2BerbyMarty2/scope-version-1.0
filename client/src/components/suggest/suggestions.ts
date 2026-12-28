@@ -1,5 +1,5 @@
 // The rules for suggested boxes, without React so they can be tested on their own.
-import type { PredictedBox, Prediction } from '../../data/predictionSchema'
+import type { PredictedBox, Prediction } from '@scope/shared/predictionSchema'
 import type { AnnotationClass, BoxAnnotation } from '../annotate/types'
 
 export const DEFAULT_THRESHOLD = 0.25
