@@ -120,6 +120,8 @@ Use the [demo data](../DEVELOPMENT.md#demo-data) or a temporary root and databas
 6. Search every reply for the home folder path. There should be no matches.
 7. Repeat steps 2 and 3 in Claude Desktop.
 
+On 2026-12-29 steps 1 to 6 passed with headless Claude Code on demo data ([notes](../memory/sessions/2026-12-29.md)). Step 7 (Claude Desktop) has not been run.
+
 Then run the server tests and `corepack pnpm build`, and update [Features](../FEATURES.md), [Architecture](../ARCHITECTURE.md), [Decisions](../DECISIONS.md), [Known issues](../KNOWN_ISSUES.md), `CLAUDE.md` and the [handoff](../memory/MEMORY.md).
 
 ## Risks and unknowns

@@ -77,7 +77,7 @@ Done: see [components/annotate](client/src/components/annotate).
 - [x] 09.3: the Agent access section in Settings and the Connect an agent topic.
 - [x] 09.4: start, cancel and publish tools at the Look and train level.
 
-Built on 2026-12-28 (`539a628`). Decided: stdio, always through the running server, own key and routes, off by default. Ruled out: opening SQLite from the MCP program, faking the page's `Origin`, a "confirm" argument, and relying on MCP elicitation. Settings and the Guide topic (09.3) are built too: access is turned on in Settings, which shows the setup text. No table changes; `startedBy` is in the run's JSON record. Not tried from Claude Code or Claude Desktop, only with the SDK's client. Log redaction is best effort: ordinary replies hold no paths, but the log tail is a training library's free text.
+Built on 2026-12-28 (`539a628`). Decided: stdio, always through the running server, own key and routes, off by default. Ruled out: opening SQLite from the MCP program, faking the page's `Origin`, a "confirm" argument, and relying on MCP elicitation. Settings and the Guide topic (09.3) are built too: access is turned on in Settings, which shows the setup text. No table changes; `startedBy` is in the run's JSON record. Tried from headless Claude Code on 2026-12-29 (plan 16.2 below), not from Claude Desktop. Log redaction is best effort: ordinary replies hold no paths, but the log tail is a training library's free text.
 
 Test on demo data ([DEVELOPMENT.md](docs/DEVELOPMENT.md#demo-data)): `createDemo(folder)` in [demo-data.ts](server/scripts/demo-data.ts) makes a separate root anywhere.
 
@@ -132,6 +132,7 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 - The real folder picker with the export form, and the real "Show in folder" button. Browser checks used stand-ins.
 - Export on the user's own images, or on sets much larger than 199 images.
 - Anything on Windows or Linux.
+- Agent access from Claude Desktop, or from an interactive Claude Code session added with `claude mcp add`.
 
 ## Checks
 
@@ -180,8 +181,13 @@ Write real paths in place of `$R` and `$T` in both files.
 - Left open: the large export item (only the real folder picker and "Show in folder" are unchecked; needs a person or computer control) and the edge cases (CUDA, out of memory, sleep).
 - The stand-in Python in [Testing in the browser](#testing-in-the-browser) must also answer `pick` and `destination`, not only `choose`, or a real dialog opens.
 
-## Plan 16.4, repo hygiene (2026-12-29, not committed)
+## Plan 16.4, repo hygiene (2026-12-29)
 
 - Done: Vitest in `client/test/`, `corepack pnpm lint` (Biome, lint only), the weights rule in `.gitignore` and both decisions. Lazy loading was measured and dropped. Numbers are in [the session notes](docs/memory/sessions/2026-12-29.md).
 - Checks then: 211 server tests, 31 client tests, 151 `vision`, 84 `file_manager`, 10 `dataset_export`, 141 `computer_diagnostics`.
 - Open in plan 16: 16.1 (real folder picker, "Show in folder", edge cases), 16.2 and 16.3.
+
+## Plan 16.2, agent access from Claude Code (2026-12-29, not committed)
+
+- Acceptance steps 1 to 6 of [plan 09](docs/plans/09-agent-access.md) passed with headless Claude Code on demo data; details in [the session notes](docs/memory/sessions/2026-12-29.md).
+- Left open: Claude Desktop, `claude mcp add` with an interactive session. The `cancel_training` description found wrong in this run is fixed.

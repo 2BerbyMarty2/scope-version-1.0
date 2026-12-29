@@ -32,7 +32,6 @@
 - Just after the computer wakes, a running run can show as interrupted. Switch away from the page and back to read it again.
 - Preprocessing results larger than 1600 pixels on a side are shown reduced. The size in the panel is the real one. The practice sample still uses an approximation.
 - Rotating by anything but a quarter turn makes boxes looser, because a box stays upright and grows around the turned object.
-- A dataset export runs only while its page stays open. Leaving the page cancels it and removes the unfinished folder.
 - The list of exports shows only datasets exported since the list was added. A dataset folder that was moved shows as not found and cannot be linked again.
 - Transparency is dropped before preprocessing, so transparent areas can show their hidden color.
 - Device compatibility figures are estimates. An unavailable hardware reading leaves uncertainty about the result.

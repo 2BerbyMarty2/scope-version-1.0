@@ -44,6 +44,8 @@ Plan 16.1 was run on 2026-12-29 with public leaf photos: annotation recovery, tr
 
 Plan 16.4 was done on 2026-12-29: client tests, `corepack pnpm lint` and the rule that keeps new weights out of git.
 
+Plan 16.2 was run for Claude Code on 2026-12-29 (headless): acceptance steps 1 to 6 passed. Claude Desktop and interactive use are still unverified.
+
 ## Keeping this handoff useful
 
 Update the review date and replace stale details when work changes hands.

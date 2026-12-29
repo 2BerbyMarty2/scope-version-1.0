@@ -22,12 +22,13 @@ Drafted 2026-12-28. Tracks the unverified acceptance checks listed in [HANDOFF.m
 Run against `corepack pnpm demo` (never the real database):
 
 - [ ] Connect **Claude Code** via `claude mcp add scope -- node /full/path/to/scope/server/src/mcp/index.ts` and walk through all 7 acceptance steps in [09-agent-access.md](09-agent-access.md):
-  - Access Off refuses every tool with setup guidance.
-  - Look only matches Overview dashboard counts and refuses `start_training`.
-  - Look and train starts a 1-epoch run that appears live in the open Training tab without reloading.
-  - Closing Claude Code mid-run leaves the training worker running and recoverable.
-  - Cancel one run and publish another; confirm the new-model banner appears.
-  - Inspect every tool reply and log tail for leaked home/repo paths.
+  - [x] Access Off refuses every tool with setup guidance.
+  - [x] Look only matches Overview dashboard counts and refuses `start_training`.
+  - [x] Look and train starts a 1-epoch run that appears live in the open Training tab without reloading.
+  - [x] Closing Claude Code mid-run leaves the training worker running and recoverable.
+  - [x] Cancel one run and publish another; confirm the new-model banner appears.
+  - [x] Inspect every tool reply and log tail for leaked home/repo paths.
+  - 2026-12-29: the six checks above passed with headless Claude Code (`claude -p`, `--mcp-config` with the same command and variables as Settings shows). The banner was checked on the built app, because the dev server reloads the page instead. Still open: connecting with `claude mcp add` and an interactive session with its permission prompts. See [the notes](../memory/sessions/2026-12-29.md).
 - [ ] Repeat the Look only and Look and train checks in **Claude Desktop**.
 - [ ] Record results and any client-specific quirks in `docs/memory/sessions/`.
 

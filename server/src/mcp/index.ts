@@ -147,7 +147,7 @@ serveStdio(() => {
   const runId = id.describe('A run id from list_training_runs.')
 
   server.registerTool('cancel_training', {
-    description: 'Asks a training run to stop. It can\'t be resumed, so confirm with the person first. A run that is already stopping is left alone.',
+    description: 'Asks a training run to stop. Only the person can resume it, from the Training tab, and only if it finished an epoch, so confirm with them first. A run that is already stopping is left alone.',
     inputSchema: z.object({ projectId, runId }),
     outputSchema: agentCancelledRun, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, ({ projectId, runId }) => reply(`runs/${encodeURIComponent(runId)}/cancel`, { project: projectId }, {}))
