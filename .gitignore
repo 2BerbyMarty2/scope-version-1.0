@@ -169,3 +169,6 @@ computer_diagnostics.json
 # the app is tracked: a model.json without its weights would show up broken in a fresh clone.
 /models/*
 !/models/leaf-detection-v1/
+
+# Which workspace this installation uses
+/.scope-workspace.json

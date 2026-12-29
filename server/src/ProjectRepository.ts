@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
@@ -61,14 +61,28 @@ function readBundle(input: unknown): ProjectBundle {
   throw new ProjectError(400, `This is not a valid project file${where ? ` (check "${where}")` : ''}.`)
 }
 
-const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 
 export class ProjectRepository {
   private db: DatabaseSync
 
-  constructor(file: string) {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  // With create: false a missing or empty database is an error, never filled with a new one.
+  // workspaceId is given to a database that has none yet.
+  constructor(file: string, options: { create?: boolean; workspaceId?: string } = {}) {
+    const create = options.create ?? true
+    const gone = () => new ProjectError(503, 'The project database is missing. Open the app to choose what to do.')
+    if (!create && !statSync(file, { throwIfNoEntry: false })?.size) throw gone()
+    if (create) mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
     this.db = new DatabaseSync(file)
+    try {
+      this.migrate(file, create, options.workspaceId, gone)
+    } catch (error) {
+      this.db.close()
+      throw error
+    }
+  }
+
+  private migrate(file: string, create: boolean, workspaceId: string | undefined, gone: () => Error) {
     this.db.exec('PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON')
     const previousVersion = Number(this.db.prepare('PRAGMA user_version').get()?.user_version)
     if (previousVersion > 0 && previousVersion < SCHEMA_VERSION) {
@@ -78,6 +92,7 @@ export class ProjectRepository {
       const version = Number(this.db.prepare('PRAGMA user_version').get()?.user_version)
       if (version > SCHEMA_VERSION) throw new ProjectError(503, 'This database requires a different version of S.C.O.P.E.')
       if (version === 0) {
+        if (!create) throw gone()
         this.db.exec('CREATE TABLE projects (id TEXT PRIMARY KEY, name_key TEXT UNIQUE NOT NULL, record TEXT NOT NULL)')
         for (const sample of seedProjects) this.write(validate(sample))
       }
@@ -141,12 +156,25 @@ export class ProjectRepository {
           revision INTEGER NOT NULL, content TEXT NOT NULL
         )`)
       }
+      if (version < 9) {
+        // Tells this database apart from another workspace's. It travels with backups.
+        this.db.exec(`CREATE TABLE workspace (
+          singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+          id TEXT NOT NULL, created_at TEXT NOT NULL
+        )`)
+        this.db.prepare('INSERT INTO workspace (singleton, id, created_at) VALUES (1, ?, ?)')
+          .run(workspaceId ?? randomUUID(), new Date().toISOString())
+      }
       if (version < SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
     })
   }
 
   close() {
     this.db.close()
+  }
+
+  workspaceId(): string {
+    return String(this.db.prepare('SELECT id FROM workspace').get()?.id)
   }
 
   list(): Project[] {

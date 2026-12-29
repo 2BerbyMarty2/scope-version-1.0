@@ -255,6 +255,7 @@ test('the built app is served, and its pages fall back to it', async () => {
     assert.match(reply.text, /the app/)
   }
   assert.equal((await call('/assets/app.js')).text, 'console.log(1)')
+  assert.match((await call('/')).text, /the app/)
   assert.equal((await call('/assets/gone.js', { headers: { accept: 'text/html' } })).status, 404)
   assert.equal((await call('/nothing.png', { headers: { accept: 'image/png' } })).status, 404)
 })

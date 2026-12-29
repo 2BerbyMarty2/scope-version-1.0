@@ -20,7 +20,7 @@ export function modelRoutes(projectRoot: string, databasePath: string): Routes {
   let repository: ProjectRepository | undefined
   const downloads = modelDownloads(projectRoot, { removing: (id) => files.isRemoving(id) })
   const files = modelFiles(resolve(projectRoot), join(dirname(databasePath), 'runs'),
-    () => repository ??= new ProjectRepository(databasePath),
+    () => repository ??= new ProjectRepository(databasePath, { create: false }),
     { downloading: downloads.busy, forgetDownload: downloads.forget })
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {

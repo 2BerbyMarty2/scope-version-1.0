@@ -35,7 +35,7 @@ export function backupRoutes(
       if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
         throw new ImageRequestError(404, 'The chosen folder is not available.')
       }
-      repository ??= new ProjectRepository(databasePath)
+      repository ??= new ProjectRepository(databasePath, { create: false })
       const file = path.join(folder, backupName(now()))
       try {
         // Claims the name, so nothing is ever overwritten. SQLite accepts an empty file.

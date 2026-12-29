@@ -14,7 +14,7 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Route
 } {
   let repository: ProjectRepository | undefined
   const runsDir = join(dirname(databasePath), 'runs')
-  const runs = trainingRuns(projectRoot, runsDir, () => repository ??= new ProjectRepository(databasePath))
+  const runs = trainingRuns(projectRoot, runsDir, () => repository ??= new ProjectRepository(databasePath, { create: false }))
 
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to train models.')

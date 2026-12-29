@@ -22,7 +22,8 @@ async function ask(path: string, query: Record<string, string | undefined> = {},
   const url = new URL(`http://127.0.0.1:${config.port}/api/agent/${path}`)
   for (const [name, value] of Object.entries(query)) if (value) url.searchParams.set(name, value)
   // Read each time: access may have been turned on or off since this program started.
-  const key = readAgentFile(config.database)?.key
+  // Loaded each time too, so a workspace chosen after this program started is found.
+  const key = readAgentFile(loadConfig().database)?.key
   let response: Response
   try {
     response = await fetch(url, {

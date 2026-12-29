@@ -6,7 +6,11 @@ The request, reply and saved-file shapes both sides use live in `shared/src/`, t
 
 ## Agent access
 
-An agent app starts [the MCP program](../server/src/mcp/index.ts) over stdio. It calls the running server's `/api/agent/*` routes (read-only unless the level is `train`, which also allows starting, cancelling and publishing training) with a key, and the server decides whether access is on and what is sent. Access is set in the app under Settings, and kept by the server, not the browser. See [server/README.md](../server/README.md#agent-access).
+An agent app starts [the MCP program](../server/src/mcp/index.ts) over stdio. It uses a key to call the running server’s `/api/agent/*` routes. The server stores the access level selected in Settings. Look only allows read requests. Look and train also allows starting, cancelling and publishing training runs and proposing dataset exports for review in Overview. See [server setup](../server/README.md#agent-access).
+
+## Workspace
+
+[Workspace.ts](../server/src/Workspace.ts) decides at startup, once the port is held, whether the database is there and belongs to this installation. [WorkspaceHost.ts](../server/src/WorkspaceHost.ts) holds the routes that need it and checks before each request that the file is still the one it opened. Without a workspace they answer 503, and [routes/workspace.ts](../server/src/routes/workspace.ts) offers Locate, Restore and Create through the system pickers.
 
 ## Data paths
 
@@ -16,6 +20,8 @@ React routes
   ├─ Annotation → component draft → local API → SQLite
   │                                          └─ ProjectImages → file_manager → image folders
   ├─ Preprocess → steps in component state (saved as recipes in SQLite) → local API → ImagePreview → vision
+  ├─ Overview and Preprocess → ExportJobs → dataset_export or vision.project_batch
+  ├─ Training and History → TrainingRuns → vision.train_worker → run folders
   ├─ Graph → component draft → local API → SQLite
   ├─ Models ← catalog JSON + local API model folder scan
   └─ Device ← browser readings + local HTTP requests
@@ -31,25 +37,37 @@ The [project repository](../server/src/ProjectRepository.ts) seeds two sample pr
 
 The [settings store](../client/src/store/settings.ts) saves app preferences separately under `scope-settings` and listens for changes from other tabs. Restoring defaults only resets this store.
 
-Directory records hold an ID, path and access mode. The Annotation editor uses the [local image routes](../server/src/routes/project-images.ts) to confirm a readable directory in the native picker. Those routes hold a temporary grant and call the [Python file manager](../file_manager/README.md) for lists, thumbnails and image bytes. Annotation saves use the confirmed folder, project and image identity to store boxes in SQLite. The server compares the image fingerprint and project annotation revision before committing a save. The Preprocess panel sends its steps to the [preview module](../server/src/ImagePreview.ts), which checks them against the panel’s own definitions and runs the [vision package](../vision/README.md) on the open image. Nothing is written to disk. A newer edit cancels the run before it.
+Directory records hold an ID, path and access mode. The Annotation editor uses the [local image routes](../server/src/routes/project-images.ts) to confirm a readable directory in the native picker. The server remembers confirmed folders in SQLite and issues temporary grants for reading. Saving output requires a separate destination selected in the picker. The routes call the [Python file manager](../file_manager/README.md) for lists, thumbnails and image bytes. Annotation saves use the confirmed folder, project and image identity to store boxes in SQLite. The server compares the image fingerprint and project annotation revision before committing a save. The Preprocess panel sends its steps to the [preview module](../server/src/ImagePreview.ts), which checks them against the panel’s own definitions and runs the [vision package](../vision/README.md) on the open image. Nothing is written to disk. A newer edit cancels the run before it.
 
 | Request | Result |
 | --- | --- |
 | `GET`, `POST /api/projects` | List or create projects |
-| `PATCH`, `DELETE /api/projects/<id>` | Change or delete a project. Deleting also removes its annotations, recipes and list of exports, but not exported files |
+| `PATCH`, `DELETE /api/projects/<id>` | Change or delete a project. Deletion is blocked during training. It removes project records and attempts to trash run folders. Exported files remain |
 | `GET /api/projects/<id>/exports` | List the project's exported datasets and whether each folder is still there |
 | `DELETE /api/projects/<id>/exports/<export>` | Forget an export. Its files stay |
 | `POST /api/project-images/reveal-export` | Show a recorded export in Finder or Explorer |
 | `GET`, `POST /api/projects/<id>/recipes` | List or create preprocessing recipes |
 | `PATCH`, `DELETE /api/projects/<id>/recipes/<recipe>` | Rename a recipe, save new steps as its next version, or delete it |
 | `POST /api/projects/import` | Import records from earlier browser storage |
+| `GET /api/projects/<id>/bundle`, `POST /api/projects/import-bundle` | Export or import a project file |
+| `POST /api/system/backup-db` | Save a SQLite snapshot to a chosen folder |
+| `POST /api/project-images/pick-directory` | Pick a folder to assign |
+| `POST /api/project-images/choose-destination` | Pick a destination and obtain a save grant |
+| `POST /api/project-images/restore` | Reopen a remembered folder for reading |
+| `DELETE /api/project-images/remembered` | Forget a folder and revoke its read grants |
 | `POST /api/project-images/choose` | Confirm a folder in the native picker and create a grant |
 | `DELETE /api/project-images/grant` | Release a grant |
 | `GET /api/project-images/list`, `thumbnail` or `image` | Read from the granted folder |
 | `POST /api/project-images/preview` | Run preprocessing steps on one image and return the picture and its moved boxes |
 | `POST /api/project-images/dataset-check` | Count the images and classes ready to export, and list problems |
-| `POST /api/project-images/dataset-export` | Write a dataset. Replies with one JSON object per line: progress, then the result |
+| `POST /api/exports/jobs` | Start a dataset export and return a job with HTTP 202 |
+| `POST /api/exports/folder-runs` | Start a folder preprocessing job |
+| `GET /api/exports/jobs?project=<id>`, `GET /api/exports/jobs/<id>` | List jobs or read progress for one job |
+| `POST /api/exports/jobs/<id>/cancel` | Cancel a job |
+| `POST /api/project-images/find-exports` | Add existing datasets from a confirmed folder |
 | `GET`, `PUT /api/project-images/annotations` | Load or save one image's classes and boxes |
+
+[ExportJobs](../server/src/ExportJobs.ts) keeps one active job at a time in memory. Jobs survive page navigation. Restarting the server clears job status. Completed dataset records persist in SQLite.
 
 Annotations are keyed by project, directory ID, directory path and filename. Labels whose directory is no longer assigned under that ID and path are detached, not deleted. Listing a folder recognizes the same files on disk and moves detached labels to them, including labels for images renamed within the folder. Opening an image without labels copies detached ones when the content is identical, which covers folders copied or moved to another disk.
 

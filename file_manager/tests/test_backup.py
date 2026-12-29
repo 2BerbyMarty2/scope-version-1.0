@@ -22,6 +22,12 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(run("pick"), {"status": "ok", "value": value})
                 picker.assert_called_once()
 
+    def test_the_workspace_pickers_open_their_own_dialogs(self):
+        for operation, method in (("pick-workspace", "pick_folder"), ("pick-place", "pick_folder"), ("pick-backup", "pick_file")):
+            with mock.patch.object(backup.files, method, return_value=status.ok("/chosen")) as picker:
+                self.assertEqual(run(operation), {"status": "ok", "value": "/chosen"})
+                picker.assert_called_once()
+
     def test_other_operations_open_nothing(self):
         with mock.patch.object(backup.files, "pick_folder") as picker:
             self.assertEqual(run("write", "/somewhere")["status"], "error")

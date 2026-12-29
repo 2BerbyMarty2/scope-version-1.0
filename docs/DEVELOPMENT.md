@@ -11,7 +11,7 @@ corepack pnpm dev
 
 Keep the server local. Use the URL printed by Vite, normally http://localhost:5173/. A different port has separate app preferences, device results and annotation drafts. Projects and saved annotations are shared because they live in the database.
 
-In a second terminal, run these checks from the root.
+Run these checks from the root. Stop `dev` before running `start` because both use port 5174. Restart `dev` or `demo` after editing server code.
 
 ```sh
 corepack pnpm typecheck
@@ -21,19 +21,21 @@ corepack pnpm lint
 corepack pnpm start   # after a build: http://localhost:5174/
 ```
 
-The build runs TypeScript checks before writing `dist/`. `pnpm start` serves that build and the API.
+The build runs TypeScript checks before writing `client/dist/`. `pnpm start` serves that build and the API.
 
 ## Project database
 
 Node 24 provides SQLite for the server. Project records,
-annotations, preprocessing recipes and the list of exports are stored in the ignored `data/.scope/projects.sqlite` file. Set `SCOPE_PROJECT_DB` to an
+annotations, folder permissions, graphs, recipes, training requests and export records are stored in the ignored `data/.scope/projects.sqlite` file. Set `SCOPE_PROJECT_DB` to an
 absolute path to use a separate database, such as for a disposable browser test.
-Stop the app before copying the database for a backup. The Projects page can import
+Use **Settings → Back up database** to save a SQLite snapshot. Back up images, datasets, run folders and model files separately. For a single project, use **Export project** in project Settings and **Import project file** on Projects. The Projects page can import
 earlier browser records without removing the originals.
+
+The database, `runs/` and `agent.json` form a workspace. Its location is saved in `.scope-workspace.json` in the root (ignored by git). `SCOPE_PROJECT_DB` overrides it and never reads or writes that file; a database not named `projects.sqlite` gets `<name>.workspace/` beside it.
 
 ## Demo data
 
-To try training and other features without your own pictures, run this from the root. It needs the `.venv` with the training packages.
+To try training and other features without your own pictures, run this from the root. See [Python setup](#python-modules) below. The demo copies local models when created. If YOLO11n is missing, download it from Models in the demo before training.
 
 ```sh
 corepack pnpm demo           # http://localhost:5273/
@@ -56,7 +58,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r vision/requirements.txt -r file_manager/requirements.txt -r computer_diagnostics/requirements.txt
 ```
 
-This covers [vision](../vision/README.md), the Pillow dependency for opening project images through [file management](../file_manager/README.md), and psutil, which most [diagnostics](../computer_diagnostics/README.md) sections need. Diagnostics reports other missing packages without failing. Real YOLO timing also needs a compatible PyTorch and Ultralytics installation and model weights. The baseline used an existing environment, so a clean installation remains unverified.
+This covers [vision](../vision/README.md), the Pillow dependency for opening project images through [file management](../file_manager/README.md), and psutil, which most [diagnostics](../computer_diagnostics/README.md) sections need. Diagnostics reports other missing packages without failing. For training, inference and YOLO timing, install compatible versions of PyTorch and Ultralytics in the same environment, for example with `.venv/bin/python -m pip install torch ultralytics`. Timing builds YOLO11n with random weights. Training and inference need local model weights. The baseline used an existing environment, so a clean installation remains unverified.
 
 ## Tests
 
@@ -75,7 +77,7 @@ corepack pnpm lint
 
 1. Create a temporary project, assign a model, reload and confirm the assignment remains.
 2. Open the model from Overview and confirm its library entry is selected.
-3. In Annotation, create a class and a box on the sample. Check that changing tools preserves the box while the editor stays mounted. Then use a disposable image folder to save a box, reload, confirm the folder again and check that the box returns.
+3. In Annotation, create a class and a box on the sample. Check that changing tools preserves the box while the editor stays mounted. Then use a disposable image folder to save a box, reload and check that the remembered folder reopens and the box returns.
 4. On Device, review the proposed checks before enabling diagnostics. Check the fallback display when a reading is unavailable.
 5. Delete only the temporary test project.
 

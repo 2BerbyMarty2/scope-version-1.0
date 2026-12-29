@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useWorkspaceStore } from './workspace'
 import type { ProjectInput } from '@scope/shared/projectSchema'
 import type { Project } from '@scope/shared/types'
 
@@ -23,6 +24,8 @@ export async function projectRequest<T>(path = '', method = 'GET', body?: unknow
     throw new Error('Project storage is unavailable. Run S.C.O.P.E. with its local server.')
   }
   const data = await response.json()
+  // The workspace went away: the app shows what can be done about it.
+  if (response.status === 503 && data.code === 'workspace') void useWorkspaceStore.getState().check()
   if (!response.ok) throw new Error(data.error ?? 'The project request failed.')
   return data
 }

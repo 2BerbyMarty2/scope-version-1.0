@@ -40,7 +40,7 @@ export function agentRoutes(
   const read = projectImages(config.root)
   const dataset = datasetExport(config.root)
   let repository: ProjectRepository | undefined
-  const db = () => repository ??= new ProjectRepository(config.database)
+  const db = () => repository ??= new ProjectRepository(config.database, { create: false })
 
   // Each folder count starts Python, so only one project is counted at a time.
   let counting: Promise<unknown> = Promise.resolve()
@@ -257,6 +257,7 @@ export function agentRoutes(
     }
     add(runFolder, '<run>')
     add(training.runsDir, '<runs>')
+    add(config.workspaceRoot, '<workspace>')
     add(dataset, '<dataset>')
     add(config.root, '<app>')
     add(path.join(import.meta.dirname, '..', '..', '..'), '<app>')
@@ -389,7 +390,7 @@ export function agentRoutes(
         if (error instanceof ImageRequestError || error instanceof ProjectError) {
           // Messages are fixed text today. Cleaned all the same, in case one ever holds a path.
           const message = url.pathname === '/api/agent-access' ? error.message
-            : redact(error.message, [[config.root, '<app>'], [homedir(), '<home>']])
+            : redact(error.message, [[config.workspaceRoot, '<workspace>'], [config.root, '<app>'], [homedir(), '<home>']])
           return sendJson(res, error.status, { error: message })
         }
         console.error('Agent request failed', error)

@@ -154,6 +154,7 @@ const topics: Topic[] = [
       ['Saved projects and preferences', 'Projects, their assignments and annotations on real images are saved to a local database. App preferences, device permissions and the last speed test are saved in this browser.'],
       ['Temporary tools', 'Practice boxes and unsaved preprocessing steps are temporary. Draft recovery for interrupted annotation saves is available in the same tab. To use your labels elsewhere, open the project’s Overview and choose Export dataset. Earlier exports are listed there.'],
       ['Training runs', 'Runs are saved on this computer. A run continues if you close the page, and History keeps it. A stopped run can be resumed if it finished at least one epoch. Deleting a run or its project moves the run’s folder to the Trash.'],
+      ['Moving your data', 'Projects, training runs and agent access are kept together in one workspace folder, data/.scope unless you choose another. If you move it, S.C.O.P.E. asks where it went and offers Locate workspace, Restore backup or Create new workspace. It never starts an empty database in its place. A run made before a move can’t be resumed yet.'],
     ],
     note: 'For projects made before the local database, open your original browser profile and address and use Review browser import.',
     action: 'Open Projects', path: '/',

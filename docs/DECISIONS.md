@@ -4,7 +4,7 @@ These choices are visible in the current implementation. Their tradeoffs explain
 
 | Choice | Benefit | Consequence |
 | --- | --- | --- |
-| React and TypeScript with Vite | One development command serves the UI and local integrations. | Deploying static assets alone loses diagnostics. |
+| React and TypeScript with Vite | One development command serves the UI and local integrations. | The API and Python integrations require the local server. |
 | Projects and annotations in one SQLite file, using Node’s built-in driver | Data survives restarts and is shared by every browser on the computer. No extra dependency. | Requires Node 24. Table changes need a migration. The server backs up the file first. |
 | App preferences in browser storage | Preferences work without the server. | Each origin has its own preferences. |
 | Key annotations by directory ID, path and filename, and check a content fingerprint | Same-named images stay separate and replaced files are detected. | Labels must be reconnected when a folder is moved, renamed or reassigned. |
@@ -20,9 +20,9 @@ These choices are visible in the current implementation. Their tradeoffs explain
 | Agent access stays as built: project and class names may go to cloud models once it is enabled, and the access level in Settings is the approval, with no click for each run (2026-12-29, confirmed by the user) | An agent can do a whole task without someone at the app. | Look only and Look and train are the only controls over what leaves the computer and what starts. |
 | Biome lints; its formatter stays off (2026-12-29) | One small dependency, and the existing style is kept. | Formatting is by hand. Turning it on would rewrite about 10,000 of 28,000 lines. |
 | No route-level code splitting (2026-12-29) | Every page opens at once after the first load. | The build still warns about one chunk of about 1,040 kB. |
+| [Project bundles](../shared/src/projectBundleSchema.ts) for transfers | Move metadata, labels, recipe history and the graph between installations. Browsers using the same server already share projects. | Import requires fresh folder access. Copy images and weights separately. Runs and exports are summaries only. |
+| A workspace has an ID kept in its database, in `workspace.json` and in `.scope-workspace.json` (2026-12-29) | A missing or swapped database is noticed instead of being replaced by an empty one, and a backup still says which workspace it came from. | Database version 9. `models/` is shared by all workspaces until plan 17.3. |
 
-## Decisions still open
-
-- How should project records move between browsers or machines?
+## Future decisions
 
 Record the chosen approach, date, rationale and migration impact here when a decision is made. The [roadmap](ROADMAP.md) lists proposed sequencing.

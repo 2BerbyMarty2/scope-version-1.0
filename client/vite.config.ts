@@ -7,7 +7,8 @@ import { loadConfig } from '../server/src/config.ts'
 
 const repoPath = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 // The same root, database and port as the server, which answers /api (see server/src/config.ts).
-const { database, modelsDir, port } = loadConfig()
+const { database, modelsDir, port, workspaceRoot } = loadConfig()
+const slashes = (file: string) => file.replaceAll('\\', '/')
 
 const watchData = (): Plugin => ({
   name: 'watch-data',
@@ -34,13 +35,15 @@ export default defineConfig({
       // The browser's Host and Origin are passed on as they are: the server compares them.
       '^/api(/|\\?|$)': { target: `http://127.0.0.1:${port}`, changeOrigin: false },
     },
-    // model-info/ is imported by the app, so the dev server has to be allowed to read it.
+    // Only what the page needs, so a workspace is out of reach wherever it is, also one chosen later.
     fs: {
-      allow: ['..'],
+      allow: [repoPath('.'), repoPath('../shared'), repoPath('../model-info'), repoPath('../node_modules')],
       deny: [
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
         '**/data/.scope/**', '**/*.sqlite', '**/*.sqlite-*', '**/*.sqlite.v*-*.bak',
-        database.replaceAll('\\', '/'), database.replaceAll('\\', '/') + '-*', database.replaceAll('\\', '/') + '.v*-*.bak',
+        slashes(database), slashes(database) + '-*', slashes(database) + '.*.bak',
+        '**/.scope-workspace.json', '**/*.workspace/**',
+        ...['workspace.json', 'agent.json', 'projects/**', 'runs/**', 'staging/**'].map((name) => slashes(workspaceRoot) + '/' + name),
       ],
     },
   },

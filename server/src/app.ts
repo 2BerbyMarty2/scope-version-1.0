@@ -1,11 +1,13 @@
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { createServer, type RequestListener, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
+import type { WorkspaceStatus } from '@scope/shared/workspaceSchema'
 import type { Config } from './config.ts'
 import { exportProposals } from './ExportProposals.ts'
+import type { Runner } from './process.ts'
 import { projectImages } from './ProjectImages.ts'
 import { agentRoutes } from './routes/agent.ts'
 import { backupRoutes } from './routes/backup.ts'
@@ -16,27 +18,43 @@ import { projectImageRoutes } from './routes/project-images.ts'
 import { projectRoutes } from './routes/projects.ts'
 import { systemInfo } from './routes/system-info.ts'
 import { trainingRoutes } from './routes/training.ts'
+import { workspaceRoutes } from './routes/workspace.ts'
+import { workspaceHost, type WorkspaceHost } from './WorkspaceHost.ts'
 
 // The server: the API under /api, and the built app (client/dist) when there is one.
 //
 // The API's handlers run on Node's own request and response before Fastify sees them, so it never
 // parses, limits or times out their bodies, and they stream as they like. Fastify serves the files.
-export async function buildApp(config: Config): Promise<{ app: FastifyInstance; listener: RequestListener }> {
+
+// The routes that need the workspace's database.
+function storageRoutes(config: Config): Routes[] {
   const training = trainingRoutes(config.root, config.database)
   const proposals = exportProposals()
   const images = projectImageRoutes(config.root, config.database, projectImages(config.root), proposals)
   // Why a project can't be deleted right now, if it can't.
   const busy = (id: string) => training.busy(id) ? 'This project is training a model. Cancel the run first.'
     : images.busy(id) ? 'This project is exporting or preprocessing images. Cancel that first, or wait for it to finish.' : undefined
-  const routes: Routes[] = [
-    modelFolderRoutes(config.modelsDir),
-    systemInfo({ projectRoot: config.root, modelsDir: config.modelsDir }),
+  return [
     images,
     projectRoutes(config.database, busy, training.runs.discardFolders),
     backupRoutes(config.root, config.database),
     modelRoutes(config.root, config.database),
     training,
     agentRoutes(config, training, proposals),
+  ]
+}
+
+// Answered whether or not there is a workspace.
+const needsNoStorage = (pathname: string) => pathname === '/api/model-folders' || pathname === '/api/system' ||
+  pathname === '/api/system/plan' || pathname === '/api/diagnostics' || pathname.startsWith('/api/diagnostics/') ||
+  pathname === '/api/workspace' || pathname.startsWith('/api/workspace/')
+
+export async function buildApp(config: Config, run?: Runner): Promise<{ app: FastifyInstance; listener: RequestListener; host: WorkspaceHost }> {
+  const host = workspaceHost(config, storageRoutes)
+  const always: Routes[] = [
+    workspaceRoutes(host, run),
+    modelFolderRoutes(config.modelsDir),
+    systemInfo({ projectRoot: config.root, modelsDir: config.modelsDir }),
   ]
 
   let listener!: RequestListener
@@ -48,6 +66,13 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
         try {
           const { pathname } = new URL(req.url ?? '/', 'http://localhost')
           if (pathname !== '/api' && !pathname.startsWith('/api/')) return fastify(req, res)
+          let routes = always
+          if (!needsNoStorage(pathname)) {
+            const storage = host.storage()
+            // No path in the message: an agent app reads it too.
+            if ('message' in storage) return sendJson(res, 503, { error: storage.message, code: 'workspace' })
+            routes = storage.routes
+          }
           const run = (index: number): void => {
             const route = routes[index]
             if (!route) {
@@ -70,10 +95,17 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
   if (existsSync(path.join(config.distDir, 'index.html'))) {
     await app.register(fastifyStatic, {
       root: config.distDir,
-      // The database never belongs in the built app; refused even if a copy or a link ends up there.
+      // Nothing but the built app: a copy of a database, or a link that leads out of it, is refused.
       allowedPath: (pathname, root) => {
         const file = path.join(String(root), pathname)
-        return !/\.sqlite($|[-.])/i.test(file) && !file.startsWith(config.database)
+        if (/\.sqlite($|[-.])/i.test(file)) return false
+        try {
+          const real = realpathSync(file)
+          const app = realpathSync(String(root))
+          return real === app || real.startsWith(app + path.sep)
+        } catch {
+          return true // Not there: answered as missing.
+        }
       },
     })
   }
@@ -93,15 +125,15 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
 
   // Dropping the connections is what stops previews that are under way.
   app.addHook('preClose', async () => { app.server.closeAllConnections() })
-  app.addHook('onClose', async () => { await Promise.all(routes.map((route) => route.close())) })
+  app.addHook('onClose', async () => { await Promise.all([host.close(), ...always.map((route) => route.close())]) })
 
   await app.ready()
-  return { app, listener }
+  return { app, listener, host }
 }
 
 // Listens on this computer only: 127.0.0.1, and ::1 as well, since "localhost" can mean either.
-export async function startServer(config: Config): Promise<{ port: number; close: () => Promise<void> }> {
-  const { app, listener } = await buildApp(config)
+export async function startServer(config: Config): Promise<{ port: number; close: () => Promise<void>; workspace: WorkspaceStatus }> {
+  const { app, listener, host } = await buildApp(config)
   let second: Server | undefined
   const close = async () => {
     second?.close()
@@ -120,7 +152,8 @@ export async function startServer(config: Config): Promise<{ port: number; close
       })
       second!.listen(port, '::1', () => resolve())
     })
-    return { port, close }
+    // Only now: a server that lost the port must not upgrade the database under the one running.
+    return { port, close, workspace: host.status() }
   } catch (error) {
     await close()
     throw error

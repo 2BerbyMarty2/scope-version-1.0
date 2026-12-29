@@ -102,6 +102,17 @@ export function trainingRuns(
       return typeof runId === 'string' ? [[runId, name]] : []
     }))
 
+  // The worker's config and checkpoint hold full paths, so a run whose folder has moved can't go on.
+  const movedSinceStart = (folder: string) => {
+    const weights = readJsonFile(path.join(folder, 'config.json'))?.weights
+    if (typeof weights !== 'string' || path.basename(weights) !== 'base.pt') return false
+    try {
+      return realpathSync(path.dirname(weights)) !== realpathSync(folder)
+    } catch {
+      return true
+    }
+  }
+
   const view = (record: RunRecord, models = published()): Run => {
     const { state, status, error } = inspect(path.join(runs, record.id))
     return {
@@ -121,7 +132,8 @@ export function trainingRuns(
       ...(status?.resumedFromEpoch === undefined ? {} : { resumedFromEpoch: status.resumedFromEpoch }),
       publishedAs: models.get(record.id) ?? null,
       resumable: (state === 'cancelled' || state === 'interrupted' || state === 'failed') && !models.has(record.id) &&
-        (status?.epoch ?? 0) < record.epochs && hasCheckpoint(path.join(runs, record.id)),
+        (status?.epoch ?? 0) < record.epochs && hasCheckpoint(path.join(runs, record.id)) &&
+        !movedSinceStart(path.join(runs, record.id)),
       diskBytes: isActive(state) ? null : sizeOf(path.join(runs, record.id)),
     }
   }
@@ -291,6 +303,9 @@ export function trainingRuns(
       if (removing.has(folder)) throw new ImageRequestError(409, 'This run is being deleted.')
       if (starting.has(runs) || anyActive()) {
         throw new ImageRequestError(409, 'Another training run is still going. Wait for it to finish or cancel it.')
+      }
+      if (movedSinceStart(folder)) {
+        throw new ImageRequestError(409, 'This run was made before the workspace moved, so it can\'t be resumed yet.')
       }
       const before = view(record)
       if (!before.resumable) throw new ImageRequestError(409, 'This run can\'t be resumed.')

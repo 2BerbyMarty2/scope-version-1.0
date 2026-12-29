@@ -6,18 +6,18 @@ The detailed checklists live in [docs/plans](docs/plans/README.md). This file se
 
 ## Goal
 
-Finish the path from labeled photos to a trained model: try a model on an image, train on an exported dataset, then review the runs. The steps before that already work.
+The labeling, export, training and history workflow is built. See [plans 13–16](docs/plans/README.md) for proposed extensions and the [remaining checks](#not-verified-yet).
 
 | Works today | Where |
 | --- | --- |
 | Labeling real images, with autosave | [AnnotationTab.tsx](client/src/pages/project/AnnotationTab.tsx) |
 | Preprocessing through Python, saved recipes, boxes that follow the steps | [ImagePreview.ts](server/src/ImagePreview.ts), [labels.py](vision/labels.py) |
-| YOLO dataset export and the list of earlier exports | [DatasetExport.ts](server/src/DatasetExport.ts), [dataset_export](dataset_export/README.md) |
+| YOLO, COCO JSON and Pascal VOC export and the list of earlier exports | [DatasetExport.ts](server/src/DatasetExport.ts), [dataset_export](dataset_export/README.md) |
 
 ## Before you start
 
-1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is commit `5f96cd8`. Task 2 is `09ca5d0`. Task 3 is `3c2bc5b`. Task 4 is `32955bd`. Task 5 is committed on top of it. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
-2. **The user's own app may be running on port 5173 with their real database** (`data/.scope/projects.sqlite`). It restarts when server files change, so a half-written migration would run on real data. Ask the user to stop it before you change the tables. Use a separate database and port for your own checks (see [Testing in the browser](#testing-in-the-browser)).
+1. **The v2 baseline is commit `30563dd`**. Task 1 is commit `5f96cd8`. Task 2 is `09ca5d0`. Task 3 is `3c2bc5b`. Task 4 is `32955bd`. Task 5 is committed on top of it. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
+2. **The user's own app may be running on port 5173 with their real database** (`data/.scope/projects.sqlite`). Server changes take effect on restart, when migrations can run on real data. Ask the user to stop it before you change the tables. Use a separate database and port for your own checks (see [Testing in the browser](#testing-in-the-browser)).
 3. Read [AGENTS.md](AGENTS.md), then only the plan for the task at hand.
 
 ## Tasks, in order
@@ -120,7 +120,7 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 
 - **Machine:** Apple silicon with MPS, no CUDA. The `.venv` has Ultralytics 8.4.56 and PyTorch 2.12.0.
 - **Database:** version 8. For a new table, raise `SCHEMA_VERSION`, add an `if (version < N)` block and extend the migration test. A backup is made by itself.
-- **Local only:** each route checks that the request comes from the app's own page, and changes also check `Origin`. Folders are reached through grants from the native picker. Keep both.
+- **Local only:** browser API routes check the local host and request origin. Agent tools use separate key-protected routes that reject browser origins. Folders are reached through grants from the native picker. Keep both.
 - **Python calls:** `runImageModule` in [ProjectImages.ts](server/src/ProjectImages.ts) handles input, cancelling and progress lines on stderr. Python replies with `status` and `value` or `message`.
 - **Node runs the server files directly**, so no enums or parameter properties, and relative imports in `server/` end in `.ts`.
 - **Style:** dark theme tokens only. Write a short note in the in-app Guide when behavior changes.
@@ -173,7 +173,7 @@ The native picker can't be clicked by an agent, so use a stand-in Python and a t
 3. After `corepack pnpm build`, run `SCOPE_ROOT=$T/root SCOPE_PROJECT_DB=$T/ui.sqlite SCOPE_PORT=5197 node server/src/index.ts`. Use resolved paths (`/private/tmp`, not `/tmp`), or the folder check refuses them.
 4. Stop the server and close the tab afterwards.
 
-Write real paths in place of `$R` and `$T` in both files.
+Replace `$R` in the wrapper with the absolute repository path. Set `T` in the shell to the absolute temporary directory before starting the server.
 
 ## Plan 16.1, real-data verification (run 2026-12-29)
 
@@ -187,7 +187,14 @@ Write real paths in place of `$R` and `$T` in both files.
 - Checks then: 211 server tests, 31 client tests, 151 `vision`, 84 `file_manager`, 10 `dataset_export`, 141 `computer_diagnostics`.
 - Open in plan 16: 16.1 (real folder picker, "Show in folder", edge cases), 16.2 and 16.3.
 
-## Plan 16.2, agent access from Claude Code (2026-12-29, not committed)
+## Plan 16.2, agent access from Claude Code (2026-12-29)
 
 - Acceptance steps 1 to 6 of [plan 09](docs/plans/09-agent-access.md) passed with headless Claude Code on demo data; details in [the session notes](docs/memory/sessions/2026-12-29.md).
 - Left open: Claude Desktop, `claude mcp add` with an interactive session. The `cancel_training` description found wrong in this run is fixed.
+
+## Plan 17, project data (started 2026-12-29)
+
+- [17.1, the movable workspace](docs/plans/17-managed-project-data.md), is built (plan in `PLAN.md`): database version 9, `Workspace.ts`, `/api/workspace`, the workspace page. The dataset and file tables moved to 17.2 (version 10), and with them the project-scoped file routes.
+- The real database was still version 8 when this was built; the next start upgrades it. Extra backup: `data/.scope/projects.sqlite.pre-plan17-20261229-092355.bak`.
+- Not verified: the three macOS pickers, the upgrade on the real database, Windows and Linux.
+- Next: 17.2.

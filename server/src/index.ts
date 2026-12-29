@@ -20,6 +20,9 @@ try {
   process.on('SIGTERM', stop)
   // Said only once a signal would close cleanly.
   console.log(`S.C.O.P.E. server on http://localhost:${server.port}/`)
+  if (server.workspace.state !== 'ready') {
+    console.warn(`${server.workspace.message} (${server.workspace.path})\nOpen the app to choose what to do.`)
+  }
   // Started by client/scripts/dev.mjs: tell it, and stop if it goes away.
   if (process.send) {
     process.on('disconnect', stop)

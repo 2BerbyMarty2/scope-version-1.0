@@ -87,7 +87,7 @@ export function projectImageRoutes(
     if (cancelled) return sendJson(res, 200, jobs.cancel(cancelled))
 
     const input = await readJson(req)
-    repository ??= new ProjectRepository(databasePath)
+    repository ??= new ProjectRepository(databasePath, { create: false })
     const db = repository
     // Nothing is awaited from here to the start, so the folders and the project are still as checked.
     jobs.assertFree()
@@ -150,7 +150,7 @@ export function projectImageRoutes(
         const directory = url.searchParams.get('directory') ?? undefined
         let remembered = false
         if (project && directory) {
-          repository ??= new ProjectRepository(databasePath)
+          repository ??= new ProjectRepository(databasePath, { create: false })
           try {
             repository.rememberFolder({ projectId: project, directoryId: directory, directoryPath: path }, root)
             remembered = true
@@ -169,7 +169,7 @@ export function projectImageRoutes(
     if (operation === 'remembered' || operation === 'restore') {
       const project = url.searchParams.get('project') ?? ''
       const directory = url.searchParams.get('directory') ?? ''
-      repository ??= new ProjectRepository(databasePath)
+      repository ??= new ProjectRepository(databasePath, { create: false })
       if (operation === 'remembered' && req.method === 'GET') {
         return sendJson(res, 200, { directories: repository.rememberedFolders(project) })
       }
@@ -206,7 +206,7 @@ export function projectImageRoutes(
 
     if (operation === 'summary') {
       if (req.method !== 'GET') throw new ImageRequestError(405, 'Use GET to read the summary.')
-      repository ??= new ProjectRepository(databasePath)
+      repository ??= new ProjectRepository(databasePath, { create: false })
       const value = await projectSummary(repository, url.searchParams.get('project') ?? '',
         (root, reviews) => read('list', root, '0', 'read', '', { reviews }))
       return sendJson(res, 200, value)
@@ -241,7 +241,7 @@ export function projectImageRoutes(
         const input = req.method === 'PUT' ? await readJson(req) : undefined
         const source = await read('inspect', folder.root, name) as ImageSource
         if (res.destroyed || !grants.has(grant)) throw new ImageRequestError(403, 'The directory is no longer open.')
-        repository ??= new ProjectRepository(databasePath)
+        repository ??= new ProjectRepository(databasePath, { create: false })
         const value = req.method === 'PUT'
           ? repository.saveAnnotations(identity, source, input)
           : repository.annotations(identity, source)
@@ -257,7 +257,7 @@ export function projectImageRoutes(
         throw new ImageRequestError(403, 'Show exports from the app.')
       }
       // The path comes from the export's own record, never from the page.
-      repository ??= new ProjectRepository(databasePath)
+      repository ??= new ProjectRepository(databasePath, { create: false })
       const saved = repository.exports(url.searchParams.get('project') ?? '').find((entry) => entry.id === url.searchParams.get('export'))
       if (!saved?.present) throw new ImageRequestError(404, 'This export is no longer where it was saved.')
       await read('reveal', dirname(saved.path), basename(saved.path))
@@ -273,7 +273,7 @@ export function projectImageRoutes(
       const folder = parsed.success ? grants.get(parsed.data.grant) : undefined
       if (!parsed.success || !folder) throw new ImageRequestError(403, 'Confirm folder access again.')
       const found = await findExports(folder.root, parsed.data.project)
-      repository ??= new ProjectRepository(databasePath)
+      repository ??= new ProjectRepository(databasePath, { create: false })
       const added = repository.addFoundExports(parsed.data.project, parsed.data.directory, folder.path, found)
       return sendJson(res, 200, { added, skipped: found.skipped })
     }
@@ -284,7 +284,7 @@ export function projectImageRoutes(
         throw new ImageRequestError(403, 'Export datasets from the app.')
       }
       const input = await readJson(req)
-      repository ??= new ProjectRepository(databasePath)
+      repository ??= new ProjectRepository(databasePath, { create: false })
       const db = repository
       const dropped = new AbortController()
       res.once('close', () => dropped.abort())
@@ -375,7 +375,7 @@ export function projectImageRoutes(
       const directoryId = url.searchParams.get('directory')
       let reviews: ReturnType<ProjectRepository['imageReviews']> = []
       if (operation === 'list' && projectId && directoryId) {
-        repository ??= new ProjectRepository(databasePath)
+        repository ??= new ProjectRepository(databasePath, { create: false })
         reviews = repository.imageReviews({ projectId, directoryId, directoryPath: folder.path })
       }
       const anchor = url.searchParams.get('anchor') ?? undefined

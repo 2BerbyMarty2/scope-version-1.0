@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { LogoMark, SettingsIcon } from './components/ui/icons'
 import { useProjectsStore } from './store/projects'
+import { useWorkspaceStore } from './store/workspace'
+import { WorkspacePage } from './pages/WorkspacePage'
 import { useSettings } from './store/settings'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProjectsPage } from './pages/ProjectsPage'
@@ -75,9 +77,14 @@ function Layout() {
 export function App() {
   const loadProjects = useProjectsStore((s) => s.load)
   const projectsError = useProjectsStore((s) => s.error)
+  const workspace = useWorkspaceStore((s) => s.status)
+  const checkWorkspace = useWorkspaceStore((s) => s.check)
   useEffect(() => {
-    void loadProjects()
-    const refresh = () => { void loadProjects() }
+    const refresh = () => {
+      void checkWorkspace()
+      void loadProjects()
+    }
+    refresh()
     // An agent app can change projects while this page is in the background.
     const shown = () => { if (!document.hidden) refresh() }
     window.addEventListener('focus', refresh)
@@ -86,13 +93,15 @@ export function App() {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', shown)
     }
-  }, [loadProjects])
+  }, [loadProjects, checkWorkspace])
   const accent = useSettings((s) => s.accent)
   const reduceMotion = useSettings((s) => s.reduceMotion)
   useLayoutEffect(() => {
     document.documentElement.dataset.accent = accent
     document.documentElement.classList.toggle('reduce-motion', reduceMotion)
   }, [accent, reduceMotion])
+
+  if (workspace && workspace.state !== 'ready') return <WorkspacePage status={workspace} />
 
   return (
     <>

@@ -42,7 +42,7 @@ export function projectRoutes(
       req.headers.origin !== `https://${req.headers.host}`) {
       throw new ProjectError(403, 'Make project changes from the app.')
     }
-    repository ??= new ProjectRepository(databasePath)
+    repository ??= new ProjectRepository(databasePath, { create: false })
     const db = repository
     if (path === '/api/projects') {
       if (req.method === 'GET') return sendJson(res, 200, db.list())

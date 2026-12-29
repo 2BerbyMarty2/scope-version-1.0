@@ -7,6 +7,7 @@ import { datasetExport } from '../src/DatasetExport.ts'
 import { pythonCandidates } from '../src/process.ts'
 import { projectImages } from '../src/ProjectImages.ts'
 import { ProjectRepository } from '../src/ProjectRepository.ts'
+import { openWorkspace } from '../src/Workspace.ts'
 
 // Demo data for development: a root of its own (SCOPE_ROOT) with a database, pictures, labels and an
 // exported dataset that can be trained on. The real database and models/ are only read, never changed:
@@ -58,8 +59,10 @@ export async function createDemo(target = DEMO_ROOT, { reset = false } = {}): Pr
   const draw = (to: string, count: number, seed: number): Picture[] => JSON.parse(execFileSync(
     python, [path.join(import.meta.dirname, 'demo_images.py'), to, String(count), String(seed)], { encoding: 'utf8' }))
 
-  const { database } = loadConfig({ SCOPE_ROOT: root })
-  const db = new ProjectRepository(database)
+  const config = loadConfig({ SCOPE_ROOT: root })
+  const opened = openWorkspace(config)
+  if (opened.state !== 'ready') throw new Error(opened.message)
+  const db = new ProjectRepository(config.database, { create: false })
   try {
     const project = db.create({
       name: 'Demo shapes', description: 'Generated pictures with exact labels, for trying out training.', tags: ['demo'],
