@@ -128,10 +128,10 @@ Do small jobs yourself. Tasks 3 and 5 mostly don't need several agents. Never ru
 
 ## Not verified yet
 
-- Try a model: the Cancel button, a real leaf photo (the check used a street photo and a blank image), 16-bit images with a model, and the CUDA path.
-- Training: only tiny datasets on Apple GPU and CPU. Not on the user's data, a long run, CUDA, running out of memory, or across computer sleep.
+- Try a model: the CUDA path.
+- Training: not on the user's data, a long run (30 epochs on 139 images is the largest), CUDA, running out of memory, or across computer sleep.
 - The real folder picker with the export form, and the real "Show in folder" button. Browser checks used stand-ins.
-- Export on the user's own images, and on large sets. The largest test had 38 images.
+- Export on the user's own images, or on sets much larger than 199 images.
 - Anything on Windows or Linux.
 
 ## Checks
@@ -160,7 +160,7 @@ The native picker can't be clicked by an agent, so use a stand-in Python and a t
 
    ```sh
    #!/bin/sh
-   if [ "$3" = choose ]; then printf '{"status":"ok","value":"%s"}' "$4"; exit 0; fi
+   if [ "$3" = choose ] || [ "$3" = pick ] || [ "$3" = destination ]; then printf '{"status":"ok","value":"%s"}' "$4"; exit 0; fi
    if [ "$3" = reveal ]; then printf '{"status":"ok","value":null}'; exit 0; fi
    cd "$R" && exec "$R/.venv/bin/python" "$@"
    ```
@@ -170,3 +170,9 @@ The native picker can't be clicked by an agent, so use a stand-in Python and a t
 4. Stop the server and close the tab afterwards.
 
 Write real paths in place of `$R` and `$T` in both files.
+
+## Plan 16.1, real-data verification (run 2026-12-29)
+
+- Three of the five [16.1](docs/plans/16-verification-and-polish.md) items passed on PlantDoc leaf photos: annotation and recovery, try a model, and training with publish and comparison. No bugs found. Numbers are in [the session notes](docs/memory/sessions/2026-12-29.md).
+- Left open: the large export item (only the real folder picker and "Show in folder" are unchecked; needs a person or computer control) and the edge cases (CUDA, out of memory, sleep).
+- The stand-in Python in [Testing in the browser](#testing-in-the-browser) must also answer `pick` and `destination`, not only `choose`, or a real dialog opens.

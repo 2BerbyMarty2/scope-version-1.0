@@ -1,8 +1,8 @@
 # S.C.O.P.E. project memory
 
-Last reviewed 2026-12-28
+Last reviewed 2026-12-29
 
-Start with the [latest session](sessions/2026-12-28.md), [decision summary](decisions.md)
+Start with the [latest session](sessions/2026-12-29.md), [decision summary](decisions.md)
 and [lessons](lessons.md). The [feature inventory](../FEATURES.md) tracks implementation status.
 
 ## Where to resume
@@ -39,6 +39,8 @@ The `/api` routes run in the Fastify server in `server/`. The contracts it share
 
 The Preprocess panel shows real Python results on project images. Steps can be saved as named, versioned recipes. Boxes follow the geometry steps in the preview; saved labels never change. Overview exports reviewed images as a versioned YOLO dataset, with or without a recipe. Finished exports are recorded in SQLite and listed there. The Training tab trains on them. A whole folder can also be preprocessed without an export.
 Labels now follow reassigned, moved and renamed images. [Known issues](../KNOWN_ISSUES.md) lists the remaining cases.
+
+Plan 16.1 was run on 2026-12-29 with public leaf photos: annotation recovery, try a model and training with publish passed. The real folder picker, "Show in folder", CUDA, out of memory and sleep are still unverified.
 
 ## Keeping this handoff useful
 

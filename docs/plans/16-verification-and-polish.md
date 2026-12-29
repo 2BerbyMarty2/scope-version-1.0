@@ -10,10 +10,11 @@ Drafted 2026-12-28. Tracks the unverified acceptance checks listed in [HANDOFF.m
 
 ## 16.1 · Real-data end-to-end acceptance (Milestones 1–3)
 
-- [ ] **Annotation & recovery (Milestone 1):** Open two real photos (including same-named photos in two folders), draw boxes, mark a third empty, leave a fourth unreviewed, restart the server and verify all four states and untouched originals. Test replacing an image with a different aspect ratio and confirm the source-changed warning triggers.
-- [ ] **Try a model:** Run `leaf-detection-v1` on a real leaf photo and a blank photo; verify box alignment across browser resize and zoom; test the Cancel button mid-run; test a 16-bit grayscale image with a model.
+- [x] **Annotation & recovery (Milestone 1):** Open two real photos (including same-named photos in two folders), draw boxes, mark a third empty, leave a fourth unreviewed, restart the server and verify all four states and untouched originals. Test replacing an image with a different aspect ratio and confirm the source-changed warning triggers.
+- [x] **Try a model:** Run `leaf-detection-v1` on a real leaf photo and a blank photo; verify box alignment across browser resize and zoom; test the Cancel button mid-run; test a 16-bit grayscale image with a model.
 - [ ] **Large export (Milestone 2):** Export a real dataset with 100+ images (with and without a preprocessing recipe), using the real native folder picker and real "Show in folder" button. Re-run with the same seed and confirm identical split membership.
-- [ ] **Real training & evaluation (Milestone 3):** Train a YOLO11n model on a real exported dataset for multiple epochs, reload midway, publish the resulting weights, and compare predictions against the base model on held-out images.
+  - 2026-12-29: export, recipe and same-seed split passed on 199 images. Still open: the real folder picker and real "Show in folder" (stand-ins were used). See [the notes](../memory/sessions/2026-12-29.md).
+- [x] **Real training & evaluation (Milestone 3):** Train a YOLO11n model on a real exported dataset for multiple epochs, reload midway, publish the resulting weights, and compare predictions against the base model on held-out images.
 - [ ] **Edge cases (when hardware is available):** Test CUDA execution, OOM batch-size fallback reporting, and recovery across computer sleep.
 
 ## 16.2 · Real MCP client verification (Phase 09 acceptance)
