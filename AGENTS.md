@@ -5,6 +5,9 @@ Guidance for every coding agent working in this repository (Claude Code, Codex, 
 **One copy of everything.** Instructions live in this file; `CLAUDE.md` only imports it. Project skills live in `.agents/skills/<name>/SKILL.md`, and `.claude/skills/<name>` is a symlink to that folder, so add or edit a skill under `.agents/` and link it. If your agent doesn't load skills by itself, read the `SKILL.md` that fits the task:
 
 - [push](.agents/skills/push/SKILL.md) — pushing to GitHub (needs an account switch).
+- [ui-audit](.agents/skills/ui-audit/SKILL.md) — screenshot the pages and report what to fix.
+- [verify](.agents/skills/verify/SKILL.md) — run the checks that match what changed.
+- [db-migration](.agents/skills/db-migration/SKILL.md) — change the database schema safely. Read it before touching tables.
 
 ## What this is
 
