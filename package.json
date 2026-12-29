@@ -10,6 +10,10 @@
     "build": "corepack pnpm --filter scope-client build",
     "typecheck": "corepack pnpm --filter scope-client typecheck",
     "start": "node server/src/index.ts",
-    "test": "node --test server/test/*.test.ts"
+    "test": "node --test server/test/*.test.ts && corepack pnpm --filter scope-client test",
+    "lint": "biome lint"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12"
   }
 }

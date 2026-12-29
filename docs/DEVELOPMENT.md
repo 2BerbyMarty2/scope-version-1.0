@@ -17,6 +17,7 @@ In a second terminal, run these checks from the root.
 corepack pnpm typecheck
 corepack pnpm build
 corepack pnpm test
+corepack pnpm lint
 corepack pnpm start   # after a build: http://localhost:5174/
 ```
 
@@ -59,10 +60,11 @@ This covers [vision](../vision/README.md), the Pillow dependency for opening pro
 
 ## Tests
 
-Run from the repository root. The server contract suite uses the local Python environment. Several tests read real hardware details and may fail under restricted permissions.
+Run from the repository root. `corepack pnpm test` runs the server tests with `node --test`, then the client tests with Vitest (`client/test/`, plain logic only). `corepack pnpm lint` runs Biome; [biome.jsonc](../biome.jsonc) says why each switched-off rule is off, and its formatter is off. The server contract suite uses the local Python environment. Several tests read real hardware details and may fail under restricted permissions.
 
 ```sh
-node --test server/test/*.test.ts
+corepack pnpm test
+corepack pnpm lint
 .venv/bin/python -m unittest discover -s vision/tests -t .
 .venv/bin/python -m unittest discover -s file_manager/tests -t .
 .venv/bin/python -m unittest discover -s dataset_export/tests -t .

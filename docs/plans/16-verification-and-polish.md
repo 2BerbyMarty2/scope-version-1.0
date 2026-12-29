@@ -39,11 +39,15 @@ Run against `corepack pnpm demo` (never the real database):
 
 ## 16.4 · Repo hygiene, tooling and open decisions
 
-- [ ] **Decision — trained weights in git:** Decide whether `models/<id>/*.pt` files created by Publish should be gitignored (keeping only `models/leaf-detection-v1/` tracked, or using Git LFS) and document the rule in [DECISIONS.md](../DECISIONS.md) and `.gitignore`.
-- [ ] **Decision — agent access policy:** Confirm in [DECISIONS.md](../DECISIONS.md) that project/class names may be sent to cloud models once Agent access is enabled and that the access level (without a per-run app click) is the desired approval model.
-- [ ] **Client tests (Vitest):** Install Vitest (already chosen in [CLAUDE.md](../../CLAUDE.md)) and add unit tests for critical client logic: `viewMath.ts`, `boxHistory.ts`, `annotationDraft.ts`, `compat.ts`, `compare.ts`, and `modelList.ts`. Wire into root `corepack pnpm test`.
-- [ ] **Linting and formatting:** Add Biome or ESLint + Prettier (chosen in [CLAUDE.md](../../CLAUDE.md)) with a `corepack pnpm lint` script covering `client/`, `server/` and `shared/`.
-- [ ] **Bundle & Vite cleanup:** Measure route load times for the ~890 kB client chunk and lazy-load heavy routes (`DevicePage`, `GraphTab`, `GuidePage`, `ModelPage`) if worthwhile; resolve the Vite 8 extensionless plugin import warning in [client/vite.config.ts](../../client/vite.config.ts).
+- [x] **Decision — trained weights in git:** Decide whether `models/<id>/*.pt` files created by Publish should be gitignored (keeping only `models/leaf-detection-v1/` tracked, or using Git LFS) and document the rule in [DECISIONS.md](../DECISIONS.md) and `.gitignore`.
+  - 2026-12-29: new weights are ignored; `leaf-detection-v1` stays tracked.
+- [x] **Decision — agent access policy:** Confirm in [DECISIONS.md](../DECISIONS.md) that project/class names may be sent to cloud models once Agent access is enabled and that the access level (without a per-run app click) is the desired approval model.
+  - 2026-12-29: accepted as is.
+- [x] **Client tests (Vitest):** Install Vitest (already chosen in [CLAUDE.md](../../CLAUDE.md)) and add unit tests for critical client logic: `viewMath.ts`, `boxHistory.ts`, `annotationDraft.ts`, `compat.ts`, `compare.ts`, and `modelList.ts`. Wire into root `corepack pnpm test`.
+- [x] **Linting and formatting:** Add Biome or ESLint + Prettier (chosen in [CLAUDE.md](../../CLAUDE.md)) with a `corepack pnpm lint` script covering `client/`, `server/` and `shared/`.
+  - 2026-12-29: Biome, lint only. The formatter was not applied.
+- [x] **Bundle & Vite cleanup:** Measure route load times for the ~890 kB client chunk and lazy-load heavy routes (`DevicePage`, `GraphTab`, `GuidePage`, `ModelPage`) if worthwhile; resolve the Vite 8 extensionless plugin import warning in [client/vite.config.ts](../../client/vite.config.ts).
+  - 2026-12-29: measured, and lazy loading was not worth keeping. The import warning no longer appears, including with `--configLoader native`.
 
 ## Acceptance
 

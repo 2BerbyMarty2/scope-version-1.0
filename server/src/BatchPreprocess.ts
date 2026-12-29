@@ -18,6 +18,7 @@ export function batchPreprocess(projectRoot: string, run: Runner = defaultRunner
     // The folder to save to has a grant of its own kind, given for saving.
     saveGrant: (id: string) => Folder | undefined,
     // Checks the project and gives its name, which the output's manifest records.
+    // biome-ignore lint/suspicious/noConfusingVoidType: a check that gives no name is allowed.
     checkProject: (projectId: string) => string | void,
   ) {
     const parsed = folderRunRequest.safeParse(input)
@@ -37,7 +38,7 @@ export function batchPreprocess(projectRoot: string, run: Runner = defaultRunner
         timeout: 12 * HOUR, maxBuffer: 29 * 1024 * 1024, signal,
         input: JSON.stringify({ source: source.root, destination: destination.root, steps: toPipeline(steps), name: name || request.project }),
         onErrorLine: (line) => {
-          let progress
+          let progress: any // checked below
           try { progress = JSON.parse(line) } catch { return } // a library's warning
           if (Number.isSafeInteger(progress?.done) && Number.isSafeInteger(progress.total)) {
             onProgress?.({ done: progress.done, total: progress.total })

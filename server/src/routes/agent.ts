@@ -228,6 +228,7 @@ export function agentRoutes(
     const epoch = (entry: EpochMetrics | undefined) => entry ? epochMetricsSchema.parse(entry) : null
     // Looking up what to take out reads files, so only when there is text to clean.
     let clean: ((text: string) => string) | undefined
+    // biome-ignore lint/suspicious/noAssignInExpressions: made once, the first time it is needed.
     const cleaned = (text: string) => (clean ??= redactor(path.join(training.runsDir, run.id)))(text)
     const tail = () => {
       if (!run.log) return []

@@ -107,7 +107,9 @@ export async function gpuGflops(targetMs = 500): Promise<number | null> {
     const ms = dispatches === 1 ? once : await run(dispatches)
     return (dispatches * 2 * N * N * N) / (ms / 1000) / 1e9
   } finally {
-    buffers.forEach((b) => b.destroy())
+    buffers.forEach((b) => {
+      b.destroy()
+    })
     device.destroy()
   }
 }

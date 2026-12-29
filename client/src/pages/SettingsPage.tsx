@@ -12,6 +12,7 @@ const panel = 'divide-y divide-line rounded-lg border border-line bg-panel'
 
 function Row({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the `children`.
     <label className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-4">
       <span className="min-w-0 flex-1 basis-40">
         <span className="block text-sm font-medium">{title}</span>
@@ -30,6 +31,7 @@ function Toggle({ title, hint, checked, onChange }: {
 }) {
   return (
     <Row title={title} hint={hint}>
+      {/* biome-ignore lint/a11y/useAriaPropsForRole: a checkbox gives the switch its checked state itself. */}
       <input type="checkbox" role="switch" aria-label={title} checked={checked} onChange={(e) => onChange(e.target.checked)}
         className="h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-line-hover p-0.5 transition-colors before:block before:size-4 before:rounded-full before:bg-white before:transition-transform checked:bg-accent checked:before:translate-x-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft" />
     </Row>
@@ -109,12 +111,12 @@ export function SettingsPage() {
           checked={prefs.browserOnly} onChange={(browserOnly) => prefs.update({ browserOnly })} />
       </details>
 
-      <button className={btnSecondary} onClick={() => setConfirmReset(true)}>Restore defaults</button>
+      <button type="button" className={btnSecondary} onClick={() => setConfirmReset(true)}>Restore defaults</button>
       <Dialog title="Restore default settings?" open={confirmReset} onClose={() => setConfirmReset(false)}>
         <p className="my-4 text-sm text-muted">This resets the preferences on this page, including advanced settings. Agent access, projects, device permissions and test results stay as they are.</p>
         <div className="flex flex-wrap justify-end gap-2">
-          <button className={btnSecondary} onClick={() => setConfirmReset(false)}>Cancel</button>
-          <button className={btnPrimary} onClick={() => { prefs.reset(); setConfirmReset(false) }}>Restore defaults</button>
+          <button type="button" className={btnSecondary} onClick={() => setConfirmReset(false)}>Cancel</button>
+          <button type="button" className={btnPrimary} onClick={() => { prefs.reset(); setConfirmReset(false) }}>Restore defaults</button>
         </div>
       </Dialog>
     </div>

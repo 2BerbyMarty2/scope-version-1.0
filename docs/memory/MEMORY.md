@@ -42,6 +42,8 @@ Labels now follow reassigned, moved and renamed images. [Known issues](../KNOWN_
 
 Plan 16.1 was run on 2026-12-29 with public leaf photos: annotation recovery, try a model and training with publish passed. The real folder picker, "Show in folder", CUDA, out of memory and sleep are still unverified.
 
+Plan 16.4 was done on 2026-12-29: client tests, `corepack pnpm lint` and the rule that keeps new weights out of git.
+
 ## Keeping this handoff useful
 
 Update the review date and replace stale details when work changes hands.

@@ -21,7 +21,7 @@ async function open(projectId: string): Promise<GraphSaver> {
   const path = `/${encodeURIComponent(projectId)}/graph`
   const load = () => projectRequest<SavedGraph>(path)
   const stored = await load()
-  let content
+  let content: ReturnType<typeof durableContent>
   if (stored.content === null) {
     const flow = createFlow('Main flow')
     content = durableContent([flow], flow.id)

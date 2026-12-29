@@ -16,6 +16,10 @@ These choices are visible in the current implementation. Their tradeoffs explain
 | Run Python diagnostics through a Node adapter | The Device page can use OS and Python information unavailable in a browser. | The report format is a contract shared with the client. Keep the contract tests current. |
 | One pnpm workspace with the contracts in `shared/` (2026-12-28, [plan 08](plans/08-project-restructure.md)) | One install and one lockfile. Neither side imports the other's source. | Install from the root. The old plan's `apps/`, `features/` and `python/` moves were dropped, because they would break agent setups and demos for little gain. No data was migrated. |
 | An agent-started training run needs no click in the app (2026-12-28, [plan 09.4](plans/09-agent-access.md)) | The access level is the control, and only the person can choose Look and train. | An allowed agent can use the computer for hours without S.C.O.P.E. asking. |
+| Git ignores model folders under `models/`; only `models/leaf-detection-v1/` is tracked, no Git LFS (2026-12-29, [plan 16.4](plans/16-verification-and-polish.md)) | Publishing, downloading and importing no longer grow the repository, and a clone never lists a model without its weights. | Published models and their `model.json` need their own backup. `models/yolo11n/yolo11n.pt` is no longer tracked but remains in git history. |
+| Agent access stays as built: project and class names may go to cloud models once it is enabled, and the access level in Settings is the approval, with no click for each run (2026-12-29, confirmed by the user) | An agent can do a whole task without someone at the app. | Look only and Look and train are the only controls over what leaves the computer and what starts. |
+| Biome lints; its formatter stays off (2026-12-29) | One small dependency, and the existing style is kept. | Formatting is by hand. Turning it on would rewrite about 10,000 of 28,000 lines. |
+| No route-level code splitting (2026-12-29) | Every page opens at once after the first load. | The build still warns about one chunk of about 1,040 kB. |
 
 ## Decisions still open
 

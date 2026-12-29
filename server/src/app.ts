@@ -50,7 +50,10 @@ export async function buildApp(config: Config): Promise<{ app: FastifyInstance; 
           if (pathname !== '/api' && !pathname.startsWith('/api/')) return fastify(req, res)
           const run = (index: number): void => {
             const route = routes[index]
-            if (!route) return sendJson(res, 404, { error: 'There is nothing at this address.' })
+            if (!route) {
+              sendJson(res, 404, { error: 'There is nothing at this address.' })
+              return
+            }
             route.handler(req, res, () => run(index + 1))
           }
           run(0)

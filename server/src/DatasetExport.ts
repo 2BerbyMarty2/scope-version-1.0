@@ -113,7 +113,7 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
           format: request.format,
         }),
         onErrorLine: (line) => {
-          let progress
+          let progress: DatasetProgress
           try { progress = JSON.parse(line) } catch { return } // a library's warning
           if (Number.isSafeInteger(progress?.done) && Number.isSafeInteger(progress.total)) onProgress?.(progress)
         },

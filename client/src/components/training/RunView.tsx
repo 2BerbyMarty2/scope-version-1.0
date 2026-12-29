@@ -167,7 +167,7 @@ function Log({ text }: { text: string }) {
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent-soft">Log</summary>
-      <pre ref={box} tabIndex={0} aria-label="Training log"
+      <pre ref={box} tabIndex={0} role="group" aria-label="Training log"
         onScroll={(e) => {
           const el = e.currentTarget
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24

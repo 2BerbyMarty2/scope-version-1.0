@@ -1,0 +1,46 @@
+// Lint only. The formatter is off: at any line width it would rewrite about a third of the code, so the
+// existing hand-written style (2 spaces, single quotes, no semicolons) stays.
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["client/**", "server/**", "shared/**"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        // Scrolling boxes (logs, commands, long lists) take focus so the keyboard can scroll them.
+        "noNoninteractiveTabindex": "off",
+        // The image canvas and its box list handle the pointer on plain elements; keys are handled beside them.
+        "noStaticElementInteractions": "off",
+        // Fields focused on open are the one thing the person opened the dialog to do.
+        "noAutofocus": "off",
+        // role="group", "region" and "meter" are used on purpose: fieldset and meter don't style or lay out alike.
+        "useSemanticElements": "off"
+      },
+      "complexity": {
+        // Needed to beat the graph library's own styles and for the reduce-motion setting.
+        "noImportantStyles": "off"
+      },
+      "correctness": {
+        // Effects here re-run on chosen triggers (reload counters, ids) or only once. Adding or removing
+        // dependencies would change when they run, so each would need its own testing.
+        "useExhaustiveDependencies": "off"
+      },
+      "style": {
+        // Used where the code has already checked, under strict TypeScript.
+        "noNonNullAssertion": "off",
+        "useTemplate": "off"
+      },
+      "suspicious": {
+        // The lists keyed by position are never reordered or edited in place.
+        "noArrayIndexKey": "off",
+        // Used for parsed JSON that is checked field by field, and in tests.
+        "noExplicitAny": "off"
+      }
+    }
+  }
+}

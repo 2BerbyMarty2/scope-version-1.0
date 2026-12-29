@@ -40,5 +40,5 @@
 ## Development environment
 
 - Sandbox restrictions can prevent CPU and memory reads. The [baseline test run](memory/sessions/2026-12-28.md) passed with local hardware access.
-- Vite 8.3.0 warns about extensionless plugin imports and module format detection under its future native config loader. The current build succeeds.
-- The production build on 2026-12-28 emitted an approximately 890 kB minified JavaScript chunk. Measure route loading before choosing a splitting strategy.
+- The client ships as one JavaScript chunk of about 1,040 kB (294 kB gzip), and the build warns about it. Splitting the larger pages was measured on 2026-12-29 and not kept: see [the notes](memory/sessions/2026-12-29.md).
+- A model you published and committed shows in a fresh clone without weights, because git ignores them. It can be removed from its page but not downloaded.

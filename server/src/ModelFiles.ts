@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
-  chmodSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  chmodSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, type Stats,
 } from 'node:fs'
 import { mkdir, mkdtemp, open, rm, statfs } from 'node:fs/promises'
 import path from 'node:path'
@@ -193,7 +193,7 @@ export function modelFiles(projectRoot: string, runsDir: string, repository: () 
           throw new ImageRequestError(502, 'The file picker returned an invalid reply.')
         }
         let file: string
-        let stats
+        let stats: Stats
         try {
           file = realpathSync(value)
           stats = statSync(file)
@@ -225,7 +225,7 @@ export function modelFiles(projectRoot: string, runsDir: string, repository: () 
       const entry = chosen.get(token)
       if (!entry || Date.now() - entry.at > TOKEN_MS) throw new ImageRequestError(404, 'Choose the file again.')
       const base = catalogEntry(root, basedOn)
-      if (!base || base.type !== 'detection' || (base.kind ?? 'standard') !== 'standard') {
+      if (base?.type !== 'detection' || (base.kind ?? 'standard') !== 'standard') {
         throw new ImageRequestError(422, 'Choose a detection model from the catalog as the base.')
       }
       // Taken now, so a second request can't import the same choice twice.

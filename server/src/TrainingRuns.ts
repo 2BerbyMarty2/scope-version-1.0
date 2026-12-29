@@ -603,7 +603,7 @@ function readLog(file: string): string {
     const buffer = Buffer.alloc(Math.min(size, LOG_BYTES))
     const read = readSync(descriptor, buffer, 0, buffer.length, size - buffer.length)
     const text = buffer.toString('utf8', 0, read)
-      // eslint-disable-next-line no-control-regex
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: this strips the terminal control codes from the log.
       .replace(/\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-_])/g, '')
       .split('\n')
       .map((line) => line.split('\r').filter(Boolean).pop() ?? '')

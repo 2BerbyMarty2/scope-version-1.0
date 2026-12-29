@@ -55,6 +55,7 @@ function Command({ profile, command }: { profile: OsProfile; command: string }) 
   return (
     <code
       tabIndex={0}
+      role="group"
       aria-label={`${profile.shell} command: ${command}`}
       className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-line bg-canvas px-2.5 py-1.5 font-mono text-xs focus-visible:outline-2 focus-visible:outline-accent-soft"
     >

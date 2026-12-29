@@ -110,6 +110,7 @@ export function GraphFlowBar({ flows, activeFlowId, onSwitch, onCreate, onRename
         ref={menuRef}
         id={menuId}
         popover="auto"
+        role="group"
         aria-label="Flows"
         className="fixed m-0 max-h-80 overflow-y-auto rounded-lg border border-line bg-canvas p-1 text-fg shadow-2xl"
       >

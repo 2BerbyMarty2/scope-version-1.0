@@ -25,7 +25,7 @@ export function SettingsTab() {
             <h2 className="truncate text-sm font-semibold">{project.name}</h2>
             <p className="mt-1 text-sm text-muted">Change the name, models and directories.</p>
           </div>
-          <button className={btnSecondary} onClick={() => setEditing(true)}>Edit project</button>
+          <button type="button" className={btnSecondary} onClick={() => setEditing(true)}>Edit project</button>
         </div>
         <div className="p-5">
           <label htmlFor="image-directory" className="text-sm font-semibold">Default image directory</label>

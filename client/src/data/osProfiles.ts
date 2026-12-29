@@ -1,4 +1,4 @@
-import { NEEDS_THE_SERVER, hasGpu, type DeviceInfo } from '../device/types'
+import { type NEEDS_THE_SERVER, hasGpu, type DeviceInfo } from '../device/types'
 
 // What is specific to each operating system on the Device page: how models can run on it, how to look
 // up what a browser can't read, and how to set it up. The interfaces in components/os/ are built on

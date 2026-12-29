@@ -83,8 +83,7 @@ Test on demo data ([DEVELOPMENT.md](docs/DEVELOPMENT.md#demo-data)): `createDemo
 
 ## Decisions for the user
 
-- Agent access: whether project and class names may go to a cloud model. The plan assumes yes.
-- Whether weights in `models/` should stay in git. Each published run adds one.
+Both earlier questions were decided on 2026-12-29 ([DECISIONS.md](docs/DECISIONS.md)): model folders other than `leaf-detection-v1` are ignored by git, and agent access stays as built.
 
 ## Working with subagents
 
@@ -147,6 +146,10 @@ corepack pnpm test
 ```
 
 ```bash
+corepack pnpm lint
+```
+
+```bash
 for m in vision file_manager dataset_export computer_diagnostics; do .venv/bin/python -m unittest discover -s $m/tests -t .; done
 ```
 
@@ -176,3 +179,9 @@ Write real paths in place of `$R` and `$T` in both files.
 - Three of the five [16.1](docs/plans/16-verification-and-polish.md) items passed on PlantDoc leaf photos: annotation and recovery, try a model, and training with publish and comparison. No bugs found. Numbers are in [the session notes](docs/memory/sessions/2026-12-29.md).
 - Left open: the large export item (only the real folder picker and "Show in folder" are unchecked; needs a person or computer control) and the edge cases (CUDA, out of memory, sleep).
 - The stand-in Python in [Testing in the browser](#testing-in-the-browser) must also answer `pick` and `destination`, not only `choose`, or a real dialog opens.
+
+## Plan 16.4, repo hygiene (2026-12-29, not committed)
+
+- Done: Vitest in `client/test/`, `corepack pnpm lint` (Biome, lint only), the weights rule in `.gitignore` and both decisions. Lazy loading was measured and dropped. Numbers are in [the session notes](docs/memory/sessions/2026-12-29.md).
+- Checks then: 211 server tests, 31 client tests, 151 `vision`, 84 `file_manager`, 10 `dataset_export`, 141 `computer_diagnostics`.
+- Open in plan 16: 16.1 (real folder picker, "Show in folder", edge cases), 16.2 and 16.3.

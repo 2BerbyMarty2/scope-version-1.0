@@ -123,7 +123,7 @@ function Snippet({ title, hint, text }: { title: string; hint: string; text: str
         </div>
         <CopyButton text={text} label={title} />
       </div>
-      <pre tabIndex={0} aria-label={`Setup for ${title}`}
+      <pre tabIndex={0} role="group" aria-label={`Setup for ${title}`}
         className="mt-2 whitespace-pre-wrap rounded-md border border-line bg-field px-3 py-2 font-mono text-xs leading-5 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-accent-soft">{text}</pre>
     </div>
   )

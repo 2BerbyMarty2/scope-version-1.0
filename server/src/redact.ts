@@ -5,7 +5,7 @@
 export type Folder = [folder: string, placeholder: string]
 
 const SEPARATORS = String.raw`[\\/]+`
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]]/g, '\\$&')
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]]/g, '\\$&')
 
 // The folders of a full path (/a/b/, C:\a\, \\server\a\), spaces and all. Not the rest of a placeholder
 // or of a relative path, which follow a `>`, a letter or a dot.
@@ -21,7 +21,7 @@ export function redact(text: string, folders: Folder[], names: string[] = [], us
     if (parts.length < 2) continue
     const start = /^[\\/]/.test(folder) ? SEPARATORS : ''
     const windows = !folder.startsWith('/')
-    text = text.replace(new RegExp(`${start}${parts.map(escape).join(SEPARATORS)}(?![\\w.-])`, windows ? 'gi' : 'g'), placeholder)
+    text = text.replace(new RegExp(`${start}${parts.map(escapeRegExp).join(SEPARATORS)}(?![\\w.-])`, windows ? 'gi' : 'g'), placeholder)
   }
   // The pictures of a dataset and their label files, spaces and all.
   text = text.replace(/((?:images|labels)[\\/]+(?:train|val|test)[\\/]+)[^\\/\n:'"]+/g, '$1<file>')
@@ -30,6 +30,6 @@ export function redact(text: string, folders: Folder[], names: string[] = [], us
   // Any other full path keeps only its last part. Web addresses stay.
   text = text.replace(ANY_FOLDER, '<path>/')
   // What is left of a home folder whose start was cut off.
-  if (user.length >= 3) text = text.replace(new RegExp(`(?<![A-Za-z])${escape(user)}(?![A-Za-z])`, 'g'), '<user>')
+  if (user.length >= 3) text = text.replace(new RegExp(`(?<![A-Za-z])${escapeRegExp(user)}(?![A-Za-z])`, 'g'), '<user>')
   return text
 }

@@ -157,6 +157,8 @@ export class GraphSaver {
   private set(status: SaveStatus, message = '') {
     this.status = status
     this.message = message
-    this.listeners.forEach((listener) => listener())
+    this.listeners.forEach((listener) => {
+      listener()
+    })
   }
 }

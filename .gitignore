@@ -164,3 +164,8 @@ computer_diagnostics.json
 
 # v1's project list: it holds local folder paths, and v2 doesn't read it
 /data/projects.json
+
+# Model folders (Publish, Download and Import write them to models/<id>/). Only the leaf model that ships with
+# the app is tracked: a model.json without its weights would show up broken in a fresh clone.
+/models/*
+!/models/leaf-detection-v1/

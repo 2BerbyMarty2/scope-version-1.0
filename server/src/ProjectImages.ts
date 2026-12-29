@@ -29,7 +29,8 @@ export async function runImageModule(
       throw new ImageRequestError(503, result.reason === 'timeout' ? 'The file operation timed out.' : 'The local image service could not complete the request.')
     }
 
-    let reply
+    // Checked below.
+    let reply: any
     try {
       reply = JSON.parse(result.stdout)
     } catch {
