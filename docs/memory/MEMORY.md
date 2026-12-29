@@ -34,7 +34,7 @@ folder scan and local diagnostics endpoints.
 
 Preprocessing runs in Python. Named recipes keep their revision history. Preview boxes move with the image without changing saved labels. Folder processing and dataset exports continue when navigating away. Overview lists YOLO, COCO JSON and Pascal VOC exports. Only YOLO detection exports can be used for training. History supports comparison and publishing.
 
-Plans 13–15 cover polygons, batch and video inference, and executable graphs. Graphs currently save the diagram only. [Plan 16](../plans/16-verification-and-polish.md) tracks the remaining checks, including Windows and Linux.
+Plans 13–15 cover polygons, batch and video inference, and executable graphs. Graphs currently save the diagram only. [Plan 16](../plans/16-verification-and-polish.md) tracks the remaining checks, including Windows and Linux. [Plan 18](../plans/18-project-workflows.md) steps 18.4.1–18.4.3 are built: configurable project workflows, visible tabs, dynamic editor panels, Overview workflow steps & active jobs, and the Output tab (naming preview, folder delivery, streamed ZIP downloads, and shared Training dataset export); Plan 17.2 managed Data/in-project storage remains pending.
 
 Plan 16.1 was run on 2026-12-29 with public leaf photos: annotation recovery, try a model and training with publish passed. The real folder picker, "Show in folder", CUDA, out of memory and sleep are still unverified.
 

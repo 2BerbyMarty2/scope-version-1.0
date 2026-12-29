@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { projectStartPath } from '@scope/shared/workflowSchema'
 import { models } from '../../data/models'
 import type { Project } from '@scope/shared/types'
 import { IconButton } from '../ui/IconButton'
@@ -40,7 +41,7 @@ export function ProjectCard({ project, onEdit, onDelete }: ProjectCardProps) {
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
           <h3 className="truncate text-[15px] font-semibold leading-snug" title={project.name}>
-            <Link to={`/project/${project.id}`} className="after:absolute after:inset-0 focus-visible:outline-none">
+            <Link to={projectStartPath(project)} className="after:absolute after:inset-0 focus-visible:outline-none">
               {project.name}
             </Link>
           </h3>

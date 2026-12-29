@@ -2,16 +2,21 @@ import { useState } from 'react'
 import { models } from '../../data/models'
 import { MODEL_TYPE_LABELS, type Model } from '@scope/shared/types'
 import { inputField } from '../../styles'
-import { ModelTypeBadge } from './ModelTypeBadge'
-import { SupportBadge } from './SupportBadge'
+import { SUPPORT_STYLES } from './SupportBadge'
 import { TrainedBadge } from './TrainedBadge'
 import { ExternalLinkIcon, SearchIcon } from '../ui/icons'
 
 const STATUS: Record<Model['status'], { text: string; className: string }> = {
-  downloaded: { text: 'Downloaded', className: 'text-accent-soft' },
+  downloaded: { text: '✓ Downloaded', className: 'text-accent-soft' },
   downloading: { text: 'Downloading…', className: 'text-muted' },
-  available: { text: 'Available to download', className: 'text-faint' },
+  available: { text: '↓ Not downloaded', className: 'text-faint' },
 }
+
+const FILTERS = [
+  { id: 'all', label: 'All', matches: (_: Model) => true },
+  { id: 'downloaded', label: 'Downloaded', matches: (m: Model) => m.status === 'downloaded' },
+  { id: 'trained', label: 'Trained by you', matches: (m: Model) => m.kind === 'trained' },
+] as const
 
 interface ModelPickerProps {
   selectedIds: string[]
@@ -19,17 +24,22 @@ interface ModelPickerProps {
   // From the md breakpoint up, grow to fill the height its parent gives it (the list scrolls
   // inside) instead of stopping at a fixed height. The parent must have a height to give.
   fill?: boolean
+  // Off when the surrounding form shows the selected count itself.
+  showCount?: boolean
 }
 
-// A searchable checklist of every model. Searching only hides rows; models that
+// A searchable checklist of every model. Searching and filtering only hide rows; models that
 // are selected but filtered out stay selected.
-export function ModelPicker({ selectedIds, onChange, fill = false }: ModelPickerProps) {
+export function ModelPicker({ selectedIds, onChange, fill = false, showCount = true }: ModelPickerProps) {
   const [query, setQuery] = useState('')
 
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
+
   const q = query.trim().toLowerCase()
-  const visible = q
-    ? models.filter((m) => [m.name, m.description, MODEL_TYPE_LABELS[m.type]].join(' ').toLowerCase().includes(q))
-    : models
+  const matches = (FILTERS.find((f) => f.id === filter) ?? FILTERS[0]).matches
+  const visible = models.filter(
+    (m) => matches(m) && (!q || [m.name, m.description, MODEL_TYPE_LABELS[m.type]].join(' ').toLowerCase().includes(q)),
+  )
 
   function toggle(id: string) {
     onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
@@ -57,8 +67,22 @@ export function ModelPicker({ selectedIds, onChange, fill = false }: ModelPicker
         />
       </div>
 
+      <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5 border-b border-line px-2 py-1.5">
+        {FILTERS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={filter === option.id}
+            onClick={() => setFilter(option.id)}
+            className="cursor-pointer rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft aria-pressed:border-line-hover aria-pressed:bg-white/10 aria-pressed:text-fg"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
       {visible.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-muted">No models match “{query.trim()}”.</p>
+        <p className="flex-1 px-4 py-8 text-center text-sm text-muted">{q ? `No models match “${query.trim()}”.` : 'No models here yet.'}</p>
       ) : (
         // `relative` keeps the screen-reader-only text in each row inside this scrolling list; without it
         // those absolutely positioned spans belong to the dialog and stretch its scrollable height.
@@ -67,37 +91,39 @@ export function ModelPicker({ selectedIds, onChange, fill = false }: ModelPicker
         >
           {visible.map((model) => {
             const status = STATUS[model.status]
+            const support = SUPPORT_STYLES[model.support.status]
             return (
               <li key={model.id}>
-                {/* The name and the download status share the first line; the badges get the full
-                    width below, so a long row wraps instead of running under the status. */}
-                <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 transition-colors hover:bg-white/5 has-[:focus-visible]:bg-white/5">
+                <label className="flex cursor-pointer items-center gap-3 px-3 py-2 transition-colors hover:bg-white/5 has-[:checked]:bg-accent/10 has-[:focus-visible]:bg-white/5">
                   <input
                     type="checkbox"
                     checked={selectedIds.includes(model.id)}
                     onChange={() => toggle(model.id)}
-                    className="row-span-2 size-4 shrink-0 cursor-pointer accent-accent"
+                    className="size-4 shrink-0 cursor-pointer accent-accent"
                   />
-                  <p className="truncate text-sm font-medium">{model.name}</p>
-                  <div className="flex items-center gap-1.5">
-                    <span className={`shrink-0 text-xs ${status.className}`}>{status.text}</span>
-                    <a
-                      href={`/models/${model.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`Open the page for ${model.name} in a new tab`}
-                      title="Open model page in a new tab"
-                      className="shrink-0 rounded p-1 text-faint transition-colors hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft"
-                    >
-                      <ExternalLinkIcon width={14} height={14} />
-                    </a>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5">
+                      <p className="min-w-0 break-words text-sm font-medium">{model.name}</p>
+                      {model.kind === 'trained' && <TrainedBadge />}
+                    </div>
+                    <p className="truncate text-xs text-faint" title={model.support.reason}>
+                      <span aria-hidden="true" className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${support.dot}`} />
+                      {support.label}
+                      <span className="sr-only">: {model.support.reason}</span>
+                      {' · '}{model.description}
+                    </p>
                   </div>
-                  <div className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                    <ModelTypeBadge type={model.type} />
-                    {model.kind === 'trained' && <TrainedBadge />}
-                    <SupportBadge support={model.support} />
-                    <span className="max-w-full truncate">{model.description}</span>
-                  </div>
+                  <span className={`shrink-0 text-xs ${status.className}`}>{status.text}</span>
+                  <a
+                    href={`/models/${model.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open the page for ${model.name} in a new tab`}
+                    title="Open model page in a new tab"
+                    className="shrink-0 rounded p-1 text-faint transition-colors hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft"
+                  >
+                    <ExternalLinkIcon width={14} height={14} />
+                  </a>
                 </label>
               </li>
             )
@@ -105,9 +131,11 @@ export function ModelPicker({ selectedIds, onChange, fill = false }: ModelPicker
         </ul>
       )}
 
-      <p className="border-t border-line px-3 py-1.5 text-xs text-muted" aria-live="polite">
-        {selectedIds.length === 0 ? 'None selected' : `${selectedIds.length} selected`}
-      </p>
+      {showCount && (
+        <p className="border-t border-line px-3 py-1.5 text-xs text-muted" aria-live="polite">
+          {selectedIds.length === 0 ? 'None selected' : `${selectedIds.length} selected`}
+        </p>
+      )}
     </div>
   )
 }

@@ -80,7 +80,7 @@ export function useExportJob<Result>(projectId: string, kind: ExportJobKind, onC
   }, [job, retry])
 
   // Gives back the status of a refusal, if it was refused.
-  async function start(path: 'jobs' | 'folder-runs', body: unknown): Promise<number | undefined> {
+  async function start(path: 'jobs' | 'folder-runs' | 'deliveries', body: unknown): Promise<number | undefined> {
     setStarting(true)
     setError('')
     setJob(undefined)

@@ -28,13 +28,17 @@ export class ProjectError extends Error {
 function validate(project: unknown): Project {
   const result = projectRecord.safeParse(project)
   if (!result.success) throw new ProjectError(400, 'Check the project name, metadata and directory assignments.')
-  const { defaultImageDirectoryId, ...fields } = result.data
+  const { defaultImageDirectoryId, workflow, outputDefaults, ...fields } = result.data
   if (fields.directories.some((entry, index) => fields.directories.findIndex((d) => d.id === entry.id) !== index)) {
     throw new ProjectError(400, 'Each directory assignment needs a distinct ID.')
   }
-  return fields.directories.some((d) => d.id === defaultImageDirectoryId && d.access !== 'write')
-    ? { ...fields, defaultImageDirectoryId: defaultImageDirectoryId! }
-    : fields
+  const clean: Project = { ...fields }
+  if (fields.directories.some((d) => d.id === defaultImageDirectoryId && d.access !== 'write')) {
+    clean.defaultImageDirectoryId = defaultImageDirectoryId!
+  }
+  if (workflow) clean.workflow = workflow
+  if (outputDefaults) clean.outputDefaults = outputDefaults
+  return clean
 }
 
 function recipeName(value: unknown) {

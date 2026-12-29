@@ -8,7 +8,6 @@ import type { DirectoryAccess, ProjectDirectory } from '@scope/shared/types'
 export function useDirectoryEditor(initial: ProjectDirectory[]) {
   const [directories, setDirectories] = useState(initial)
   const [path, setPathText] = useState('')
-  const [access, setAccess] = useState<DirectoryAccess>('read')
   const [error, setError] = useState<string | null>(null)
 
   function setPath(text: string) {
@@ -31,7 +30,7 @@ export function useDirectoryEditor(initial: ProjectDirectory[]) {
       setError('This directory is already assigned. Change what it is used for in the list below.')
       return null
     }
-    return [...directories, { id: crypto.randomUUID(), path: normalized, access }]
+    return [...directories, { id: crypto.randomUUID(), path: normalized, access: 'read' }]
   }
 
   function add() {
@@ -52,8 +51,6 @@ export function useDirectoryEditor(initial: ProjectDirectory[]) {
     directories,
     path,
     setPath,
-    access,
-    setAccess,
     error,
     setError,
     add,

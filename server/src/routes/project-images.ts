@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { realpathSync } from 'node:fs'
+import { createReadStream, realpathSync, statSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ImageRequestError, projectImages } from '../ProjectImages.ts'
@@ -7,6 +7,7 @@ import { projectSummary } from '../ProjectSummary.ts'
 import { findExports } from '../ExportFinder.ts'
 import { batchPreprocess } from '../BatchPreprocess.ts'
 import { datasetExport } from '../DatasetExport.ts'
+import { deliveryExport } from '../DeliveryExport.ts'
 import { exportJobs } from '../ExportJobs.ts'
 import { exportProposals } from '../ExportProposals.ts'
 import { assignedPath, stillLeadsThere } from '../folderGrants.ts'
@@ -26,6 +27,7 @@ export function projectImageRoutes(
 ): Routes & { busy(projectId: string): boolean } {
   const preview = imagePreview(projectRoot)
   const dataset = datasetExport(projectRoot)
+  const delivery = deliveryExport(projectRoot)
   const batch = batchPreprocess(projectRoot)
   const jobs = exportJobs()
   const predict = modelInference(projectRoot)
@@ -54,6 +56,8 @@ export function projectImageRoutes(
 
   // POST /api/exports/jobs              starts a dataset export
   // POST /api/exports/folder-runs       starts preprocessing a whole folder
+  // POST /api/exports/deliveries        starts a named image/label folder or ZIP delivery
+  // GET  /api/exports/deliveries/:zipId/download   streams a finished ZIP delivery
   // GET  /api/exports/jobs?project=     the project's jobs, newest first
   // GET  /api/exports/jobs/:id          one job, with its progress
   // POST /api/exports/jobs/:id/cancel   stops it
@@ -63,6 +67,32 @@ export function projectImageRoutes(
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to export.')
     const path = url.pathname.slice('/api/exports/'.length)
     const project = url.searchParams.get('project') ?? ''
+    if (req.method === 'GET') {
+      const zipDownload = /^deliveries\/([^/]+)\/download$/.exec(path)?.[1]
+      if (zipDownload) {
+        const entry = delivery.getZip(decodeURIComponent(zipDownload))
+        if (!entry) throw new ImageRequestError(404, 'This ZIP download is no longer available. Run the export again.')
+        let size: number
+        try { size = statSync(entry.filePath).size } catch {
+          throw new ImageRequestError(404, 'This ZIP file is no longer available.')
+        }
+        const safeName = entry.downloadName.replace(/["\\\r\n]/g, '_')
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/zip')
+        res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`)
+        res.setHeader('Content-Length', String(size))
+        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        await new Promise<void>((resolve, reject) => {
+          const stream = createReadStream(entry.filePath)
+          stream.on('error', reject)
+          res.on('close', () => { stream.destroy(); resolve() })
+          res.on('finish', resolve)
+          stream.pipe(res)
+        })
+        return
+      }
+    }
     if (req.method === 'GET' && path === 'proposals') return sendJson(res, 200, proposals.list(project))
     const dismissed = /^proposals\/([^/]+)$/.exec(path)?.[1]
     if (dismissed) {
@@ -79,7 +109,7 @@ export function projectImageRoutes(
       if (id) return sendJson(res, 200, jobs.get(id))
     }
     const cancelled = /^jobs\/([^/]+)\/cancel$/.exec(path)?.[1]
-    if (path !== 'jobs' && path !== 'folder-runs' && !cancelled) throw new ImageRequestError(404, 'Unknown export request.')
+    if (path !== 'jobs' && path !== 'folder-runs' && path !== 'deliveries' && !cancelled) throw new ImageRequestError(404, 'Unknown export request.')
     if (req.method !== 'POST') throw new ImageRequestError(405, 'Method not allowed.')
     if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
       throw new ImageRequestError(403, 'Export from the app.')
@@ -97,6 +127,10 @@ export function projectImageRoutes(
       // The export a proposal asked for has started, so the proposal is done with.
       if (typeof input.proposal === 'string') proposals.remove(input.proposal, job.projectId)
       return sendJson(res, 202, job)
+    }
+    if (path === 'deliveries') {
+      const run = delivery.prepare(db, input, (id) => grants.get(id), (id) => destinations.get(id))
+      return sendJson(res, 202, jobs.start(input.project, 'delivery', run))
     }
     const run = batch.prepare(input, (id) => grants.get(id), (id) => destinations.get(id), (project) => {
       // Also refuses a source folder that is no longer assigned for reading.
@@ -278,6 +312,28 @@ export function projectImageRoutes(
       return sendJson(res, 200, { added, skipped: found.skipped })
     }
 
+    if (operation === 'delivery-preview') {
+      if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to preview output.')
+      if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        throw new ImageRequestError(403, 'Preview output from the app.')
+      }
+      const input = await readJson(req)
+      repository ??= new ProjectRepository(databasePath, { create: false })
+      const db = repository
+      const dropped = new AbortController()
+      res.once('close', () => dropped.abort())
+      for (const source of Array.isArray(input?.sources) ? input.sources.slice(0, 50) : []) {
+        const folder = grants.get(source?.grant)
+        if (!folder) continue
+        const identity = { projectId: String(input.project), directoryId: String(source.directory), directoryPath: folder.path }
+        const { moved } = await read('list', folder.root, '0', 'read', '', { reviews: db.imageReviews(identity) }) as { moved: [number, string][] }
+        db.reconnect(identity, moved)
+      }
+      const value = await delivery.preview(db, input, (id) => grants.get(id), dropped.signal)
+      if (!res.destroyed) sendJson(res, 200, value)
+      return
+    }
+
     if (operation === 'dataset-check') {
       if (req.method !== 'POST') throw new ImageRequestError(405, 'Use POST to check a dataset.')
       if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
@@ -426,6 +482,7 @@ export function projectImageRoutes(
   async function close() {
     const stopped = jobs.close()
     await Promise.race([Promise.all([...working, stopped]), new Promise((done) => setTimeout(done, 5000).unref())])
+    delivery.cleanup()
     repository?.close()
     repository = undefined
   }

@@ -1,13 +1,16 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { CloseIcon } from './icons'
 
-const sizes = { md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-3xl' }
+const sizes = { md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-3xl', '2xl': 'max-w-5xl' }
 
 interface DialogProps {
   open: boolean
   onClose: () => void
   title: string
   children: ReactNode
-  size?: 'md' | 'lg' | 'xl'
+  size?: keyof typeof sizes
+  // Adds a close (X) button beside the title.
+  closeButton?: boolean
   // Set while something is in flight that the dialog has to stay open for.
   locked?: boolean
 }
@@ -16,7 +19,7 @@ interface DialogProps {
 // Escape, and dims the page behind it. Children are only mounted while open,
 // so forms inside start fresh each time. Clicking the dimmed backdrop closes it,
 // except when that click was only dismissing a menu (popover) that was open.
-export function Dialog({ open, onClose, title, children, size = 'md', locked = false }: DialogProps) {
+export function Dialog({ open, onClose, title, children, size = 'md', locked = false, closeButton = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   // Whether a menu was open when the press began; the browser closes it before the click arrives.
   const menuOpenOnPress = useRef(false)
@@ -46,7 +49,20 @@ export function Dialog({ open, onClose, title, children, size = 'md', locked = f
     >
       {open && (
         <div className="p-6">
-          <h2 className="break-words text-lg font-semibold tracking-tight">{title}</h2>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="min-w-0 break-words text-lg font-semibold tracking-tight">{title}</h2>
+            {closeButton && (
+              <button
+                type="button"
+                aria-label="Close"
+                disabled={locked}
+                onClick={onClose}
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft"
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
           {children}
         </div>
       )}

@@ -9,7 +9,11 @@ export type ExportWork = (
 ) => Promise<unknown>
 
 const active = (job: ExportJob) => job.state === 'running' || job.state === 'cancelling'
-const FAILED: Record<ExportJobKind, string> = { dataset: 'The export failed.', preprocess: 'Preprocessing failed.' }
+const FAILED: Record<ExportJobKind, string> = {
+  dataset: 'The export failed.',
+  preprocess: 'Preprocessing failed.',
+  delivery: 'The output export failed.',
+}
 
 // Dataset exports and whole-folder preprocessing runs, which go on after the request that started them.
 // Kept in memory: one at a time across both kinds, and the last few finished ones.
@@ -95,7 +99,7 @@ export function exportJobs(keep = 20) {
 // that was killed outright (as stopping one is on Windows) can't, so what appeared during a run that was
 // stopped or broke off is removed here. Call it only once the program has ended.
 export async function removingStaging<T>(
-  destination: string, prefix: '.scope-export-' | '.scope-batch-', signal: AbortSignal | undefined, work: () => Promise<T>,
+  destination: string, prefix: '.scope-export-' | '.scope-batch-' | '.scope-delivery-', signal: AbortSignal | undefined, work: () => Promise<T>,
 ): Promise<T> {
   const staged = async () => (await readdir(destination).catch(() => [])).filter((name) => name.startsWith(prefix))
   const before = new Set(await staged())

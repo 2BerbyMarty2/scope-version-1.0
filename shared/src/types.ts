@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import type { OutputDefaults } from './deliverySchema.ts'
 import { downloadSource } from './modelFilesSchema.ts'
+import type { ProjectWorkflow } from './workflowSchema.ts'
 
 // What a project may do with a directory assigned to it: take data from it, save to it, or both.
 export type DirectoryAccess = 'read' | 'write' | 'both'
@@ -36,6 +38,8 @@ export interface Project {
   purpose?: string
   tags?: string[]
   defaultImageDirectoryId?: string
+  workflow?: ProjectWorkflow
+  outputDefaults?: OutputDefaults
 }
 
 export const modelTypeSchema = z.enum(['detection', 'segmentation', 'classification'])

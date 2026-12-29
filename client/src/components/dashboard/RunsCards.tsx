@@ -1,6 +1,8 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { bestEpoch, type Run } from '@scope/shared/trainingSchema'
+import type { Project } from '@scope/shared/types'
+import { isTabVisible } from '@scope/shared/workflowSchema'
 import { modelName, when } from '../history/format'
 import { trainingApi } from '../training/api'
 import { formatMetric, isActive, STATE_LABELS } from '../training/runs'
@@ -25,11 +27,14 @@ function comparisons(runs: Run[]) {
 }
 
 // The active job with the recent runs, and the runs that can be compared.
-export function RunsCards({ projectId, version }: { projectId: string; version: number }) {
+export function RunsCards({ project, version }: { project: Project; version: number }) {
+  const projectId = project.id
   const load = useCallback(() => trainingApi<Run[]>(projectId), [projectId])
   const { data, error, retry } = useLoad(load, version, anyActive)
   const history = `/project/${projectId}/history`
   const training = `/project/${projectId}/training`
+  const trainingVisible = isTabVisible(project, 'training')
+  const historyVisible = isTabVisible(project, 'history')
   const active = data?.find(isActive)
   // Newest first, without the one shown above.
   const recent = data?.filter((run) => run.id !== active?.id).slice(0, RECENT) ?? []
@@ -46,13 +51,15 @@ export function RunsCards({ projectId, version }: { projectId: string; version: 
             <progress className="h-1.5 w-full accent-accent" max={active.epochs} value={active.epoch}
               aria-label="Epochs finished" />
             <p className="text-xs text-muted">
-              {active.epoch} of {active.epochs} epochs · <Link to={training} className={textLink}>Open the job</Link>
+              {active.epoch} of {active.epochs} epochs
+              {trainingVisible && <> · <Link to={training} className={textLink}>Open the job</Link></>}
             </p>
           </div>
         )}
         {!data?.length ? (
           <p className="text-sm text-muted">
-            No training runs yet. <Link to={training} className={textLink}>Start one on the Training tab</Link>.
+            No training runs yet.{' '}
+            {trainingVisible && <Link to={training} className={textLink}>Start one on the Training tab</Link>}
           </p>
         ) : (
           <>
@@ -71,12 +78,14 @@ export function RunsCards({ projectId, version }: { projectId: string; version: 
                       {failed && (
                         <>
                           {run.error && <p className="line-clamp-3 break-words text-xs text-danger-soft">{run.error}</p>}
-                          <p className="text-xs">
-                            <Link to={training} className={textLink}
-                              aria-label={`Check the settings and start again, after the run of ${when(run.createdAt)}`}>
-                              Check the settings and start again
-                            </Link>
-                          </p>
+                          {trainingVisible && (
+                            <p className="text-xs">
+                              <Link to={training} className={textLink}
+                                aria-label={`Check the settings and start again, after the run of ${when(run.createdAt)}`}>
+                                Check the settings and start again
+                              </Link>
+                            </p>
+                          )}
                         </>
                       )}
                     </li>
@@ -84,7 +93,7 @@ export function RunsCards({ projectId, version }: { projectId: string; version: 
                 })}
               </ul>
             )}
-            <p className="text-sm"><Link to={history} className={textLink}>All runs in History</Link></p>
+            {historyVisible && <p className="text-sm"><Link to={history} className={textLink}>All runs in History</Link></p>}
           </>
         )}
       </Card>
@@ -108,11 +117,13 @@ export function RunsCards({ projectId, version }: { projectId: string; version: 
                   </li>
                 ))}
               </ul>
-              <p className="text-sm">
-                <Link to={history} className={textLink} aria-label={`Compare the runs on ${group[0].run.datasetName} in History`}>
-                  Compare in History{group.length > COMPARED_RUNS && ` (${group.length} runs)`}
-                </Link>
-              </p>
+              {historyVisible && (
+                <p className="text-sm">
+                  <Link to={history} className={textLink} aria-label={`Compare the runs on ${group[0].run.datasetName} in History`}>
+                    Compare in History{group.length > COMPARED_RUNS && ` (${group.length} runs)`}
+                  </Link>
+                </p>
+              )}
             </div>
           ))}
         </Card>

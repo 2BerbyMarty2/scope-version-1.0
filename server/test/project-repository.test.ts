@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import { presetWorkflow } from '@scope/shared/workflowSchema'
 import { ProjectRepository } from '../src/ProjectRepository.ts'
 
 test('projects survive reopening SQLite and browser imports preserve existing records', async () => {
@@ -200,6 +201,44 @@ test('a graph is saved per project and a stale save is refused', async () => {
     assert.deepEqual(db.labelCounts(project.id), { classes: 0, labeledImages: 0, emptyImages: 0, boxes: 0 })
     db.remove(project.id)
     assert.equal(db.graph(project.id).revision, 0)
+  } finally {
+    db.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('project workflows and output defaults persist and survive partial edits', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'scope-workflow-'))
+  const filename = join(directory, 'projects.sqlite')
+  let db = new ProjectRepository(filename)
+  try {
+    const wf = presetWorkflow('process-and-label')
+    const defaults = {
+      folderName: 'tea-leaves', layout: 'flat' as const, pattern: 'leaf_{index:04}',
+      startIndex: 1, padding: 4, content: 'both' as const,
+    }
+    const created = db.create({ name: 'Workflow project', modelIds: [], directories: [], workflow: wf, outputDefaults: defaults })
+    assert.deepEqual(created.workflow, wf)
+    assert.deepEqual(created.outputDefaults, defaults)
+
+    // Unrelated partial update must preserve workflow and outputDefaults.
+    const renamed = db.update(created.id, { description: 'Keep my workflow' })
+    assert.deepEqual(renamed.workflow, wf)
+    assert.deepEqual(renamed.outputDefaults, defaults)
+
+    // Invalid workflow is rejected.
+    assert.throws(() => db.update(created.id, {
+      workflow: { ...wf, startTab: 'training' },
+    }), { status: 400 })
+
+    // Reopen SQLite and verify isolation from a second project.
+    const other = db.create({ name: 'Legacy project', modelIds: [], directories: [] })
+    assert.equal(other.workflow, undefined)
+    db.close()
+    db = new ProjectRepository(filename)
+    assert.deepEqual(db.list().find((p) => p.id === created.id)?.workflow, wf)
+    assert.deepEqual(db.list().find((p) => p.id === created.id)?.outputDefaults, defaults)
+    assert.equal(db.list().find((p) => p.id === other.id)?.workflow, undefined)
   } finally {
     db.close()
     await rm(directory, { recursive: true, force: true })

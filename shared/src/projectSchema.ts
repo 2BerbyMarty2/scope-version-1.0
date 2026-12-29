@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { outputDefaultsSchema } from './deliverySchema.ts'
+import { projectWorkflowSchema } from './workflowSchema.ts'
 
 const id = z.string().min(1).max(160)
 export const projectFields = z.object({
@@ -13,6 +15,8 @@ export const projectFields = z.object({
     access: z.enum(['read', 'write', 'both']),
   })).max(200),
   defaultImageDirectoryId: id.nullable().optional(),
+  workflow: projectWorkflowSchema.nullable().optional(),
+  outputDefaults: outputDefaultsSchema.nullable().optional(),
 })
 
 export const projectRecord = projectFields.extend({

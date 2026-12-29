@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isTabVisible } from '@scope/shared/workflowSchema'
 import { btnSecondary } from '../../styles'
 import type { Project } from '@scope/shared/types'
 import { CountsCard } from './CountsCard'
@@ -25,6 +26,9 @@ function Cards({ project }: { project: Project }) {
     }
   }, [])
 
+  const showRuns = !project.workflow || isTabVisible(project, 'training') || isTabVisible(project, 'history')
+  const showExports = !project.workflow || isTabVisible(project, 'output') || isTabVisible(project, 'training')
+
   return (
     <section aria-labelledby="dashboard-heading" className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
@@ -33,8 +37,8 @@ function Cards({ project }: { project: Project }) {
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CountsCard project={project} version={version} />
-        <ExportCard projectId={project.id} version={version} />
-        <RunsCards projectId={project.id} version={version} />
+        {showExports && <ExportCard project={project} version={version} />}
+        {showRuns && <RunsCards project={project} version={version} />}
       </div>
     </section>
   )

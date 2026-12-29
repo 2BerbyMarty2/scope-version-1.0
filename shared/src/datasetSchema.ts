@@ -82,9 +82,9 @@ export interface DatasetProgress {
   total: number
 }
 
-// A dataset export or whole-folder preprocessing run that goes on in the server after the page is left.
-// Jobs are kept in the server's memory: a restart ends and forgets them.
-export type ExportJobKind = 'dataset' | 'preprocess'
+// A dataset export, whole-folder preprocessing run, or named delivery export that goes on in the server
+// after the page is left. Jobs are kept in the server's memory: a restart ends and forgets them.
+export type ExportJobKind = 'dataset' | 'preprocess' | 'delivery'
 export type ExportJobState = 'running' | 'cancelling' | 'cancelled' | 'failed' | 'completed'
 
 export interface ExportJob<Result = unknown> {

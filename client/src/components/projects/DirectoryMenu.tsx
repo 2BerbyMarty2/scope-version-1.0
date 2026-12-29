@@ -15,7 +15,7 @@ interface DirectoryMenuProps {
   placeholder?: string
 }
 
-// Picks one of the project's assigned directories - the same popover pattern as AccessMenu,
+// Picks one of the project's assigned directories - the popover pattern,
 // and for the same reason: a native <select>'s open list ignores the page's dark theme, so
 // it opens in the browser's top layer instead (a card's rounded corners or scrolling can't
 // cut it off), the browser handles clicking outside, Escape and returning focus, and arrow

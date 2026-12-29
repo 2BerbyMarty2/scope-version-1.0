@@ -16,6 +16,7 @@ Extensions include [training resume and deletion](plans/10-training-lifecycle.md
 
 ## Proposed work
 
+- [Project workflows, visible tabs and named outputs](plans/18-project-workflows.md)
 - [Project-owned data, Kaggle browsing and portable backups](plans/17-managed-project-data.md)
 - [Polygons and segmentation](plans/13-polygons-and-segmentation.md)
 - [Batch inference, video and model evaluation](plans/14-batch-inference-video-and-models.md)

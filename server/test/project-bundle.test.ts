@@ -8,6 +8,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { MAX_BUNDLE_BYTES, type BundleImportReply } from '@scope/shared/projectBundleSchema'
+import { presetWorkflow } from '@scope/shared/workflowSchema'
 import { createStep, OP_DEFINITIONS } from '@scope/shared/preprocessSteps'
 import type { Runner } from '../src/process.ts'
 import { ProjectRepository } from '../src/ProjectRepository.ts'
@@ -217,4 +218,27 @@ test('ids that would reach another address are refused, and a deleted class neve
   const bundle = JSON.parse(JSON.stringify(stale.exportBundle(left.project.id)))
   assert.deepEqual(bundle.images.map((image: { boxes: unknown[] }) => image.boxes), [[], []])
   assert.equal(database().db.importBundle(bundle, 'import').imported!.id, left.project.id)
+})
+
+test('project bundles round-trip workflow and output defaults and accept legacy bundles', () => {
+  const from = database()
+  const wf = presetWorkflow('process-and-label')
+  const defaults = {
+    folderName: 'tea-leaves', layout: 'flat' as const, pattern: 'leaf_{index:04}',
+    startIndex: 1, padding: 4, content: 'both' as const,
+  }
+  const project = from.db.create({ name: 'Configured', modelIds: [], directories: [], workflow: wf, outputDefaults: defaults })
+  const bundle = JSON.parse(JSON.stringify(from.db.exportBundle(project.id)))
+
+  const to = database()
+  assert.deepEqual(to.db.importBundle(bundle, 'import').imported, { id: project.id, name: 'Configured' })
+  const restored = to.db.list().find((entry) => entry.id === project.id)!
+  assert.deepEqual(restored.workflow, wf)
+  assert.deepEqual(restored.outputDefaults, defaults)
+
+  // Legacy bundle without workflow or outputDefaults still imports cleanly.
+  const { workflow: _w, outputDefaults: _o, ...legacyProject } = bundle.project
+  const legacyBundle = { ...bundle, project: { ...legacyProject, id: 'legacy-bundle-id', name: 'Legacy' } }
+  assert.deepEqual(to.db.importBundle(legacyBundle, 'import').imported, { id: 'legacy-bundle-id', name: 'Legacy' })
+  assert.equal(to.db.list().find((entry) => entry.id === 'legacy-bundle-id')?.workflow, undefined)
 })

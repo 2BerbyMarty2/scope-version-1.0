@@ -11,6 +11,7 @@ import time
 from file_manager import status
 
 from .dataset import check, export
+from .delivery import delivery_export, delivery_preview
 
 
 def progress():
@@ -47,7 +48,13 @@ def main():
     [operation] = sys.argv[1:]
     request = json.load(sys.stdin)
     try:
-        result = {"check": check, "export": export}[operation](request, progress())
+        operations = {
+            "check": check,
+            "export": export,
+            "delivery-preview": delivery_preview,
+            "delivery-export": delivery_export,
+        }
+        result = operations[operation](request, progress())
     except ImportError:
         result = status.error("Install Pillow, numpy and OpenCV in the local Python environment to export.")
     except OSError as error:

@@ -15,10 +15,12 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { OverviewTab } from './pages/project/OverviewTab'
 import { AnnotationTab } from './pages/project/AnnotationTab'
+import { OutputTab } from './pages/project/OutputTab'
 import { TrainingTab } from './pages/project/TrainingTab'
 import { GraphTab } from './pages/project/GraphTab'
 import { HistoryTab } from './pages/project/HistoryTab'
 import { SettingsTab } from './pages/project/SettingsTab'
+import { VisibleTabGuard } from './pages/project/VisibleTabGuard'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-1.5 sm:px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-soft ${
@@ -121,10 +123,11 @@ export function App() {
       {/* An opened project brings its own top bar instead of the main header. */}
       <Route path="project/:projectId" element={<ProjectPage />}>
         <Route index element={<OverviewTab />} />
-        <Route path="annotation" element={<AnnotationTab />} />
-        <Route path="training" element={<TrainingTab />} />
-        <Route path="graph" element={<GraphTab />} />
-        <Route path="history" element={<HistoryTab />} />
+        <Route path="annotation" element={<VisibleTabGuard tab="editor"><AnnotationTab /></VisibleTabGuard>} />
+        <Route path="output" element={<VisibleTabGuard tab="output"><OutputTab /></VisibleTabGuard>} />
+        <Route path="training" element={<VisibleTabGuard tab="training"><TrainingTab /></VisibleTabGuard>} />
+        <Route path="graph" element={<VisibleTabGuard tab="graph"><GraphTab /></VisibleTabGuard>} />
+        <Route path="history" element={<VisibleTabGuard tab="history"><HistoryTab /></VisibleTabGuard>} />
         <Route path="settings" element={<SettingsTab />} />
       </Route>
     </Routes>

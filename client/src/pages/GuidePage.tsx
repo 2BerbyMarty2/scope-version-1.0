@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { isTabVisible, type ProjectTabId } from '@scope/shared/workflowSchema'
 import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon } from '../components/ui/icons'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -16,6 +17,7 @@ interface Topic {
   action: string
   path: string
   project?: boolean
+  tab?: ProjectTabId
 }
 
 const topics: Topic[] = [
@@ -46,7 +48,7 @@ const topics: Topic[] = [
     intro: 'A directory is a folder on your computer. Assigning one tells the project where you intend to read images or save results.',
     steps: [
       ['Choose a folder', 'In Overview, choose Assign directories. Use Browse… to pick a folder, or type a full path such as ~/Pictures/leaves.'],
-      ['Choose access', 'Use Read from for source images, Save to for results or Read & save for both. Add the directory and save your changes.'],
+      ['Choose access', 'Tick Read from for source images, Save to for results, or both. Add the directory and save your changes.'],
       ['Check the Images menu', 'Open Annotation & Preprocessing and choose Images. Choose a readable directory and use Confirm folder access to select the matching path in the system picker.'],
     ],
     note: 'The browser shows PNG, JPEG and WebP images in the selected folder. A confirmed folder is remembered for reading; use Forget folder in the ⋯ menu beside the directory, or Forget access on Overview, to require the picker again. Originals stay untouched.',
@@ -86,18 +88,18 @@ const topics: Topic[] = [
       ['Try a model', 'On a project image, open Annotate → Suggestions, pick a downloaded model and choose Run model. Lower the minimum confidence to see more boxes. Choose which of your classes each model class means, then Accept the boxes you want. Nothing is added to your labels until you accept it.'],
     ],
     note: 'Real image edits save automatically. Use Mark as reviewed (empty) for images with no objects. Return to the image in the same tab to recover interrupted edits. Practice boxes are temporary. Polygon drawing is unavailable.',
-    action: 'Open Annotation & Preprocessing', path: '/annotation', project: true,
+    action: 'Open Editor', path: '/annotation', project: true, tab: 'editor',
   },
   {
     id: 'training', label: 'Training', title: 'Train a model on your labels',
     intro: 'Training teaches a copy of a base model to find the classes you labeled. It learns from an exported dataset and leaves the base model and your images as they are.',
     steps: [
-      ['Export a dataset', 'Review your images, then open the project’s Overview and choose Export dataset. Pick YOLO, COCO JSON or Pascal VOC; only YOLO can be trained here. The export goes on if you leave the page. Training needs a training and a validation share.'],
+      ['Export a dataset', 'Review your images, then open Output (or Overview on classic projects) and choose Export dataset. Pick YOLO, COCO JSON or Pascal VOC; only YOLO can be trained here. The export goes on if you leave the page. Training needs a training and a validation share.'],
       ['Choose the settings', 'Open Training, pick the export and a base model, and set epochs, image size and batch. Choose Review, check the settings and choose Start training.'],
       ['Follow the run', 'The page shows progress, losses, accuracy and the log. Training keeps running if you close the page or the app. Cancel run stops it and keeps the checkpoints saved so far.'],
     ],
     note: 'One run can train at a time. A run that was cancelled or cut off can be resumed from its last finished epoch, as long as its dataset export is unchanged. Open History to compare runs that used the same export, to add a completed run’s best weights to the model library, and to delete runs you no longer need.',
-    action: 'Open Training', path: '/training', project: true,
+    action: 'Open Training', path: '/training', project: true, tab: 'training',
   },
   {
     id: 'preprocess', label: 'Preprocessing', title: 'Preview changes to an image',
@@ -106,12 +108,12 @@ const topics: Topic[] = [
       ['Start with one step', 'Open a project image, choose Preprocess and add Brightness / Contrast. Adjust one value at a time and watch the result.'],
       ['Compare the effect', 'Use Show original to compare, or toggle a step off and on. Try adding Grayscale and use the arrows to change the order of the steps.'],
       ['Check the boxes', 'Boxes move with the image when you crop, flip, resize or rotate it. The panel says when a box is cut off or no longer in the image. Your saved boxes do not change.'],
-      ['Process the whole folder', 'Under Whole folder, choose where to save (a writable directory or any folder) and Run on all images. The copies go into a new numbered folder. Stay on this page until it finishes.'],
+      ['Process the whole folder', 'Under Whole folder, choose where to save (a writable directory or any folder) and Run on all images. The copies go into a new numbered folder. You can also use Output to rename, organize and export processed images and labels to a folder or ZIP.'],
       ['Save a recipe', 'Choose Save as new and name the steps. Pick the recipe again later in this project, and use Save to store changes as its next version. The Version list opens earlier ones; Save as latest version brings one back.'],
       ['Return to labeling', 'Switch to Annotate to see the original image. Switch back to Preprocess to continue adjusting the preview.'],
     ],
     note: 'Results come from the same Python steps later tools will use. Original files stay untouched, and steps you have not saved as a recipe reset when you leave the editor. The practice sample only approximates some steps.',
-    action: 'Open Annotation & Preprocessing', path: '/annotation', project: true,
+    action: 'Open Editor', path: '/annotation?panel=preprocess', project: true, tab: 'editor',
   },
   {
     id: 'graph', label: 'Graph', title: 'Map models to directories',
@@ -122,7 +124,7 @@ const topics: Topic[] = [
       ['Organize the diagram', 'Drag items into position or choose Arrange to line them up in two columns.'],
     ],
     note: 'Connections describe an idea. Drawing them never starts training or moves files. Graphs are saved with the project as you edit.',
-    action: 'Open Graph', path: '/graph', project: true,
+    action: 'Open Graph', path: '/graph', project: true, tab: 'graph',
   },
   {
     id: 'settings', label: 'Settings', title: 'Customize your workspace',
@@ -130,9 +132,9 @@ const topics: Topic[] = [
     steps: [
       ['Set your preferences', 'Pick an accent color, reduce motion or change the order of project cards. Changes save automatically.'],
       ['Expand Advanced settings', 'Choose the distance between graph dots and enable snapping to align nodes while dragging. Browser-only speed test skips YOLO timing the next time you run a test on Device.'],
-      ['Set up one project', 'Open a project and choose Settings in its top bar. Edit the project or select a readable directory to open by default in Annotation & Preprocessing.'],
+      ['Set up one project', 'Open a project and choose Settings in its top bar. Customize Workflow & tabs (starting point, visible tabs, tool panels, step order and starting page), edit project details or choose a default image directory.'],
     ],
-    note: 'Restore defaults resets app preferences only. Your projects, directory choices, device permissions and speed test results stay intact.',
+    note: 'Restore defaults resets app preferences only. Your projects, workflow choices, directory choices, device permissions and speed test results stay intact.',
     action: 'Open Settings', path: '/settings',
   },
   {
@@ -168,7 +170,10 @@ function OpenTool({ topic }: { topic: Topic }) {
   const [selected, setSelected] = useState('')
   const project = projects.find((p) => p.id === selected) ?? projects[0]
   const needsProject = topic.project && !project
-  const path = topic.project ? (project ? `/project/${project.id}${topic.path}` : '/') : topic.path
+  const hiddenInProject = Boolean(project && topic.tab && !isTabVisible(project, topic.tab))
+  const path = topic.project
+    ? (project ? (hiddenInProject ? `/project/${project.id}/settings#workflow-tabs` : `/project/${project.id}${topic.path}`) : '/')
+    : topic.path
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -178,8 +183,9 @@ function OpenTool({ topic }: { topic: Topic }) {
         </select>
       )}
       {needsProject && <span className="text-sm text-muted">Create a project to try this tool.</span>}
+      {hiddenInProject && <span className="text-sm text-muted">This tab is hidden in {project?.name}’s workflow.</span>}
       <Link to={path} target="_blank" rel="noopener noreferrer" className={btnPrimary}>
-        {needsProject ? 'Open Projects' : topic.action}
+        {needsProject ? 'Open Projects' : hiddenInProject ? 'Open Workflow & tabs' : topic.action}
         <ExternalLinkIcon className="shrink-0" width={15} height={15} />
         <span className="sr-only"> (opens in a new tab)</span>
       </Link>

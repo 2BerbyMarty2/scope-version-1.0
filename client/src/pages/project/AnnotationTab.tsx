@@ -23,6 +23,7 @@ import { SuggestionOverlay } from '../../components/suggest/SuggestionOverlay'
 import { SuggestionPanel } from '../../components/suggest/SuggestionPanel'
 import { useSuggestions } from '../../components/suggest/useSuggestions'
 import { computePreviewStyle, type PipelineStep } from '@scope/shared/preprocessSteps'
+import { editorTabLabel, effectiveEditorTools } from '@scope/shared/workflowSchema'
 import { useProject } from './useProject'
 
 type ToolsTab = 'images' | 'annotate' | 'preprocess'
@@ -62,13 +63,34 @@ export function AnnotationTab() {
 
 function AnnotationWorkspace() {
   const project = useProject()
-  // A link to one image, such as a problem listed by the dataset export.
+  const editorTools = effectiveEditorTools(project.workflow)
+  const headingLabel = editorTabLabel(project.workflow)
+  const visibleToolsTabs = TOOLS_TABS.filter((entry) =>
+    entry.id === 'images' ||
+    (entry.id === 'annotate' && editorTools.boxes) ||
+    (entry.id === 'preprocess' && editorTools.preprocess),
+  )
+  // A link to one image, such as a problem listed by the dataset export, or a workflow step panel.
   const [searchParams, setSearchParams] = useSearchParams()
   const [linked, setLinked] = useState(() => ({ directory: searchParams.get('directory'), image: searchParams.get('image') }))
+  const requestedPanel = searchParams.get('panel')
+  const [tab, setTab] = useState<ToolsTab>(() => {
+    if (requestedPanel === 'preprocess' && editorTools.preprocess) return 'preprocess'
+    if (requestedPanel === 'annotate' && editorTools.boxes) return 'annotate'
+    return 'images'
+  })
   useEffect(() => {
-    if (searchParams.has('image')) setSearchParams({}, { replace: true })
+    if (requestedPanel === 'preprocess' && editorTools.preprocess) setTab('preprocess')
+    else if (requestedPanel === 'annotate' && editorTools.boxes) setTab('annotate')
+  }, [requestedPanel, editorTools.boxes, editorTools.preprocess])
+  useEffect(() => {
+    if (searchParams.has('image') || searchParams.has('panel')) setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams])
-  const [tab, setTab] = useState<ToolsTab>('images')
+  useEffect(() => {
+    if (!visibleToolsTabs.some((entry) => entry.id === tab)) {
+      setTab(visibleToolsTabs[0]?.id ?? 'images')
+    }
+  }, [tab, visibleToolsTabs])
   const [tool, setTool] = useState<ShapeTool>('box')
   const [directoryId, setDirectoryId] = useState(linked.directory ?? project.defaultImageDirectoryId ?? '')
   const [selection, setSelection] = useState<ImageSelection>()
@@ -115,12 +137,20 @@ function AnnotationWorkspace() {
     url: imageUrl('image', { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint }),
   }
   const ready = image && image.url === loaded?.url && image.url !== failedUrl
-  const editable = tab === 'annotate' && (ready || practice) && !heldDraft
+  const editable = editorTools.boxes && tab === 'annotate' && (ready || practice) && !heldDraft
   const preview = useProcessedImage(
-    tab === 'preprocess' && ready && saved ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint } : undefined, steps, boxes)
+    editorTools.preprocess && tab === 'preprocess' && ready && saved
+      ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint }
+      : undefined,
+    steps,
+    boxes,
+  )
   const processed = showOriginal ? undefined : preview.processed
   const suggestions = useSuggestions(
-    ready && saved ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint } : undefined)
+    editorTools.suggestions && editorTools.boxes && ready && saved
+      ? { grant: selection.grant, name: selection.name, fingerprint: saved.fingerprint }
+      : undefined,
+  )
   const dirty = saved
     ? JSON.stringify([classes, boxes]) !== JSON.stringify([saved.classes, saved.boxes])
     : practice && !!(classes.length || boxes.length)
@@ -250,6 +280,7 @@ function AnnotationWorkspace() {
 
   // Ctrl/Cmd+S saves, adding Enter instead goes on to the next image, and 1–9 pick a class.
   useEffect(() => {
+    if (!editorTools.boxes) return
     async function saveAndNext() {
       if ((saved?.reviewed && !dirty) || await save(true)) setAdvance((value) => value + 1)
     }
@@ -271,7 +302,7 @@ function AnnotationWorkspace() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [saved, dirty, save, editable, classes])
+  }, [editorTools.boxes, saved, dirty, save, editable, classes])
 
   // Removing the last box calls for an explicit empty review. Class-only edits
   // can save on an unreviewed image without changing its review status.
@@ -336,7 +367,7 @@ function AnnotationWorkspace() {
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    const ids = TOOLS_TABS.map((t) => t.id)
+    const ids = visibleToolsTabs.map((t) => t.id)
     const at = ids.indexOf(tab)
     const next =
       e.key === 'ArrowRight' ? ids[(at + 1) % ids.length]
@@ -353,7 +384,7 @@ function AnnotationWorkspace() {
   return (
     // ProjectPage gives main the height left below the top bar on a wide screen.
     <div className="flex flex-col gap-3 lg:h-full">
-      <h2 className="sr-only">Annotation & Preprocessing</h2>
+      <h2 className="sr-only">{headingLabel}</h2>
 
       <section className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
@@ -384,7 +415,7 @@ function AnnotationWorkspace() {
               onSelect={setSelectedBoxId}
               onRemove={removeBox}
               onHover={setHoveredBoxId}
-              overlay={saved && <SuggestionOverlay suggestions={suggestions} classes={classes} boxes={boxes} />}
+              overlay={editorTools.suggestions && saved && <SuggestionOverlay suggestions={suggestions} classes={classes} boxes={boxes} />}
             />
           ) : image && ready && tab === 'preprocess' && loaded ? (
             <ZoomViewport view={view} onViewChange={setView} size={processed ?? loaded}>
@@ -409,7 +440,16 @@ function AnnotationWorkspace() {
           ) : (
             <div className="text-center">
               <p className="mb-3 text-sm text-muted">Select an image in the Images tab.</p>
-              <button type="button" className={btnSecondary} onClick={() => { setPractice(true); setTab('annotate') }}>Practice on a sample</button>
+              <button
+                type="button"
+                className={btnSecondary}
+                onClick={() => {
+                  setPractice(true)
+                  setTab(editorTools.boxes ? 'annotate' : 'preprocess')
+                }}
+              >
+                Practice on a sample
+              </button>
             </div>
           )}
         </div>
@@ -418,7 +458,7 @@ function AnnotationWorkspace() {
           <div role="group" aria-label="Open image" className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2">
             {/* Previous, Next and the name are drawn here by ProjectImageList. */}
             <div ref={setBarSlot} className="flex min-w-0 flex-1 items-center gap-3" />
-            {ready && saved && !heldDraft && (
+            {editorTools.boxes && ready && saved && !heldDraft && (
               <>
                 <p role="status" className="text-sm text-muted">
                   {saving ? 'Saving…' : needsEmptyReview ? 'Confirm the empty image to save' : dirty ? 'Unsaved changes' : saved.reviewed ? (saved.boxes.length ? 'Annotations saved' : 'Saved as empty') : 'Awaiting review'}
@@ -437,7 +477,7 @@ function AnnotationWorkspace() {
         {/* Its own box, with a gap to the canvas rather than a shared divider. */}
         <div className="flex min-h-0 flex-none flex-col rounded-lg border border-line bg-panel lg:w-72">
           <div role="tablist" aria-label="Tools" onKeyDown={onKeyDown} className="flex gap-1 border-b border-line px-2 pt-2">
-            {TOOLS_TABS.map(({ id, label }) => {
+            {visibleToolsTabs.map(({ id, label }) => {
               const selected = id === tab
               return (
                 <button
@@ -512,7 +552,7 @@ function AnnotationWorkspace() {
                 if (!closeImage()) return
                 setPractice(false)
                 setSelection(next)
-                setTab('annotate')
+                setTab(editorTools.boxes ? 'annotate' : 'preprocess')
               }} />}
 
             {heldDraft && <div className="mb-4 space-y-2">
@@ -578,7 +618,7 @@ function AnnotationWorkspace() {
                   onRename={renameClass}
                 />
 
-                {saved && <SuggestionPanel
+                {editorTools.suggestions && saved && <SuggestionPanel
                   suggestions={suggestions}
                   classes={classes}
                   boxes={boxes}
@@ -630,10 +670,12 @@ function AnnotationWorkspace() {
               <PreprocessPanel steps={steps} onChange={setSteps} />
             </div>}
             {/* Kept while another tab is open, since removing it would stop a run. */}
-            <div hidden={tab !== 'preprocess'} className="mt-3 shrink-0">
-              <FolderRun project={project} sourceDirectoryId={directoryId}
-                sourceGrant={folderGrant || undefined} steps={steps} />
-            </div>
+            {editorTools.preprocess && (
+              <div hidden={tab !== 'preprocess'} className="mt-3 shrink-0">
+                <FolderRun project={project} sourceDirectoryId={directoryId}
+                  sourceGrant={folderGrant || undefined} steps={steps} />
+              </div>
+            )}
           </div>
         </div>
       </section>

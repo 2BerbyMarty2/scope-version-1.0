@@ -14,7 +14,7 @@ Phases 01 to 09 are built apart from the extensions listed in [HANDOFF](../../HA
 | [08 · Project restructure](08-project-restructure.md) | Existing v2 app | Built: standalone Fastify server, one install, shared contracts, components in feature folders. |
 | [09 · Agent access](09-agent-access.md) | 06, 07 and 08.2 | Ask an agent about projects and image counts, then train through it. |
 
-## Extension plans (10–17)
+## Extension plans (10–18)
 
 Built on top of Phases 01–09. Phases 10–12 are built. [Phase 16](16-verification-and-polish.md) records verification results.
 
@@ -28,10 +28,11 @@ Built on top of Phases 01–09. Phases 10–12 are built. [Phase 16](16-verifica
 | [15 · Executable Graph flows](15-graph-execution.md) | 07, 12.1, 14.2 | Validate, preview and run multi-stage pipelines built on the Graph tab. |
 | [16 · Verification and repo hygiene](16-verification-and-polish.md) | 01–09 | Real-data acceptance, Claude Code/Desktop MCP tests, cross-platform checks, Vitest, linting and open decisions. |
 | [17 · Project data and Kaggle browsing](17-managed-project-data.md) | 11, 12 | Copy local or Kaggle datasets into projects and move or restore the workspace with its files. |
+| [18 · Project workflows and visible tabs](18-project-workflows.md) | 02, 03, 12 and 17 for managed files | Choose tabs and steps per project, then organize and export processed images and labels. |
 
 ## Start here
 
-For project-owned datasets, start with [17 · Project data and Kaggle browsing](17-managed-project-data.md). The labeling, export, training and history path works. [10](10-training-lifecycle.md), [11](11-directory-workflows-and-backups.md) and [12](12-background-exports-and-formats.md) are built. Other work includes extensions ([13](13-polygons-and-segmentation.md) through [15](15-graph-execution.md)) and the remaining native dialog, hardware, MCP client and cross-platform checks in [16](16-verification-and-polish.md).
+For configurable tabs, labeling workflows and named output folders, see [Plan 18](18-project-workflows.md). For project-owned datasets, start with [17 · Project data and Kaggle browsing](17-managed-project-data.md). The labeling, export, training and history path works. [10](10-training-lifecycle.md), [11](11-directory-workflows-and-backups.md) and [12](12-background-exports-and-formats.md) are built. Other work includes extensions ([13](13-polygons-and-segmentation.md) through [15](15-graph-execution.md)) and the remaining native dialog, hardware, MCP client and cross-platform checks in [16](16-verification-and-polish.md).
 
 ## Completion checklist for each phase
 

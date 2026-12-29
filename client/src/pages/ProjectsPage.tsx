@@ -136,6 +136,7 @@ export function ProjectsPage() {
         initialMetadata={editing ?? undefined}
         initialModelIds={editing?.modelIds}
         initialDirectories={editing?.directories}
+        initialWorkflow={editing?.workflow}
         existingNames={projects.filter((p) => p.id !== editing?.id).map((p) => p.name)}
         onClose={() => setEditing(null)}
         onSubmit={async (input) => {

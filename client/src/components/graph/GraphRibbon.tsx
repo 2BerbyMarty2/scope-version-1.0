@@ -25,7 +25,7 @@ interface RibbonMenuProps {
 // One "Add …" button and its dropdown of the project's assigned items. Each row is both
 // draggable (dropped onto the canvas at the cursor) and clickable (added at a default position —
 // the fallback for anyone who isn't dragging). The popover positioning follows the same
-// `popover="auto"` + `beforetoggle` pattern as AccessMenu.tsx, but opens upward from the ribbon.
+// `popover="auto"` + `beforetoggle` pattern as DirectoryMenu.tsx, but opens upward from the ribbon.
 function RibbonMenu({ kind, label, emptyText, icon, items, onAddNode }: RibbonMenuProps) {
   const menuId = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)

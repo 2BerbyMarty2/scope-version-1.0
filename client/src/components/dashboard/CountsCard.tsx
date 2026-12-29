@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { directoryName } from '@scope/shared/directories'
 import type { FolderSummary, ProjectSummary } from '@scope/shared/summarySchema'
 import type { Project } from '@scope/shared/types'
+import { editorTabLabel, isTabVisible } from '@scope/shared/workflowSchema'
 import { requestProjectImage } from '../annotate/ProjectImageList'
 import { count } from '../export/labels'
 import { Card, textLink } from './Card'
@@ -32,6 +33,8 @@ export function CountsCard({ project, version }: { project: Project; version: nu
   )
   const { data, error, retry } = useLoad(load, version)
   const editor = `/project/${project.id}/annotation`
+  const editorVisible = isTabVisible(project, 'editor')
+  const editorName = editorTabLabel(project.workflow)
 
   const tiles = data && [
     { term: 'Images', value: total(data.folders, (folder) => folder.images) },
@@ -76,14 +79,16 @@ export function CountsCard({ project, version }: { project: Project; version: nu
                       <p className="truncate text-sm font-medium" title={directory?.path}>{name}</p>
                       <p className="break-words text-xs text-muted">
                         {left === null
-                          ? 'Not available. Confirm this folder in Annotation to count its images. If you already have, check that it is still there.'
+                          ? `Not available. Confirm this folder in ${editorVisible ? editorName : 'Output'} to count its images. If you already have, check that it is still there.`
                           : `${count(folder.images!, 'image')} · ${folder.reviewed} reviewed · ${left} unreviewed · ${folder.needsCheck} ${folder.needsCheck === 1 ? 'needs' : 'need'} a check`}
                       </p>
                     </div>
-                    {left === null ? (
-                      <Link to={link} className={`${textLink} text-sm`} aria-label={`Confirm ${name} in Annotation`}>Confirm folder</Link>
+                    {!editorVisible ? (
+                      <span className="text-xs text-muted">{folder.images ? `${folder.images} images` : ''}</span>
+                    ) : left === null ? (
+                      <Link to={link} className={`${textLink} text-sm`} aria-label={`Confirm ${name} in ${editorName}`}>Confirm folder</Link>
                     ) : left + folder.needsCheck! > 0 ? (
-                      <Link to={link} className={`${textLink} text-sm`} aria-label={`Continue annotating ${name}`}>Continue annotating</Link>
+                      <Link to={link} className={`${textLink} text-sm`} aria-label={`Open ${name} in ${editorName}`}>Open in {editorName}</Link>
                     ) : (
                       <span className="text-sm text-muted">{folder.images ? 'All reviewed' : 'No images'}</span>
                     )}
