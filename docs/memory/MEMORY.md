@@ -7,7 +7,7 @@ and [lessons](lessons.md). The [feature inventory](../FEATURES.md) tracks implem
 
 ## Where to resume
 
-[HANDOFF.md](../../HANDOFF.md) lists the remaining work in order, how to split it between subagents, and what is unverified.
+[HANDOFF.md](../../HANDOFF.md) records completed tasks and outstanding checks.
 
 The main navigation now includes [Guide](../../client/src/pages/GuidePage.tsx).
 Update its walkthroughs when tool labels, persistence or capabilities change.
@@ -28,17 +28,13 @@ folder scan and local diagnostics endpoints.
   `scope-projects` can be imported from the Projects page.
 - [Annotation](../../client/src/pages/project/AnnotationTab.tsx) saves classes and boxes for real images in SQLite. Real image edits autosave, with same-tab recovery for interrupted saves. Empty reviews require confirmation. Practice boxes and preprocessing steps not saved as a recipe remain temporary.
 
-## Open work
+## Implementation and open work
 
-Trying a model (Annotate → Suggestions) training on an export and run history work. The editor has zoom, pan, undo and class rename. Confirmed folders are remembered, datasets can be re-added, and a whole folder can be preprocessed. Every task in [HANDOFF](../../HANDOFF.md) is done, including agent access; what remains is extensions (polygons and the rest of plans 11–16) and the checks under "Not verified yet".
+[Plans 01–12](../plans/README.md) are built. The editor supports zoom, pan, undo, class renaming and suggestions on one image. Confirmed folders reopen for reading. Labels follow reassigned, moved and renamed images with [some limitations](../KNOWN_ISSUES.md).
 
-Annotation shows folder review progress and can navigate across thumbnail pages.
-Graph flows are saved per project, and Overview has a dashboard. The [nine plans](../plans/README.md)
-cover the workflow through training and run comparison, plus a project restructure and agent access (all built; see each plan for what is left). Images are read through the Python file manager, and confirmed folders are remembered.
-The `/api` routes run in the Fastify server in `server/`. The contracts it shares with the client are in `shared/src/` (plan 08, built).
+Preprocessing runs in Python. Named recipes keep their revision history. Preview boxes move with the image without changing saved labels. Folder processing and dataset exports continue when navigating away. Overview lists YOLO, COCO JSON and Pascal VOC exports. Only YOLO detection exports can be used for training. History supports comparison and publishing.
 
-The Preprocess panel shows real Python results on project images. Steps can be saved as named, versioned recipes. Boxes follow the geometry steps in the preview; saved labels never change. Overview exports reviewed images as a versioned YOLO dataset, with or without a recipe. Finished exports are recorded in SQLite and listed there. The Training tab trains on them. A whole folder can also be preprocessed without an export.
-Labels now follow reassigned, moved and renamed images. [Known issues](../KNOWN_ISSUES.md) lists the remaining cases.
+Plans 13–15 cover polygons, batch and video inference, and executable graphs. Graphs currently save the diagram only. [Plan 16](../plans/16-verification-and-polish.md) tracks the remaining checks, including Windows and Linux.
 
 Plan 16.1 was run on 2026-12-29 with public leaf photos: annotation recovery, try a model and training with publish passed. The real folder picker, "Show in folder", CUDA, out of memory and sleep are still unverified.
 

@@ -3,7 +3,7 @@
 Browses and manages the directories a project has been given access to: listing, reading,
 writing, moving, copying, sending things to the Trash, revealing them in Finder/Explorer, and
 the native folder and file picker dialogs. Python only. A browser can't get a real file path or open a
-folder, so this is server-side by design. The Node server calls the read-only image bridge and the model-files bridge.
+folder, so this is server-side by design. The Node server calls bridges for project images, model files, run removal and database backups.
 
 This file is written for agents and developers changing this folder. Read **Rules** before
 editing anything.
@@ -46,7 +46,7 @@ responsible for a piece of the API. Users only ever touch `FileManager`.
 | `writing.py` | `WritingMixin`: `create_folder`, `write_file`, `write_json`, `rename`, `move`, `copy` |
 | `trash.py` | `TrashMixin`: `remove` (send to the OS Trash/Recycle Bin, per platform) |
 | `desktop.py` | `DesktopMixin`: `reveal` (show in Finder/Explorer/the file manager), `pick_folder` (the native folder dialog), `pick_file` (the native file dialog) |
-| `project_images.py` | not a mixin: the read-only command the Node server runs (`choose`, `list`, `thumbnail`, `image`, `inspect`), printing one JSON result. Tested from `server/test/project-images.test.ts` |
+| `project_images.py` | not a mixin: the command the Node server runs (`choose`, `pick`, `destination`, `reveal`, `list`, `thumbnail`, `image`, `inspect`), printing one JSON result. Tested from `server/test/project-images.test.ts` |
 | `model_files.py` | not a mixin: the command the Node server runs to manage model files (`pick`, and `trash <models folder> <id>`, which only takes an ordinary folder directly inside it), printing one JSON result |
 | `run_files.py` | not a mixin: `trash <runs folder> <run id>` sends one training run's folder to the Trash, printing one JSON result |
 | `backup.py` | not a mixin: asks for the folder to save a database backup in, printing one JSON result |
@@ -146,10 +146,8 @@ tests fake its own OS-command sections.
 
 ## Known gaps
 
-- **Only the read-only image operations, `reveal`, `pick_file` and removing a model folder have a
-  Node bridge.** Annotation can browse confirmed folders. General file browsing and output operations still need an app interface.
-- **No `watch`.** Live updates need a persistent-connection design (SSE or similar) nothing
-  else in this repo uses yet - left for the pass that adds the HTTP layer.
+- **General file management has no app interface.** The server uses specific commands for image browsing, native pickers, revealing exports, sending model and run folders to the Trash and choosing a backup destination.
+- **No `watch`.** Live updates need a persistent-connection design (SSE or similar) for the local HTTP server.
 - **`move`/`copy` don't cross between two different assigned directories.** Both only work
   within one `Directory` for now.
 - **`read_bytes` returns real bytes to a Python caller, not a stream.** How a future HTTP

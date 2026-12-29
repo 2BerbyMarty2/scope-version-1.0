@@ -1,35 +1,24 @@
-# Proposed roadmap
+# Roadmap
 
-## Milestone 1 · Reopen labeled photos
+[Plans 01–12](plans/README.md) are implemented. The [feature inventory](FEATURES.md) describes current capabilities. [Plan 16](plans/16-verification-and-polish.md) and the [session notes](memory/sessions/2026-12-29.md) distinguish completed checks from outstanding ones.
 
-**Built.** Opening images, saving and recovering boxes, remembered folders and zoom work. The full acceptance check remains.
+## Implemented milestones
 
-Finish [local file access](plans/01-project-images.md) and [annotation storage](plans/02-annotation.md). Open two different photos, draw different boxes on each, restart the app and recover both sets of labels. Verify the source photos are unchanged.
+| Workflow | Verification and limits |
+| --- | --- |
+| [Open photos](plans/01-project-images.md) and [recover labels](plans/02-annotation.md) | Real-photo checks passed for restart recovery, empty reviews, unchanged originals and replacement warnings. |
+| [Preprocess](plans/03-preprocessing.md) and [export datasets](plans/05-datasets.md) | Exports with and without a recipe and repeatable splits passed on 199 images. The native folder picker and Show in folder still need testing. |
+| [Try a detector](plans/04-models.md), [train and compare runs](plans/06-training.md) | Real-data training, publishing and held-out comparisons passed. CUDA, memory exhaustion and sleep recovery remain open. |
+| [Review project progress](plans/07-graph-dashboard.md) | Overview shows progress and Graph saves diagrams. Graph execution is proposed. |
+| [Run the standalone server](plans/08-project-restructure.md) and [connect an agent](plans/09-agent-access.md) | Headless Claude Code passed acceptance steps 1–6. Interactive Claude Code and Claude Desktop remain unverified. |
 
-## Milestone 2 · Build a reusable dataset
+Extensions include [training resume and deletion](plans/10-training-lifecycle.md), [folder selection and backups](plans/11-directory-workflows-and-backups.md), and [background exports and additional formats](plans/12-background-exports-and-formats.md).
 
-**Mostly built.** Export, recipes and moved boxes work. See the [handoff](../HANDOFF.md) for the gaps.
+## Proposed work
 
-Use [dataset export](plans/05-datasets.md) to produce a reproducible training and validation split from original images. Add [preprocessing](plans/03-preprocessing.md) once transformed pixels and labels can be checked together.
+- [Project-owned data, Kaggle browsing and portable backups](plans/17-managed-project-data.md)
+- [Polygons and segmentation](plans/13-polygons-and-segmentation.md)
+- [Batch inference, video and model evaluation](plans/14-batch-inference-video-and-models.md)
+- [Executable graph flows](plans/15-graph-execution.md)
 
-## Milestone 3 · Train and evaluate a model
-
-**Built.** Not yet checked on real data.
-
-Use [model management](plans/04-models.md) to verify one detector on a real picture. Then [train and record a run](plans/06-training.md) on an exported dataset. Reopen the output model and compare predictions on the same held-out images.
-
-## Milestone 4 · Review project progress
-
-**Built.**
-
-[Persist graphs and complete the dashboard](plans/07-graph-dashboard.md).
-
-## Alongside · Restructure the project
-
-**Built.** The [project restructure](plans/08-project-restructure.md) added a standalone server, one install from the root and shared contracts, and sorted the client's components into folders.
-
-## Later · Connect an agent
-
-[Agent access](plans/09-agent-access.md) lets an agent app on this computer read project progress and start training through the local server. **Built**, not yet tried from Claude Code or Claude Desktop.
-
-See the [implementation checklist and dependencies](plans/README.md) for sequencing and [feature inventory](FEATURES.md) for current capabilities. These milestones are proposals without committed delivery dates.
+Windows and Linux verification also remains open. No delivery dates are committed.

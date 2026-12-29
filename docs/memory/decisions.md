@@ -10,6 +10,6 @@
 
 - Install from the root. Contracts go in `shared/src/`; `client/src` and `server/src` never import from each other. Keep the names `client/` and `server/` and leave the Python packages in the root. See [plan 08](../plans/08-project-restructure.md).
 
-## Pending
+## Storage and server
 
 Project and annotation storage, browser import and image access are decided and recorded in [the decision record](../DECISIONS.md). The Fastify server has replaced the Vite plugins.

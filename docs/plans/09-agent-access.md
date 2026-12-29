@@ -1,6 +1,6 @@
 # 09 · Agent access
 
-Written 2026-12-28. 09.1 to 09.4 are built; not yet tried from Claude Code or Claude Desktop. Let an agent app on this computer (Claude Code, Claude Desktop or another MCP client) look through projects, count images, and start and follow training. Uses the server from [08.2](08-project-restructure.md), training from [06](06-training.md) and the image counts from [07](07-graph-dashboard.md).
+Written 2026-12-28. 09.1 to 09.4 are built. [Headless Claude Code passed steps 1–6](16-verification-and-polish.md). Interactive Claude Code and Claude Desktop remain unverified. [Plan 12](12-background-exports-and-formats.md) added dataset checks and export proposals. Let an agent app on this computer (Claude Code, Claude Desktop or another MCP client) look through projects, count images, and start and follow training. Uses the server from [08.2](08-project-restructure.md), training from [06](06-training.md) and the image counts from [07](07-graph-dashboard.md).
 
 ## Goal
 
@@ -122,7 +122,7 @@ Use the [demo data](../DEVELOPMENT.md#demo-data) or a temporary root and databas
 
 On 2026-12-29 steps 1 to 6 passed with headless Claude Code on demo data ([notes](../memory/sessions/2026-12-29.md)). Step 7 (Claude Desktop) has not been run.
 
-Then run the server tests and `corepack pnpm build`, and update [Features](../FEATURES.md), [Architecture](../ARCHITECTURE.md), [Decisions](../DECISIONS.md), [Known issues](../KNOWN_ISSUES.md), `CLAUDE.md` and the [handoff](../memory/MEMORY.md).
+Then run the server tests and `corepack pnpm build`, and update [Features](../FEATURES.md), [Architecture](../ARCHITECTURE.md), [Decisions](../DECISIONS.md), [Known issues](../KNOWN_ISSUES.md), `AGENTS.md` and the [handoff](../memory/MEMORY.md).
 
 ## Risks and unknowns
 
@@ -133,13 +133,11 @@ Then run the server tests and `corepack pnpm build`, and update [Features](../FE
 
 ## Later
 
-- **Export:** the agent prepares the settings and the user confirms the folder in the system picker. Exports currently stop when their request closes, so they would first need to become background jobs like training.
 - **Chat panel in the app,** reusing the `/api/agent/*` routes.
 - **Labeling help,** only as suggestions the user accepts.
 
-## Decisions for the owner
+## Decisions and extensions
 
-1. Is an access level enough, or should each agent-started run also wait for a click in the app? The plan assumes the level is enough.
-2. May project and class names go to a cloud model? The plan assumes yes once access is on.
+The [decision record](../DECISIONS.md) confirms that the access level controls training approval and that project and class names may reach cloud models when access is enabled.
 
-Plan [12](12-background-exports-and-formats.md) added `check_dataset` (Look only) and `propose_dataset_export` (Look and train).
+[Plan 12](12-background-exports-and-formats.md) added `check_dataset` (Look only) and `propose_dataset_export` (Look and train). The user reviews an export proposal in Overview, chooses a destination and starts the background job.

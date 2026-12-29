@@ -1,6 +1,6 @@
 # model-info: the catalog
 
-One JSON file per model that **can be downloaded**, named after the model's `id`. These are the standard models in the app's Models list. The app reads every `*.json` file in this folder and validates it against `modelInfoSchema` in `shared/src/types.ts`. A file that doesn't match is skipped and reported in the browser console, so a typo can't break the app.
+One JSON file per standard model, named after the model's `id`. These are the standard models in the app's Models list. The app reads every `*.json` file in this folder and validates it against `modelInfoSchema` in `shared/src/types.ts`. A file that doesn't match is skipped and reported in the browser console, so a typo can't break the app.
 
 ## Onboarded is not downloaded
 
@@ -98,11 +98,11 @@ Every file has its own `support` block, so you can switch models on one by one a
 
 ## Adding a model
 
-To make a model available to download, copy an existing file, change the `id` (it must be unique and match the file name), the `name` and the details, and set `order` (lower numbers come first in the list).
+To add a model to the catalog, copy an existing file, change the `id` (it must be unique and match the file name), the `name` and the details, and set `order` (lower numbers come first in the list).
 
 ## What is not stored here
 
-- **Whether a model is onboarded or downloaded**: that comes from the folder and the weights file in `models/`, so it can't go stale in a file. ("Downloading" is placeholder until a server can run downloads.)
+- **Whether a model is onboarded or downloaded**: that comes from the folder and the weights file in `models/`, so it can't go stale in a file. The downloads store tracks live transfers separately.
 - **Which projects use a model**: that is stored on the project.
 
 ## Download sources

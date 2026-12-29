@@ -1,6 +1,6 @@
 # 16 · Real-data verification, cross-platform checks and repo hygiene
 
-Drafted 2026-12-28. Tracks the unverified acceptance checks listed in [HANDOFF.md](../../HANDOFF.md), [ROADMAP.md](../ROADMAP.md) and [09 · Agent access](09-agent-access.md), plus the open decisions and remaining developer tooling items from [CLAUDE.md](../../CLAUDE.md).
+Drafted 2026-12-28. Tracks the unverified acceptance checks listed in [HANDOFF.md](../../HANDOFF.md), [ROADMAP.md](../ROADMAP.md) and [09 · Agent access](09-agent-access.md), plus the open decisions and remaining developer tooling items from [AGENTS.md](../../AGENTS.md).
 
 ## Goal
 
@@ -21,7 +21,7 @@ Drafted 2026-12-28. Tracks the unverified acceptance checks listed in [HANDOFF.m
 
 Run against `corepack pnpm demo` (never the real database):
 
-- [ ] Connect **Claude Code** via `claude mcp add scope -- node /full/path/to/scope/server/src/mcp/index.ts` and walk through all 7 acceptance steps in [09-agent-access.md](09-agent-access.md):
+- [ ] Connect **Claude Code** using the `claude mcp add` command from **Settings → Agent access** in the demo, including its root and port and walk through all 7 acceptance steps in [09-agent-access.md](09-agent-access.md):
   - [x] Access Off refuses every tool with setup guidance.
   - [x] Look only matches Overview dashboard counts and refuses `start_training`.
   - [x] Look and train starts a 1-epoch run that appears live in the open Training tab without reloading.
@@ -44,8 +44,8 @@ Run against `corepack pnpm demo` (never the real database):
   - 2026-12-29: new weights are ignored; `leaf-detection-v1` stays tracked.
 - [x] **Decision — agent access policy:** Confirm in [DECISIONS.md](../DECISIONS.md) that project/class names may be sent to cloud models once Agent access is enabled and that the access level (without a per-run app click) is the desired approval model.
   - 2026-12-29: accepted as is.
-- [x] **Client tests (Vitest):** Install Vitest (already chosen in [CLAUDE.md](../../CLAUDE.md)) and add unit tests for critical client logic: `viewMath.ts`, `boxHistory.ts`, `annotationDraft.ts`, `compat.ts`, `compare.ts`, and `modelList.ts`. Wire into root `corepack pnpm test`.
-- [x] **Linting and formatting:** Add Biome or ESLint + Prettier (chosen in [CLAUDE.md](../../CLAUDE.md)) with a `corepack pnpm lint` script covering `client/`, `server/` and `shared/`.
+- [x] **Client tests (Vitest):** Install Vitest (already chosen in [AGENTS.md](../../AGENTS.md)) and add unit tests for critical client logic: `viewMath.ts`, `boxHistory.ts`, `annotationDraft.ts`, `compat.ts`, `compare.ts`, and `modelList.ts`. Wire into root `corepack pnpm test`.
+- [x] **Linting and formatting:** Add Biome or ESLint + Prettier (chosen in [AGENTS.md](../../AGENTS.md)) with a `corepack pnpm lint` script covering `client/`, `server/` and `shared/`.
   - 2026-12-29: Biome, lint only. The formatter was not applied.
 - [x] **Bundle & Vite cleanup:** Measure route load times for the ~890 kB client chunk and lazy-load heavy routes (`DevicePage`, `GraphTab`, `GuidePage`, `ModelPage`) if worthwhile; resolve the Vite 8 extensionless plugin import warning in [client/vite.config.ts](../../client/vite.config.ts).
   - 2026-12-29: measured, and lazy loading was not worth keeping. The import warning no longer appears, including with `--configLoader native`.
