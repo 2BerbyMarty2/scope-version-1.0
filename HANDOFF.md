@@ -18,7 +18,7 @@ Finish the path from labeled photos to a trained model: try a model on an image,
 
 1. **The v2 baseline is commit `30563dd`** (not pushed). Task 1 is commit `5f96cd8`. Task 2 is `09ca5d0`. Task 3 is `3c2bc5b`. Task 4 is `32955bd`. Task 5 is committed on top of it. Don't use `git stash`, `git checkout` or `git clean`, which can destroy that work.
 2. **The user's own app may be running on port 5173 with their real database** (`data/.scope/projects.sqlite`). It restarts when server files change, so a half-written migration would run on real data. Ask the user to stop it before you change the tables. Use a separate database and port for your own checks (see [Testing in the browser](#testing-in-the-browser)).
-3. Read [CLAUDE.md](CLAUDE.md), then only the plan for the task at hand.
+3. Read [AGENTS.md](AGENTS.md), then only the plan for the task at hand.
 
 ## Tasks, in order
 
@@ -104,7 +104,7 @@ Use subagents for the building. The main session plans, owns the shared files, c
 4. Connect the pieces yourself, then run all the checks.
 5. Send a fresh agent the changed files to review for bugs. Don't tell it what you expect. Check its findings before acting on them.
 
-**Only the main session edits these**, because several tasks need them: `server/src/ProjectRepository.ts`, `server/src/routes/*.ts`, `client/src/pages/project/*.tsx`, `CLAUDE.md`, `HANDOFF.md` and `docs/`.
+**Only the main session edits these**, because several tasks need them: `server/src/ProjectRepository.ts`, `server/src/routes/*.ts`, `client/src/pages/project/*.tsx`, `AGENTS.md`, `HANDOFF.md` and `docs/`.
 
 **Put this in every subagent's brief**
 

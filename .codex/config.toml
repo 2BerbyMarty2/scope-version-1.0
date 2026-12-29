@@ -1,0 +1,2 @@
+# Codex reads only the first 32 KiB of AGENTS.md by default; ours is longer.
+project_doc_max_bytes = 131072
