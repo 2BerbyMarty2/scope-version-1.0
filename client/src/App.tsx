@@ -109,7 +109,7 @@ export function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
-      {/* An opened project brings its own sidebar layout instead of the top header. */}
+      {/* An opened project brings its own top bar instead of the main header. */}
       <Route path="project/:projectId" element={<ProjectPage />}>
         <Route index element={<OverviewTab />} />
         <Route path="annotation" element={<AnnotationTab />} />

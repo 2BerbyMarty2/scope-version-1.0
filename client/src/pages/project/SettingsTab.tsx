@@ -14,7 +14,7 @@ export function SettingsTab() {
   const readable = project.directories.filter((d) => d.access !== 'write')
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Project settings</h1>
         <p className="mt-1 text-sm text-muted">These changes apply only to this project.</p>
@@ -23,7 +23,7 @@ export function SettingsTab() {
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold">{project.name}</h2>
-            <p className="mt-1 text-sm text-muted">Change the name, models and directories.</p>
+            <p className="mt-1 text-sm text-muted">Change the name, description, purpose and tags.</p>
           </div>
           <button type="button" className={btnSecondary} onClick={() => setEditing(true)}>Edit project</button>
         </div>

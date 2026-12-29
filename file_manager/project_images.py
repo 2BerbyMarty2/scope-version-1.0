@@ -111,7 +111,13 @@ def run(operation, root, access, argument, expected="", listing=None):
             else:
                 needs_check += 1
                 entry["review"] = "check"
-        offset = int(argument)
+        # A filter only narrows the pages: `index` stays the place in the whole folder, which
+        # previous and next walk.
+        for position, entry in enumerate(images):
+            entry["index"] = position
+        wanted = {"unreviewed": ("unreviewed", "check"), "reviewed": ("reviewed", "empty")}.get(listing.get("filter"))
+        matching = [entry for entry in images if not wanted or entry["review"] in wanted]
+        offset = min(int(argument), max(0, (len(matching) - 1) // PAGE_SIZE * PAGE_SIZE))
         index = None
         anchor = listing.get("anchor")
         delta = listing.get("delta")
@@ -122,12 +128,15 @@ def run(operation, root, access, argument, expected="", listing=None):
             index = position + delta
             if not 0 <= index < len(images):
                 return status.missing("There is no image in that direction.")
-            offset = index // PAGE_SIZE * PAGE_SIZE
+            shown = next((i for i, entry in enumerate(matching) if entry["index"] == index), None)
+            if shown is not None:
+                offset = shown // PAGE_SIZE * PAGE_SIZE
         end = offset + PAGE_SIZE
         return status.ok({
-            "images": images[offset:end], "next": end if end < len(images) else None,
-            "total": len(images), "reviewed": reviewed, "needsCheck": needs_check,
-            "offset": offset, "selectedIndex": index, "moved": moved[:MAX_MOVED],
+            "images": matching[offset:end], "next": end if end < len(matching) else None,
+            "total": len(images), "matching": len(matching), "reviewed": reviewed, "needsCheck": needs_check,
+            "offset": offset, "selectedIndex": index, "selected": None if index is None else images[index],
+            "moved": moved[:MAX_MOVED],
         })
 
     if not argument or "/" in argument or "\\" in argument:

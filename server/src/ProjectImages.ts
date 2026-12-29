@@ -45,7 +45,7 @@ export async function runImageModule(
 }
 
 export function projectImages(projectRoot: string, run: Runner = defaultRunner) {
-  return async (operation: Operation, root: string, argument = '', access = 'read', fingerprint = '', listing: { reviews?: unknown[]; anchor?: string; delta?: number } = {}): Promise<unknown> => {
+  return async (operation: Operation, root: string, argument = '', access = 'read', fingerprint = '', listing: { reviews?: unknown[]; anchor?: string; delta?: number; filter?: string } = {}): Promise<unknown> => {
     const value = await runImageModule(projectRoot, run, ['file_manager.project_images', operation, root, access, argument, fingerprint], {
       timeout: ['choose', 'pick', 'destination'].includes(operation) ? 610_000 : 12_000,
       maxBuffer: operation === 'image' ? 29 * 1024 * 1024 : undefined,
@@ -62,11 +62,13 @@ export function projectImages(projectRoot: string, run: Runner = defaultRunner) 
       value.images.every((image: { name?: unknown; revision?: unknown } | null) =>
         typeof image?.name === 'string' && typeof image.revision === 'string' && 'review' in image &&
         ['reviewed', 'unreviewed', 'empty', 'check'].includes(String(image.review))) &&
-      [value.total, value.reviewed, value.needsCheck, value.offset].every((count) => Number.isSafeInteger(count) && count >= 0) &&
+      [value.total, value.matching, value.reviewed, value.needsCheck, value.offset].every((count) => Number.isSafeInteger(count) && count >= 0) &&
       Array.isArray(value.moved) && value.moved.every((entry: unknown) =>
         Array.isArray(entry) && Number.isSafeInteger(entry[0]) && typeof entry[1] === 'string') &&
       (value.next === null || Number.isSafeInteger(value.next)) &&
-      (value.selectedIndex === null || Number.isSafeInteger(value.selectedIndex))) return value
+      (value.selectedIndex === null
+        ? value.selected === null
+        : Number.isSafeInteger(value.selectedIndex) && typeof value.selected?.name === 'string' && typeof value.selected.revision === 'string')) return value
     if ((operation === 'image' || operation === 'thumbnail') &&
       ['image/png', 'image/jpeg', 'image/webp'].includes(value?.mime) && typeof value.base64 === 'string') {
       return { mime: value.mime, bytes: Buffer.from(value.base64, 'base64') }

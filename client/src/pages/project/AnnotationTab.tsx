@@ -73,6 +73,9 @@ function AnnotationWorkspace() {
   const [directoryId, setDirectoryId] = useState(linked.directory ?? project.defaultImageDirectoryId ?? '')
   const [selection, setSelection] = useState<ImageSelection>()
   const [folderGrant, setFolderGrant] = useState('')
+  const [menuSlot, setMenuSlot] = useState<HTMLDivElement | null>(null)
+  const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null)
+  const [advance, setAdvance] = useState(0)
   const [saved, setSaved] = useState<ImageAnnotations>()
   const [loading, setLoading] = useState(false)
   const [reviewVersion, setReviewVersion] = useState(0)
@@ -236,6 +239,7 @@ function AnnotationWorkspace() {
       if (reviewed !== saved.reviewed || (boxes.length === 0) !== (saved.boxes.length === 0)) {
         setReviewVersion((value) => value + 1)
       }
+      return true
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save annotations.')
     } finally {
@@ -243,6 +247,31 @@ function AnnotationWorkspace() {
       setSaving(false)
     }
   }, [selection, saved, ready, heldDraft, gestureActive, boxes, classes, project.id, directoryId])
+
+  // Ctrl/Cmd+S saves, adding Enter instead goes on to the next image, and 1–9 pick a class.
+  useEffect(() => {
+    async function saveAndNext() {
+      if ((saved?.reviewed && !dirty) || await save(true)) setAdvance((value) => value + 1)
+    }
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.altKey || event.shiftKey || shortcutBlocked(event.target)) return
+      if (event.metaKey || event.ctrlKey) {
+        const next = event.key === 'Enter'
+        if (!next && event.key.toLowerCase() !== 's') return
+        event.preventDefault()
+        if (event.repeat || !saved) return
+        if (next) void saveAndNext()
+        else if (!saved.reviewed || dirty) void save(true)
+      } else if (editable && /^[1-9]$/.test(event.key)) {
+        const picked = classes[Number(event.key) - 1]
+        if (!picked) return
+        event.preventDefault()
+        setCurrentClassId(picked.id)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [saved, dirty, save, editable, classes])
 
   // Removing the last box calls for an explicit empty review. Class-only edits
   // can save on an unreviewed image without changing its review status.
@@ -322,18 +351,13 @@ function AnnotationWorkspace() {
   }
 
   return (
-    // main's own py-8 (2rem top + 2rem bottom) is the only vertical offset on a project route
-    // (it has no top header), so this is the real, fixed available height - h-full alone isn't
-    // enough here: main is only min-h-screen, so taller content would grow the whole page instead
-    // of scrolling inside this box.
-    <div className="flex flex-col gap-3 lg:h-[calc(100vh-4rem)]">
-      <div>
-        <h2 className="text-base font-semibold">Annotation & Preprocessing</h2>
-        <p className="mt-1 text-sm text-muted">Edits save automatically on real images. Confirm empty images explicitly.</p>
-      </div>
+    // ProjectPage gives main the height left below the top bar on a wide screen.
+    <div className="flex flex-col gap-3 lg:h-full">
+      <h2 className="sr-only">Annotation & Preprocessing</h2>
 
       <section className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-        <div className="flex min-h-48 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-line bg-panel p-4">
+        <div className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:flex-1">
+        <div className="flex h-[70vh] min-w-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-panel p-3 lg:h-auto lg:min-h-0 lg:flex-1">
           {editable ? (
             <AnnotationCanvas
               key={image?.url ?? 'sample'}
@@ -374,7 +398,7 @@ function AnnotationWorkspace() {
               : <img key={image.url} src={image.url} alt={image.name}
                   onLoad={(e) => setLoaded({ url: image.url, width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
                   onError={() => setFailedUrl(image.url)}
-                  className="max-h-[70vh] max-w-full object-contain" />
+                  className="max-h-full max-w-full object-contain" />
           ) : selection ? (
             <p className="text-sm text-muted">{loading ? 'Loading image and annotations…' : 'Image unavailable. Retry or select another image.'}</p>
           ) : practice ? (
@@ -388,6 +412,26 @@ function AnnotationWorkspace() {
               <button type="button" className={btnSecondary} onClick={() => { setPractice(true); setTab('annotate') }}>Practice on a sample</button>
             </div>
           )}
+        </div>
+
+        {selection && (
+          <div role="group" aria-label="Open image" className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2">
+            {/* Previous, Next and the name are drawn here by ProjectImageList. */}
+            <div ref={setBarSlot} className="flex min-w-0 flex-1 items-center gap-3" />
+            {ready && saved && !heldDraft && (
+              <>
+                <p role="status" className="text-sm text-muted">
+                  {saving ? 'Saving…' : needsEmptyReview ? 'Confirm the empty image to save' : dirty ? 'Unsaved changes' : saved.reviewed ? (saved.boxes.length ? 'Annotations saved' : 'Saved as empty') : 'Awaiting review'}
+                </p>
+                <button type="button" disabled={saving || gestureActive || (saved.reviewed && !dirty)}
+                  className={btnPrimary} title="Save (Ctrl/Cmd+S). Save and open the next image (Ctrl/Cmd+Enter)"
+                  aria-keyshortcuts="Control+S Meta+S" onClick={() => void save(true)}>
+                  {boxes.length ? 'Save annotations' : 'Mark as reviewed (empty)'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
         </div>
 
         {/* Its own box, with a gap to the canvas rather than a shared divider. */}
@@ -426,6 +470,8 @@ function AnnotationWorkspace() {
                   {readableDirectories.length === 0 ? (
                     <p className="text-sm text-faint">No directory assigned yet. Assign one from Overview.</p>
                   ) : (
+                    <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
                     <DirectoryMenu directories={readableDirectories} value={directoryId} onChange={(id) => {
                       if (id === directoryId || !closeImage()) return
                       setDirectoryId(id)
@@ -434,6 +480,10 @@ function AnnotationWorkspace() {
                       setLoading(false)
                       setPractice(false)
                     }} label="Directory" />
+                    </div>
+                    {/* The folder's own actions are drawn here by ProjectImageList. */}
+                    <div ref={setMenuSlot} className="shrink-0 empty:hidden" />
+                    </div>
                   )}
                 </div>
 
@@ -442,7 +492,10 @@ function AnnotationWorkspace() {
             )}
             {directory && <ProjectImageList key={directory.id + ':' + directory.path} path={directory.path}
               projectId={project.id} directoryId={directory.id} selected={selection}
-              showThumbnails={tab === 'images'} showNavigation={tab === 'annotate' && !!selection}
+              menuSlot={menuSlot}
+              barSlot={barSlot}
+              advance={advance}
+              showThumbnails={tab === 'images'} showNavigation={!!selection}
               disabled={saving || gestureActive || loading || (dirty && !draftStored)}
               reviewVersion={reviewVersion}
               openName={directory.id === linked.directory ? linked.image ?? undefined : undefined}
@@ -481,18 +534,11 @@ function AnnotationWorkspace() {
 
             {tab === 'annotate' && (ready || practice) && !heldDraft && (
               <div className="flex flex-col gap-5">
-                {saved && (
+                {saved && (saved.sourceChanged || recovered || (dirty && !draftStored)) && (
                   <div className="space-y-2 border-b border-line pb-4">
                     {saved.sourceChanged && <p role="alert" className="text-sm text-warn">This image changed on disk. Its old boxes are hidden.</p>}
                     {recovered && <p className="text-sm text-muted">Recovered an unsaved draft from this tab.</p>}
                     {dirty && !draftStored && <p role="alert" className="text-sm text-warn">This browser could not keep a recovery draft.</p>}
-                    <p role="status" className="text-sm text-muted">
-                      {saving ? 'Saving…' : needsEmptyReview ? 'Confirm the empty image to save' : dirty ? 'Unsaved changes' : saved.reviewed ? (saved.boxes.length ? 'Annotations saved' : 'Saved as empty') : 'Awaiting review'}
-                    </p>
-                    <button type="button" disabled={saving || gestureActive || (saved.reviewed && !dirty)}
-                      className={btnPrimary} onClick={() => void save(true)}>
-                      {boxes.length ? 'Save annotations' : 'Mark as reviewed (empty)'}
-                    </button>
                   </div>
                 )}
                 {practice && <p className="text-sm text-muted">Practice annotations are temporary.</p>}

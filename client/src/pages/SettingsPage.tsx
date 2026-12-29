@@ -81,8 +81,6 @@ export function SettingsPage() {
               <option value="name">Name (A–Z)</option>
             </select>
           </Row>
-          <Toggle title="Expand project sidebar" hint="Show tool names when opening a project on a larger screen."
-            checked={prefs.expandSidebar} onChange={(expandSidebar) => prefs.update({ expandSidebar })} />
         </div>
       </section>
 

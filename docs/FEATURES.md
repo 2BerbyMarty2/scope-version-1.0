@@ -18,7 +18,7 @@ Reviewed against the v2 source on 2026-12-28. “Available” means the describe
 | Training | Partial | Train a detection model on an exported dataset, follow progress and logs, cancel and resume. A run goes on when the app is closed. The form warns when this computer may struggle. | — |
 | Agent access | Partial | An agent app can list projects, datasets, models and training runs, and count images, through MCP. With Look and train it can also start, cancel and publish training. Off by default; turned on in Settings, which shows the setup text. | Exporting datasets; not yet tried from Claude Code or Claude Desktop. |
 | History | Partial | See every run with its best metrics, compare runs on the same export, add a completed run to the model library, resume a stopped run and delete runs. | — |
-| Settings | Available | Customize appearance, project order, sidebar, graph grid and speed tests. Edit a project and choose its default image directory. | Keep controls in sync as tools gain settings. |
+| Settings | Available | Customize appearance, project order, graph grid and speed tests. Edit a project and choose its default image directory. | Keep controls in sync as tools gain settings. |
 
 ## Data behind the model library
 

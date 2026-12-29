@@ -1,20 +1,21 @@
-import { useState } from 'react'
-import { Link, Outlet, useParams } from 'react-router-dom'
+import { Link, Outlet, useMatch, useParams } from 'react-router-dom'
 import { useProjectsStore } from '../store/projects'
-import { useSettings } from '../store/settings'
 import { btnSecondary } from '../styles'
-import { ProjectSidebar } from '../components/projects/ProjectSidebar'
+import { ProjectHeader } from '../components/projects/ProjectHeader'
 import { ArrowLeftIcon } from '../components/ui/icons'
 
-// The shell around an opened project: a collapsible sidebar with the project
-// name and its tabs beside the content. Each tab is a nested route (see
+// The shell around an opened project: a top bar with the project
+// name and its tabs above the content. Each tab is a nested route (see
 // App.tsx) rendered into the Outlet.
 export function ProjectPage() {
   const { projectId } = useParams()
   const ready = useProjectsStore((s) => s.ready)
   const error = useProjectsStore((s) => s.error)
   const project = useProjectsStore((s) => s.projects.find((p) => p.id === projectId))
-  const [collapsed, setCollapsed] = useState(() => !useSettings.getState().expandSidebar)
+  // Annotation and Graph are canvases that use the whole window; the other tabs
+  // keep the same readable width as the rest of the app.
+  const annotation = useMatch('/project/:projectId/annotation')
+  const graph = useMatch('/project/:projectId/graph')
 
   if (!ready) return <p className="p-6 text-sm text-muted">{error ? 'Project storage is unavailable.' : 'Loading project…'}</p>
 
@@ -32,9 +33,16 @@ export function ProjectPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <ProjectSidebar project={project} collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-      <main className="min-w-0 flex-1 px-6 py-8 md:px-10">
+    <div className="min-h-screen">
+      <ProjectHeader project={project} />
+      {/* Graph, and Annotation on a wide screen, fill the window below the h-14 bar; the other tabs scroll with the page. */}
+      <main
+        className={
+          graph ? 'h-[calc(100dvh-3.5rem)] p-4'
+            : annotation ? 'p-4 lg:h-[calc(100dvh-3.5rem)]'
+            : 'mx-auto max-w-6xl px-6 py-8 md:px-10'
+        }
+      >
         <Outlet context={{ project }} />
       </main>
     </div>

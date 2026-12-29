@@ -11,7 +11,8 @@ export const toolButton = `${btnSecondary} min-w-8 px-2 py-1 text-xs disabled:po
 interface ZoomViewportProps {
   view: View
   onViewChange: Dispatch<SetStateAction<View>>
-  // The picture's pixels. The viewport takes its shape, and is never larger than it.
+  // The picture's pixels. The viewport takes its shape and grows to fill its parent, which
+  // needs a definite height.
   size: { width: number; height: number }
   // Before the zoom buttons.
   toolbar?: ReactNode
@@ -177,7 +178,7 @@ export function ZoomViewport({
   const percent = `${Math.round(view.zoom * 100)}%`
 
   return (
-    <div className="flex w-full min-w-0 flex-col items-center gap-2">
+    <div className="flex size-full min-w-0 flex-col items-center gap-2">
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         {toolbar}
         <div role="group" aria-label="Zoom" className="flex items-center gap-1">
@@ -190,39 +191,42 @@ export function ZoomViewport({
             onClick={() => onViewChange(FIT)}>Fit</button>
         </div>
       </div>
-      <div
-        ref={ref}
-        role="group"
-        aria-label="Image view. Plus and minus zoom, 0 fits, arrow keys move a zoomed image."
-        tabIndex={0}
-        data-zoomed={zoomed}
-        onPointerEnter={() => { hovered.current = true }}
-        onPointerLeave={() => { hovered.current = false }}
-        onPointerDownCapture={startPan}
-        onClickCapture={(event) => {
-          if (!panned.current) return
-          panned.current = false
-          event.stopPropagation()
-        }}
-        // Stops the browser's own middle-button scrolling.
-        onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
-        style={{
-          aspectRatio: `${size.width} / ${size.height}`,
-          width: `min(100%, ${size.width}px, calc(min(70vh, max(12rem, 100vh - 14rem)) * ${ratio}))`,
-        }}
-        className={`relative shrink-0 select-none overflow-hidden rounded-md bg-field focus-visible:outline-2 focus-visible:outline-accent-soft ${
-          panning ? 'cursor-grabbing [&_*]:!cursor-grabbing' : spaceHeld && zoomed ? 'cursor-grab [&_*]:!cursor-grab' : ''
-        } ${className}`}
-      >
+      {/* A size container, so the picture can be fitted to both its width and its height. */}
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
         <div
-          {...layerProps}
-          ref={layerRef}
-          className={`absolute ${layerProps?.className ?? ''}`}
-          style={{ left: `${view.x * 100}%`, top: `${view.y * 100}%`, width: `${view.zoom * 100}%`, height: `${view.zoom * 100}%` }}
+          ref={ref}
+          role="group"
+          aria-label="Image view. Plus and minus zoom, 0 fits, arrow keys move a zoomed image."
+          tabIndex={0}
+          data-zoomed={zoomed}
+          onPointerEnter={() => { hovered.current = true }}
+          onPointerLeave={() => { hovered.current = false }}
+          onPointerDownCapture={startPan}
+          onClickCapture={(event) => {
+            if (!panned.current) return
+            panned.current = false
+            event.stopPropagation()
+          }}
+          // Stops the browser's own middle-button scrolling.
+          onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
+          style={{
+            aspectRatio: `${size.width} / ${size.height}`,
+            width: `min(100cqw, calc(100cqh * ${ratio}))`,
+          }}
+          className={`relative shrink-0 select-none overflow-hidden rounded-md bg-field focus-visible:outline-2 focus-visible:outline-accent-soft ${
+            panning ? 'cursor-grabbing [&_*]:!cursor-grabbing' : spaceHeld && zoomed ? 'cursor-grab [&_*]:!cursor-grab' : ''
+          } ${className}`}
         >
-          {children}
+          <div
+            {...layerProps}
+            ref={layerRef}
+            className={`absolute ${layerProps?.className ?? ''}`}
+            style={{ left: `${view.x * 100}%`, top: `${view.y * 100}%`, width: `${view.zoom * 100}%`, height: `${view.zoom * 100}%` }}
+          >
+            {children}
+          </div>
+          {fixed}
         </div>
-        {fixed}
       </div>
     </div>
   )

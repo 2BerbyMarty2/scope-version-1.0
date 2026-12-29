@@ -19,6 +19,16 @@ function Icon({ className, ...props }: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function MoreIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" {...props}>
+      <circle cx="5" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="19" cy="12" r="1.6" />
+    </svg>
+  )
+}
+
 export function OverviewIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -83,24 +93,6 @@ export function ArrowLeftIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <path d="M19 12H5M12 19l-7-7 7-7" />
-    </Icon>
-  )
-}
-
-export function CollapseIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M9 3v18M16 15l-3-3 3-3" />
-    </Icon>
-  )
-}
-
-export function ExpandIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M9 3v18M14 9l3 3-3 3" />
     </Icon>
   )
 }

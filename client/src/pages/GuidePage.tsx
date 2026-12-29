@@ -25,7 +25,7 @@ const topics: Topic[] = [
     steps: [
       ['Open a project', 'In Projects, choose Tea leaf detection if it’s available, or pick another project. Overview shows the models and folders assigned to it.'],
       ['Explore a model', 'Select a model in Overview to see what it recognizes, how large it is and which tasks it supports. Open Device to check how it might run on your computer.'],
-      ['Try labeling', 'Return to Projects, open the project and choose Annotation & Preprocessing in the sidebar. Choose Practice on a sample, add a class and drag a box.'],
+      ['Try labeling', 'Return to Projects, open the project and choose Annotation & Preprocessing in the top bar. Choose Practice on a sample, add a class and drag a box.'],
     ],
     note: 'Use the links in this guide to open the app in a separate tab. You can keep these instructions open while you practice.',
     action: 'Open Projects', path: '/',
@@ -36,7 +36,7 @@ const topics: Topic[] = [
     steps: [
       ['Create a workspace', 'Choose New project, enter a unique name and select Create project. You can assign models and directories later.'],
       ['Choose models', 'Open the project, choose Assign models in Overview and select the models you want to compare. Save your selection.'],
-      ['Find your way around', 'Expand the sidebar using the button at the bottom to see the tool names. On a small screen, scroll the row of tabs sideways. Use Back to projects to return to the main menu.'],
+      ['Find your way around', 'A project’s tools are in the bar at the top. On a smaller screen they show as icons; scroll the row sideways if needed. Use Projects at the top left to return to the main menu.'],
     ],
     note: 'To move a project, use Export project in its Settings and Import project file on Projects; images and model weights are not included, and labels come back as you open each image. Back up database is in the app Settings. Names, descriptions, purposes, tags and assignments are saved to the local project database. If you used an earlier version, choose Review browser import on Projects.',
     action: 'Open Projects', path: '/',
@@ -49,7 +49,7 @@ const topics: Topic[] = [
       ['Choose access', 'Use Read from for source images, Save to for results or Read & save for both. Add the directory and save your changes.'],
       ['Check the Images menu', 'Open Annotation & Preprocessing and choose Images. Choose a readable directory and use Confirm folder access to select the matching path in the system picker.'],
     ],
-    note: 'The browser shows PNG, JPEG and WebP images in the selected folder. A confirmed folder is remembered for reading; use Forget folder, or Forget access on Overview, to require the picker again. Originals stay untouched.',
+    note: 'The browser shows PNG, JPEG and WebP images in the selected folder. A confirmed folder is remembered for reading; use Forget folder in the ⋯ menu beside the directory, or Forget access on Overview, to require the picker again. Originals stay untouched.',
     action: 'Open Overview', path: '', project: true,
   },
   {
@@ -78,10 +78,11 @@ const topics: Topic[] = [
     id: 'annotation', label: 'Annotation', title: 'Draw your first bounding box',
     intro: 'An annotation tells a model what an object is and where it appears. A class is the name of the object type. A bounding box marks its location.',
     steps: [
-      ['Create a class', 'Select a project image or choose Practice on a sample. The editor shows folder progress and lets you move between images with Previous image and Next image. Under Annotate → Classes, type a name such as Leaf and press Enter. The new class becomes active.'],
+      ['Create a class', 'Select a project image or choose Practice on a sample. The editor shows folder progress and lets you move between images with Previous and Next under the image, beside Save. Under Annotate → Classes, type a name such as Leaf and press Enter. The new class becomes active.'],
       ['Draw a box', 'Choose Box. Drag from one corner of the object to the opposite corner, keeping the edges close to the object. Use a separate box for each object.'],
       ['Check the result', 'Select the box to move it or resize it using the handles. To remove a class, delete every box that uses it first. Use the pencil beside a class to rename it.'],
       ['Zoom and undo', 'Use − and +, or Ctrl or Cmd with the scroll wheel, to zoom; Fit shows the whole image again. Scroll or hold Space and drag to move around. Undo and Redo (Ctrl or Cmd + Z, add Shift to redo) work on the open image.'],
+      ['Label faster', 'A and D open the previous and next image, and 1 to 9 pick a class in list order. Ctrl or Cmd + S saves; Ctrl or Cmd + Enter saves and opens the next image. On the Images tab, show All, Unreviewed or Reviewed thumbnails; A and D still step through the whole folder.'],
       ['Try a model', 'On a project image, open Annotate → Suggestions, pick a downloaded model and choose Run model. Lower the minimum confidence to see more boxes. Choose which of your classes each model class means, then Accept the boxes you want. Nothing is added to your labels until you accept it.'],
     ],
     note: 'Real image edits save automatically. Use Mark as reviewed (empty) for images with no objects. Return to the image in the same tab to recover interrupted edits. Practice boxes are temporary. Polygon drawing is unavailable.',
@@ -127,9 +128,9 @@ const topics: Topic[] = [
     id: 'settings', label: 'Settings', title: 'Customize your workspace',
     intro: 'Settings in the main menu apply across projects in this browser. Each project also has its own Settings tab.',
     steps: [
-      ['Set your preferences', 'Pick an accent color, reduce motion, change the order of project cards or start with the project sidebar expanded. Changes save automatically.'],
+      ['Set your preferences', 'Pick an accent color, reduce motion or change the order of project cards. Changes save automatically.'],
       ['Expand Advanced settings', 'Choose the distance between graph dots and enable snapping to align nodes while dragging. Browser-only speed test skips YOLO timing the next time you run a test on Device.'],
-      ['Set up one project', 'Open a project and choose Settings in its sidebar. Edit the project or select a readable directory to open by default in Annotation & Preprocessing.'],
+      ['Set up one project', 'Open a project and choose Settings in its top bar. Edit the project or select a readable directory to open by default in Annotation & Preprocessing.'],
     ],
     note: 'Restore defaults resets app preferences only. Your projects, directory choices, device permissions and speed test results stay intact.',
     action: 'Open Settings', path: '/settings',

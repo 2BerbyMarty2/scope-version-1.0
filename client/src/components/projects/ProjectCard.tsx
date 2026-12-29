@@ -22,7 +22,7 @@ export function ProjectCard({ project, onEdit, onDelete }: ProjectCardProps) {
   const created = new Date(project.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })
   const count = project.modelIds.length
   const dirCount = project.directories.length
-  // The same initial tile as the project's sidebar, so the card and the project look like one thing.
+  // The same initial tile as the project's top bar, so the card and the project look like one thing.
   const initial = Array.from(project.name.trim())[0]?.toUpperCase() ?? '?'
   // Assigned models that are in the list (one that was removed from the catalog has nothing to show).
   const assigned = project.modelIds.flatMap((id) => models.find((m) => m.id === id) ?? [])

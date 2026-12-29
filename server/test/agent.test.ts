@@ -33,7 +33,7 @@ put('models/sorter/w.pt', 'abc')
 put('models/waiting/model.json', '{"name":"Not downloaded","type":"detection"}')
 put('file_manager/__init__.py', '')
 put('file_manager/project_images.py', `import json, sys
-value = {"total": 7, "reviewed": 3, "needsCheck": 1, "offset": 0, "moved": [], "images": [], "next": None, "selectedIndex": None} if sys.argv[1] == "list" else sys.argv[2]
+value = {"total": 7, "reviewed": 3, "needsCheck": 1, "offset": 0, "moved": [], "images": [], "next": None, "selectedIndex": None, "matching": 7, "selected": None} if sys.argv[1] == "list" else sys.argv[2]
 print(json.dumps({"status": "ok", "value": value}))
 `)
 // Says where everything is, as a training library would, and finishes one epoch.

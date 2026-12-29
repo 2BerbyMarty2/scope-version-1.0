@@ -383,7 +383,8 @@ export function projectImageRoutes(
       if (anchor && (anchor.length > 1024 || ![-1, 0, 1].includes(delta))) {
         throw new ImageRequestError(400, 'Invalid image navigation request.')
       }
-      const value = await read(operation, folder.root, argument, 'read', fingerprint, { reviews, anchor, delta })
+      const filter = url.searchParams.get('filter') ?? undefined
+      const value = await read(operation, folder.root, argument, 'read', fingerprint, { reviews, anchor, delta, filter })
       if (res.destroyed) return
       if (!grants.has(grant)) throw new ImageRequestError(403, 'The directory is no longer open.')
       if (operation === 'list') {

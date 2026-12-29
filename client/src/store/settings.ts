@@ -5,7 +5,6 @@ export interface Preferences {
   accent: 'green' | 'blue' | 'violet'
   reduceMotion: boolean
   projectOrder: 'newest' | 'oldest' | 'name'
-  expandSidebar: boolean
   snapToGrid: boolean
   gridSize: number
   browserOnly: boolean
@@ -15,7 +14,6 @@ const defaults: Preferences = {
   accent: 'green',
   reduceMotion: false,
   projectOrder: 'newest',
-  expandSidebar: false,
   snapToGrid: false,
   gridSize: 22,
   browserOnly: false,
