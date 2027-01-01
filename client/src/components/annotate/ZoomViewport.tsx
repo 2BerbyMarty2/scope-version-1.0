@@ -2,6 +2,7 @@ import {
   useEffect, useRef, useState, type Dispatch, type HTMLAttributes, type PointerEvent as ReactPointerEvent,
   type ReactNode, type Ref, type SetStateAction,
 } from 'react'
+import { ImageIcon } from '../ui/icons'
 import { btnSecondary } from '../../styles'
 import { shortcutBlocked } from './shortcuts'
 import { FIT, MAX_ZOOM, panBy, wheelZoomFactor, ZOOM_STEP, zoomAt, type View } from './viewMath'
@@ -16,6 +17,9 @@ interface ZoomViewportProps {
   size: { width: number; height: number }
   // Before the zoom buttons.
   toolbar?: ReactNode
+  name?: string
+  panTool?: boolean
+  tools?: ReactNode
   // The zoomed layer, which is exactly the picture's box. Fractions of it are fractions of the image.
   layerRef?: Ref<HTMLDivElement>
   layerProps?: HTMLAttributes<HTMLDivElement>
@@ -29,7 +33,7 @@ interface ZoomViewportProps {
 // Space+drag, middle-button drag, arrow keys). The layer is resized rather than scaled, so borders,
 // handles and text inside it keep their size.
 export function ZoomViewport({
-  view, onViewChange, size, toolbar, layerRef, layerProps, fixed, className = '', children,
+  view, onViewChange, size, toolbar, name, tools, panTool, layerRef, layerProps, fixed, className = '', children,
 }: ZoomViewportProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [spaceHeld, setSpaceHeld] = useState(false)
@@ -142,7 +146,11 @@ export function ZoomViewport({
   // In the capture phase, so that a pan never also draws or moves a box.
   function startPan(event: ReactPointerEvent) {
     panned.current = false
-    if (!zoomed || !event.isPrimary || !(event.button === 1 || (event.button === 0 && spaceHeld))) return
+    if (panTool && !zoomed) {
+      event.stopPropagation()
+      return
+    }
+    if (!zoomed || !event.isPrimary || !(event.button === 1 || (event.button === 0 && (spaceHeld || panTool)))) return
     event.preventDefault()
     event.stopPropagation()
     stopPan.current?.()
@@ -179,7 +187,12 @@ export function ZoomViewport({
 
   return (
     <div className="flex size-full min-w-0 flex-col items-center gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <div className="flex w-full flex-wrap items-center justify-end gap-x-2 gap-y-1 border-b border-line bg-panel px-3 py-2">
+        <div className="mr-auto flex min-w-0 basis-full items-center gap-2 text-sm sm:flex-1">
+          <ImageIcon width={16} height={16} className="shrink-0 text-muted" />
+          <span className="truncate font-medium" title={name}>{name ?? 'Practice sample'}</span>
+          <span className="shrink-0 border-l border-line pl-2 text-xs tabular-nums text-muted">{size.width} × {size.height}</span>
+        </div>
         {toolbar}
         <div role="group" aria-label="Zoom" className="flex items-center gap-1">
           <button type="button" className={toolButton} aria-label="Zoom out" title="Zoom out (-)" disabled={!zoomed}
@@ -191,41 +204,44 @@ export function ZoomViewport({
             onClick={() => onViewChange(FIT)}>Fit</button>
         </div>
       </div>
-      {/* A size container, so the picture can be fitted to both its width and its height. */}
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
-        <div
-          ref={ref}
-          role="group"
-          aria-label="Image view. Plus and minus zoom, 0 fits, arrow keys move a zoomed image."
-          tabIndex={0}
-          data-zoomed={zoomed}
-          onPointerEnter={() => { hovered.current = true }}
-          onPointerLeave={() => { hovered.current = false }}
-          onPointerDownCapture={startPan}
-          onClickCapture={(event) => {
-            if (!panned.current) return
-            panned.current = false
-            event.stopPropagation()
-          }}
-          // Stops the browser's own middle-button scrolling.
-          onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
-          style={{
-            aspectRatio: `${size.width} / ${size.height}`,
-            width: `min(100cqw, calc(100cqh * ${ratio}))`,
-          }}
-          className={`relative shrink-0 select-none overflow-hidden rounded-md bg-field focus-visible:outline-2 focus-visible:outline-accent-soft ${
-            panning ? 'cursor-grabbing [&_*]:!cursor-grabbing' : spaceHeld && zoomed ? 'cursor-grab [&_*]:!cursor-grab' : ''
-          } ${className}`}
-        >
+      {/* Reserve balanced side gutters on sm+ so floating the left tool rail never shifts the image when switching tabs, while keeping tools outside the image pixels. */}
+      <div className="relative mb-2 flex min-h-0 w-[calc(100%-1rem)] flex-1 flex-col gap-2 sm:flex-row sm:px-12">
+        {tools && <div className="shrink-0 sm:absolute sm:left-0 sm:top-0 sm:z-10">{tools}</div>}
+        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center [container-type:size]">
           <div
-            {...layerProps}
-            ref={layerRef}
-            className={`absolute ${layerProps?.className ?? ''}`}
-            style={{ left: `${view.x * 100}%`, top: `${view.y * 100}%`, width: `${view.zoom * 100}%`, height: `${view.zoom * 100}%` }}
+            ref={ref}
+            role="group"
+            aria-label="Image view. Plus and minus zoom, 0 fits, arrow keys move a zoomed image."
+            tabIndex={0}
+            data-zoomed={zoomed}
+            onPointerEnter={() => { hovered.current = true }}
+            onPointerLeave={() => { hovered.current = false }}
+            onPointerDownCapture={startPan}
+            onClickCapture={(event) => {
+              if (!panned.current) return
+              panned.current = false
+              event.stopPropagation()
+            }}
+            // Stops the browser's own middle-button scrolling.
+            onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
+            style={{
+              aspectRatio: `${size.width} / ${size.height}`,
+              width: `min(100cqw, calc(100cqh * ${ratio}))`,
+            }}
+            className={`relative shrink-0 select-none overflow-hidden rounded-md bg-field focus-visible:outline-2 focus-visible:outline-accent-soft ${
+              panning ? 'cursor-grabbing [&_*]:!cursor-grabbing' : (spaceHeld || panTool) && zoomed ? 'cursor-grab [&_*]:!cursor-grab' : ''
+            } ${className}`}
           >
-            {children}
+            <div
+              {...layerProps}
+              ref={layerRef}
+              className={`absolute ${layerProps?.className ?? ''}`}
+              style={{ left: `${view.x * 100}%`, top: `${view.y * 100}%`, width: `${view.zoom * 100}%`, height: `${view.zoom * 100}%` }}
+            >
+              {children}
+            </div>
+            {fixed}
           </div>
-          {fixed}
         </div>
       </div>
     </div>

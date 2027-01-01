@@ -2,8 +2,12 @@ import { z } from 'zod'
 
 // What the export screen sends. A grant is a folder confirmed in the system picker (see project-images.ts).
 const folder = z.object({ directory: z.string().min(1).max(160), grant: z.string().min(1).max(160) })
-// Where to save: any folder confirmed in the picker for saving (`choose-destination`).
-const destination = folder.pick({ grant: true })
+// Where to save: either inside this project's workspace storage (Plan 19.2) or any folder
+// confirmed in the picker for saving (`choose-destination`).
+const destination = z.union([
+  z.object({ grant: z.string().min(1).max(160) }),
+  z.object({ inProject: z.literal(true) }),
+])
 const share = z.number().int().min(0).max(100)
 
 // The layout a dataset is written in. Exports and manifests from before there was a choice are YOLO.

@@ -43,6 +43,17 @@ describe('boxes', () => {
     expect(resizeBox(box, 'se', 1, 1, 0.1)).toEqual({ x: 0.2, y: 0.2, width: 0.8, height: 0.8 })
   })
 
+  test('edge handles ignore motion along their edge', () => {
+    for (const edge of ['n', 's', 'e', 'w'] as const) {
+      const next = resizeBox(box, edge, 0.1, 0.1, 0.02)
+      const vertical = edge === 'n' || edge === 's'
+      expect(next.x).toBeCloseTo(edge === 'w' ? 0.3 : 0.2)
+      expect(next.y).toBeCloseTo(edge === 'n' ? 0.3 : 0.2)
+      expect(next.width).toBeCloseTo(vertical ? 0.4 : edge === 'w' ? 0.3 : 0.5)
+      expect(next.height).toBeCloseTo(!vertical ? 0.4 : edge === 'n' ? 0.3 : 0.5)
+    }
+  })
+
   test('a side already shorter than the minimum is not stretched', () => {
     const thin = { x: 0.5, y: 0.5, width: 0.01, height: 0.3 }
     expect(resizeBox(thin, 'se', -0.5, 0, 0.1).width).toBeCloseTo(0.01)

@@ -23,7 +23,7 @@ import { projectSummary } from '../ProjectSummary.ts'
 import { redact, type Folder } from '../redact.ts'
 import { baseModel, datasetProblem, LOG_CHARACTERS, trainableWeights, type trainingRuns } from '../TrainingRuns.ts'
 import { scanModelFolders } from './model-folders.ts'
-import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
+import { hasSameOrigin, isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // What an agent app may use: GET /api/agent/*, with the key from agent.json, and only when the level
 // set through /api/agent-access (the app's own page) isn't off. At "train" it may also POST to start,
@@ -86,7 +86,11 @@ export function agentRoutes(
     // Read after the count, which may have waited: the project can have changed meanwhile.
     const project = findProject(id)
     const folders = summary.folders.map(({ directoryId, images, reviewed, needsCheck }) => {
-      const directory = project.directories.find((entry) => entry.id === directoryId)!
+      const directory = project.directories.find((entry) => entry.id === directoryId)
+      if (!directory) {
+        const ds = db().datasets(id).find((entry) => `dataset:${entry.id}` === directoryId)
+        return { name: ds?.name ?? 'Dataset', images, reviewed, needsCheck, reason: null }
+      }
       const reason = images !== null ? null : db().rememberedFolder(id, directoryId)
         ? 'This folder could not be read. It may have moved: open it again in the Annotation tab.'
         : 'Open this folder once in the Annotation tab.'
@@ -343,7 +347,7 @@ export function agentRoutes(
     if (url.pathname === '/api/agent-access') {
       if (!isOwnPage(req)) throw new ProjectError(403, 'Open the app on this computer to change agent access.')
       if (req.method === 'PUT') {
-        if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+        if (!hasSameOrigin(req)) {
           throw new ProjectError(403, 'Change agent access from the app.')
         }
         const parsed = agentAccessSetting.safeParse(await readJson(req))

@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ImageRequestError } from '../ProjectImages.ts'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
 import { trainingRuns } from '../TrainingRuns.ts'
-import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
+import { hasSameOrigin, isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // Training runs. Each is a separate process that keeps going when this server stops; its folder
 // sits beside the database, in `runs/`.
@@ -18,8 +18,7 @@ export function trainingRoutes(projectRoot: string, databasePath: string): Route
 
   async function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to train models.')
-    if (req.method !== 'GET' && req.headers.origin !== `http://${req.headers.host}` &&
-      req.headers.origin !== `https://${req.headers.host}`) {
+    if (req.method !== 'GET' && !hasSameOrigin(req)) {
       throw new ImageRequestError(403, 'Make training changes from the app.')
     }
     const project = url.searchParams.get('project') ?? ''

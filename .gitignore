@@ -165,6 +165,10 @@ computer_diagnostics.json
 # v1's project list: it holds local folder paths, and v2 doesn't read it
 /data/projects.json
 
+# Kaggle datasets downloaded for trying the user flows (data/kaggle/README.md is kept locally only too:
+# the images are other people's, under their own licenses)
+/data/kaggle/
+
 # Model folders (Publish, Download and Import write them to models/<id>/). Only the leaf model that ships with
 # the app is tracked: a model.json without its weights would show up broken in a fresh clone.
 /models/*

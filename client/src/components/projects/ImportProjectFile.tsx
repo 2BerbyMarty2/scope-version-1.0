@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { MAX_BUNDLE_BYTES, type BundleAction, type BundleImportReply } from '@scope/shared/projectBundleSchema'
+import { importPortableArchive } from '../../api/projects'
 import { projectRequest, useProjectsStore } from '../../store/projects'
 import { btnPrimary, btnSecondary } from '../../styles'
 import { Dialog } from '../ui/Dialog'
@@ -33,6 +34,15 @@ export function ImportProjectFile() {
   const choose = (file: File) => attempt(async () => {
     setMessage('')
     setPending(undefined)
+    if (file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip') {
+      const data = await importPortableArchive(file)
+      await load()
+      setMessage(
+        `Restored “${data.projectName}” with ${many(data.datasetsRestored, 'dataset')} and ${many(data.filesRestored, 'verified file')}.` +
+        (data.linkedDirectoriesOmitted.length ? ` Omitted external links: ${data.linkedDirectoriesOmitted.join(', ')}.` : ''),
+      )
+      return
+    }
     if (file.size > MAX_BUNDLE_BYTES) throw new Error('Project files are limited to 50 MB.')
     let bundle: unknown
     try {
@@ -57,8 +67,10 @@ export function ImportProjectFile() {
 
   return (
     <>
-      <button type="button" className={btnSecondary} disabled={busy} onClick={() => input.current?.click()}>Import project file</button>
-      <input ref={input} type="file" accept=".json,application/json" className="hidden" aria-label="Project file"
+      <button type="button" className={btnSecondary} disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? 'Importing…' : 'Import project / archive'}
+      </button>
+      <input ref={input} type="file" accept=".json,.zip,application/json,application/zip" className="hidden" aria-label="Project file or portable archive"
         onChange={(e) => {
           const file = e.target.files?.[0]
           // So the same file can be chosen again.
@@ -85,7 +97,7 @@ export function ImportProjectFile() {
             )}
             {(preview.runs > 0 || preview.exports > 0) && (
               <p className="mt-3 text-sm text-muted">
-                {many(preview.runs, 'training run')} and {many(preview.exports, 'dataset export')} are listed in the file but not restored, because their files are not in it. Datasets you still have can be added again from Overview.
+                {many(preview.runs, 'training run')} and {many(preview.exports, 'dataset export')} are listed in the file but not restored, because their files are not in it. You can add existing training datasets again in Export.
               </p>
             )}
             {duplicate && (

@@ -37,6 +37,7 @@ export function ExportList({ projectId, version }: { projectId: string; version:
   return (
     <>
       {error && <p role="alert" className="text-sm text-danger-soft">{error}</p>}
+      {!error && exports?.length === 0 && <p className="text-sm text-muted">No training datasets exported yet.</p>}
       {!!exports?.length && (
         <ul aria-label="Earlier exports" className="max-h-96 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-panel">
           {exports.map((entry) => {

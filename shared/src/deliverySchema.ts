@@ -49,6 +49,7 @@ export const deliveryPreviewRequest = z.object({
 export type DeliveryPreviewRequest = z.infer<typeof deliveryPreviewRequest>
 
 export const deliveryTargetSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('project') }),
   z.object({ kind: z.literal('folder'), grant: z.string().min(1).max(160) }),
   z.object({ kind: z.literal('zip') }),
 ])
@@ -120,7 +121,7 @@ export interface DeliveryPreview {
 
 export interface DeliveryResult {
   name: string
-  target: 'folder' | 'zip'
+  target: 'project' | 'folder' | 'zip'
   path?: string
   zipId?: string
   downloadName?: string

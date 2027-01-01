@@ -45,7 +45,7 @@ export async function runImageModule(
 }
 
 export function projectImages(projectRoot: string, run: Runner = defaultRunner) {
-  return async (operation: Operation, root: string, argument = '', access = 'read', fingerprint = '', listing: { reviews?: unknown[]; anchor?: string; delta?: number; filter?: string } = {}): Promise<unknown> => {
+  return async (operation: Operation, root: string, argument = '', access = 'read', fingerprint = '', listing: { reviews?: unknown[]; anchor?: string; delta?: number; filter?: string; query?: string; recursive?: boolean } = {}): Promise<unknown> => {
     const value = await runImageModule(projectRoot, run, ['file_manager.project_images', operation, root, access, argument, fingerprint], {
       timeout: ['choose', 'pick', 'destination'].includes(operation) ? 610_000 : 12_000,
       maxBuffer: operation === 'image' ? 29 * 1024 * 1024 : undefined,

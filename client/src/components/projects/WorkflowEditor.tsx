@@ -24,7 +24,7 @@ import {
 import { btnSecondary, inputField } from '../../styles'
 import { ArrowDownIcon, ArrowUpIcon } from '../ui/icons'
 
-const OPTIONAL_TABS: OptionalTabId[] = ['editor', 'output', 'training', 'history', 'graph']
+const OPTIONAL_TABS: OptionalTabId[] = ['data', 'editor', 'output', 'training', 'history', 'graph']
 
 const EDITOR_TOOL_OPTIONS: { key: keyof EditorTools; label: string; hint?: string }[] = [
   { key: 'boxes', label: 'Bounding boxes and classes' },
@@ -131,7 +131,7 @@ export function WorkflowCustomizer({ workflow, onChange, baseline, compact = fal
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Output tools</legend>
+            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Export tools</legend>
             {OUTPUT_TOOL_OPTIONS.map(({ key, label }) => (
               <label key={key} className="flex cursor-pointer items-center gap-2 text-sm">
                 <input

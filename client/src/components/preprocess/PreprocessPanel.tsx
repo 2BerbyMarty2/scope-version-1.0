@@ -1,17 +1,17 @@
+import { createStep, type OpDefinition, type PipelineStep } from '@scope/shared/preprocessSteps'
 import { AddStepMenu } from './AddStepMenu'
 import { StepRow } from './StepRow'
-import { createStep, type OpDefinition, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 interface PreprocessPanelProps {
   steps: PipelineStep[]
   onChange: (steps: PipelineStep[]) => void
+  /** Right-aligned label on the `IN` source node (e.g. `"480 × 360 px"` or `"Practice sample"`). */
+  sourceSummary?: string
 }
 
-// The Preprocess sub-tab: an ordered, editable pipeline of image-processing steps (op names and
-// params mirror vision/operations/ in the Python side). AnnotationTab.tsx runs them on an open
-// project image through Python. On the practice sample, steps with a direct CSS equivalent drive an
-// approximation; the rest just show as a configured step.
-export function PreprocessPanel({ steps, onChange }: PreprocessPanelProps) {
+// The Preprocess pipeline: a vertical spine connecting the source image through ordered,
+// editable image-processing steps to the "+ Add step…" node.
+export function PreprocessPanel({ steps, onChange, sourceSummary }: PreprocessPanelProps) {
   function addStep(def: OpDefinition) {
     onChange([...steps, createStep(def)])
   }
@@ -31,13 +31,24 @@ export function PreprocessPanel({ steps, onChange }: PreprocessPanelProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <AddStepMenu onAdd={addStep} />
+    <div className="relative pl-5 space-y-2.5">
+      {/* Vertical connecting spine */}
+      <div aria-hidden="true" className="absolute bottom-3 left-[9px] top-3 w-px bg-line-hover" />
 
-      {steps.length === 0 ? (
-        <p className="text-sm text-faint">No steps yet. Add one above to start building the pipeline.</p>
-      ) : (
-        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      {/* Source IN node */}
+      <div className="relative flex items-center justify-between gap-2 text-[11px] text-faint">
+        <span
+          aria-hidden="true"
+          className="absolute -left-5 grid size-[19px] place-items-center rounded-full border border-line-hover bg-canvas text-[9px] font-medium text-muted"
+        >
+          IN
+        </span>
+        <span className="font-medium text-muted">Source image</span>
+        {sourceSummary && <span className="truncate tabular-nums">{sourceSummary}</span>}
+      </div>
+
+      {steps.length > 0 && (
+        <ol className="space-y-2.5" aria-label="Preprocessing steps">
           {steps.map((step, i) => (
             <StepRow
               key={step.id}
@@ -51,8 +62,10 @@ export function PreprocessPanel({ steps, onChange }: PreprocessPanelProps) {
               onParamChange={(key, value) => updateStep(step.id, (s) => ({ ...s, params: { ...s.params, [key]: value } }))}
             />
           ))}
-        </ul>
+        </ol>
       )}
+
+      <AddStepMenu onAdd={addStep} />
     </div>
   )
 }

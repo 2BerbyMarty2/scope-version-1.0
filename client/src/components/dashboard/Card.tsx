@@ -5,6 +5,7 @@ export const textLink =
   'rounded-sm text-accent-soft underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-soft'
 
 interface Props {
+  sectionId?: string
   title: string
   // Nothing has been read yet.
   loading: boolean
@@ -14,10 +15,10 @@ interface Props {
   children: ReactNode
 }
 
-export function Card({ title, loading, error, onRetry, className = '', children }: Props) {
+export function Card({ sectionId, title, loading, error, onRetry, className = '', children }: Props) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className={`flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4 ${className}`}>
+    <section id={sectionId} aria-labelledby={id} className={`flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4 ${className}`}>
       <h3 id={id} className="text-sm font-semibold">{title}</h3>
       {error && (
         <div className="flex flex-wrap items-center gap-3">

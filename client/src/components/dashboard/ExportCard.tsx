@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import type { SavedExport } from '@scope/shared/datasetSchema'
 import type { Project } from '@scope/shared/types'
-import { isTabVisible } from '@scope/shared/workflowSchema'
+import { effectiveOutputTools, isTabVisible } from '@scope/shared/workflowSchema'
 import { projectRequest } from '../../store/projects'
 import { count, SPLITS } from '../export/labels'
 import { when } from '../history/format'
@@ -10,6 +10,19 @@ import { Card, textLink } from './Card'
 import { useLoad } from './useLoad'
 
 export function ExportCard({ project, version }: { project: Project; version: number }) {
+  if (isTabVisible(project, 'output') && !effectiveOutputTools(project.workflow).trainingSplit && !isTabVisible(project, 'training')) {
+    return (
+      <section id="project-output" aria-label="Export" className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel p-4 md:col-span-2">
+        <h3 className="text-sm font-semibold">Export</h3>
+        <p className="text-sm text-muted">Preview files and save a copy in a folder or ZIP archive.</p>
+        <Link to={`/project/${project.id}/output`} className={`${textLink} self-start text-sm`}>Go to Export</Link>
+      </section>
+    )
+  }
+  return <DatasetCard project={project} version={version} />
+}
+
+function DatasetCard({ project, version }: { project: Project; version: number }) {
   const projectId = project.id
   const load = useCallback(
     () => projectRequest<SavedExport[]>(`/${encodeURIComponent(projectId)}/exports`),
@@ -25,14 +38,9 @@ export function ExportCard({ project, version }: { project: Project; version: nu
   const trainingVisible = isTabVisible(project, 'training')
 
   return (
-    <Card title="Latest dataset export" loading={!data} error={error} onRetry={retry}>
+    <Card sectionId="project-output" title="Latest dataset export" loading={!data} error={error} onRetry={retry}>
       {!latest ? (
-        <p className="text-sm text-muted">
-          No training dataset exported yet.{' '}
-          {outputVisible
-            ? <Link to={`/project/${projectId}/output`} className={textLink}>Open Output</Link>
-            : 'Use Dataset export on this page.'}
-        </p>
+        <p className="text-sm text-muted">No training dataset exported yet.</p>
       ) : (
         <>
           <div className="min-w-0">
@@ -42,16 +50,21 @@ export function ExportCard({ project, version }: { project: Project; version: nu
             </p>
             <p className="text-xs text-faint">{splits.map(({ label, images: size }) => `${label} ${size}`).join(' · ')}</p>
           </div>
-          {latest.present ? (
-            trainingVisible
-              ? <p className="text-sm"><Link to={`/project/${projectId}/training`} className={textLink}>Train on a dataset</Link></p>
-              : outputVisible && <p className="text-sm"><Link to={`/project/${projectId}/output`} className={textLink}>View in Output</Link></p>
-          ) : (
+          {!latest.present && (
             <p className="break-all text-sm text-warn">
-              Folder not found at {latest.path}. {outputVisible ? 'Open Output' : 'Under Dataset export on this page'}, export again or look for moved exports.
+              Folder not found at {latest.path}.
+              {outputVisible && effectiveOutputTools(project.workflow).trainingSplit && ' Use Export to find the moved folder or export again.'}
             </p>
           )}
         </>
+      )}
+      {(outputVisible || (latest?.present && trainingVisible)) && (
+        <div className="flex flex-wrap gap-3 text-sm">
+          {outputVisible && <Link to={`/project/${projectId}/output`} className={textLink}>Go to Export</Link>}
+          {latest?.present && trainingVisible && (
+            <Link to={`/project/${projectId}/training`} className={textLink}>Train on a dataset</Link>
+          )}
+        </div>
       )}
     </Card>
   )

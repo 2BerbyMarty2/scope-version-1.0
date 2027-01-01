@@ -1,5 +1,9 @@
 # S.C.O.P.E. project memory
 
+[Plan 22](../plans/22-export-workspace.md) moves export forms to the guarded Export tab. Overview keeps the summary and proposal notice. Classic projects show training datasets only. Configurable projects can also preview file deliveries as a tree or list. No storage migration.
+
+The [selected Annotation sidebar](../design/annotation-options/README.md) is implemented. Images shows one thumbnail list with Unreviewed and Reviewed filters. It shows subfolders under filenames and marks the next image in the queue. Annotate keeps classes above the inspector. The drawing tools show live pixel guides and eight resize handles. Visibility is local to the editor. Filmstrip.tsx reads an unfiltered window around the current file. Save & next uses the annotation document and the existing advance counter. Preprocess keeps recipe revisions and folder jobs.
+
 Last reviewed 2026-12-29
 
 Start with the [latest session](sessions/2026-12-29.md), [decision summary](decisions.md)
@@ -34,7 +38,7 @@ folder scan and local diagnostics endpoints.
 
 Preprocessing runs in Python. Named recipes keep their revision history. Preview boxes move with the image without changing saved labels. Folder processing and dataset exports continue when navigating away. Overview lists YOLO, COCO JSON and Pascal VOC exports. Only YOLO detection exports can be used for training. History supports comparison and publishing.
 
-Plans 13–15 cover polygons, batch and video inference, and executable graphs. Graphs currently save the diagram only. [Plan 16](../plans/16-verification-and-polish.md) tracks the remaining checks, including Windows and Linux. [Plan 18](../plans/18-project-workflows.md) steps 18.4.1–18.4.3 are built: configurable project workflows, visible tabs, dynamic editor panels, Overview workflow steps & active jobs, and the Output tab (naming preview, folder delivery, streamed ZIP downloads, and shared Training dataset export); Plan 17.2 managed Data/in-project storage remains pending.
+Plans 13–15 cover polygons, batch and video inference, and executable graphs. Graphs currently save the diagram only. [Plan 16](../plans/16-verification-and-polish.md) tracks the remaining checks, including Windows and Linux. [Plan 17](../plans/17-managed-project-data.md), [Plan 18](../plans/18-project-workflows.md) and [Plan 19](../plans/19-data-safety-portability-and-polish.md) (19.1–19.3) are built: managed local & Kaggle datasets (SQLite v11), Trash removal, route-level code splitting, Save in project, Copy into project migration, derived processed datasets with double-processing guard, inline dataset/file renaming, Settings → Storage with workspace relocation, and verified `.scope-project.zip` portable archives.
 
 Plan 16.1 was run on 2026-12-29 with public leaf photos: annotation recovery, try a model and training with publish passed. The real folder picker, "Show in folder", CUDA, out of memory and sleep are still unverified.
 

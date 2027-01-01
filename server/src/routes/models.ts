@@ -4,7 +4,7 @@ import { modelDownloads } from '../ModelDownloads.ts'
 import { modelFiles } from '../ModelFiles.ts'
 import { ImageRequestError } from '../ProjectImages.ts'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
-import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
+import { hasSameOrigin, isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // Model files. Errors are {error: message} with a 4xx or 5xx status.
 //
@@ -25,8 +25,7 @@ export function modelRoutes(projectRoot: string, databasePath: string): Routes {
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {
     if (!isOwnPage(req)) throw new ImageRequestError(403, 'Open the app on this computer to manage models.')
-    if (req.method !== 'GET' && req.headers.origin !== `http://${req.headers.host}` &&
-      req.headers.origin !== `https://${req.headers.host}`) {
+    if (req.method !== 'GET' && !hasSameOrigin(req)) {
       throw new ImageRequestError(403, 'Make model changes from the app.')
     }
     const [first = '', second, extra] = path.slice('/api/models/'.length).split('/').map(decodeURIComponent)

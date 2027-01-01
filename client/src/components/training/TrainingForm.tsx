@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { effectiveOutputTools, isTabVisible } from '@scope/shared/workflowSchema'
 import type { SavedExport } from '@scope/shared/datasetSchema'
 import { models } from '../../data/models'
 import { trainingDefaults, trainingRequest, type Run, type TrainingRequest } from '@scope/shared/trainingSchema'
@@ -138,7 +139,11 @@ export function TrainingForm({ project, ready, activeRun, onStarted, onRefused }
       <p className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted">
         Training needs a YOLO export that is still in its folder and has both training and validation images. COCO and
         Pascal VOC exports can’t be trained on here.{' '}
-        <Link to={`/project/${project.id}`} className="text-accent-soft underline">Export one on the project Overview</Link>.
+        {isTabVisible(project, 'output') && effectiveOutputTools(project.workflow).trainingSplit ? (
+          <Link to={`/project/${project.id}/output?mode=dataset`} className="text-accent-soft underline">Export a training dataset</Link>
+        ) : (
+          <Link to={`/project/${project.id}/settings#workflow-tabs`} className="text-accent-soft underline">Enable training dataset export in Settings</Link>
+        )}.
       </p>
     )
   } else if (!model) {

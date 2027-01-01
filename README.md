@@ -27,7 +27,7 @@ Open [S.C.O.P.E.](http://localhost:5173/) or the local URL printed by Vite. Stop
 | --- | --- |
 | Resume work from the last session | [Project memory](docs/memory/MEMORY.md) |
 | Check what works and what can be lost | [Features](docs/FEATURES.md) · [Known issues](docs/KNOWN_ISSUES.md) |
-| Understand or change the code | [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Development](docs/DEVELOPMENT.md) |
+| Understand or change the code | [Architecture](docs/ARCHITECTURE.md) · [API Docs](docs/api/README.md) · [Python Docs](docs/python/README.md) · [Decisions](docs/DECISIONS.md) · [Development](docs/DEVELOPMENT.md) |
 | See who the app is for | [User flows](docs/user-flows/README.md) |
 | Choose a next task | [Proposed roadmap](docs/ROADMAP.md) · [Plans](docs/plans/README.md) · [Ideas](docs/IDEAS.md) |
 | Review changes | [Changelog](CHANGELOG.md) |

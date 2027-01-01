@@ -3,6 +3,7 @@ import { Dialog } from '../components/ui/Dialog'
 import { ChevronDownIcon, SettingsIcon } from '../components/ui/icons'
 import { AgentAccess } from '../components/settings/AgentAccess'
 import { DatabaseBackup } from '../components/settings/DatabaseBackup'
+import { StoragePanel } from '../components/settings/StoragePanel'
 import { useFocusHeading } from '../hooks/useFocusHeading'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useSettings, type Preferences } from '../store/settings'
@@ -83,6 +84,8 @@ export function SettingsPage() {
           </Row>
         </div>
       </section>
+
+      <StoragePanel />
 
       <DatabaseBackup />
 

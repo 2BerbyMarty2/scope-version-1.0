@@ -2,21 +2,9 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { Download } from '@scope/shared/modelFilesSchema'
 import type { Model } from '@scope/shared/types'
+import { modelRequest } from '../api/models'
 
-export async function modelRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch('/api/models' + path, {
-    method,
-    headers: method === 'GET' ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  const isJson = response.headers.get('content-type')?.includes('application/json')
-  if (!isJson && !(response.ok && response.status === 204)) {
-    throw new Error('Model files are unavailable. Run S.C.O.P.E. with its local server.')
-  }
-  const data = isJson ? await response.json() : undefined
-  if (!response.ok) throw new Error(data?.error ?? 'The model request failed.')
-  return data as T
-}
+export { modelRequest }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : 'The model request failed.')
 

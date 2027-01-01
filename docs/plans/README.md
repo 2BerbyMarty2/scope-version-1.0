@@ -14,7 +14,7 @@ Phases 01 to 09 are built apart from the extensions listed in [HANDOFF](../../HA
 | [08 · Project restructure](08-project-restructure.md) | Existing v2 app | Built: standalone Fastify server, one install, shared contracts, components in feature folders. |
 | [09 · Agent access](09-agent-access.md) | 06, 07 and 08.2 | Ask an agent about projects and image counts, then train through it. |
 
-## Extension plans (10–18)
+## Extension plans (10–22)
 
 Built on top of Phases 01–09. Phases 10–12 are built. [Phase 16](16-verification-and-polish.md) records verification results.
 
@@ -27,8 +27,12 @@ Built on top of Phases 01–09. Phases 10–12 are built. [Phase 16](16-verifica
 | [14 · Warm inference, batch and video](14-batch-inference-video-and-models.md) | 04, 12.1 | Fast warm inference, whole-folder review queue, video inference, more verified downloads, and trained-model evaluation. |
 | [15 · Executable Graph flows](15-graph-execution.md) | 07, 12.1, 14.2 | Validate, preview and run multi-stage pipelines built on the Graph tab. |
 | [16 · Verification and repo hygiene](16-verification-and-polish.md) | 01–09 | Real-data acceptance, Claude Code/Desktop MCP tests, cross-platform checks, Vitest, linting and open decisions. |
-| [17 · Project data and Kaggle browsing](17-managed-project-data.md) | 11, 12 | Copy local or Kaggle datasets into projects and move or restore the workspace with its files. |
-| [18 · Project workflows and visible tabs](18-project-workflows.md) | 02, 03, 12 and 17 for managed files | Choose tabs and steps per project, then organize and export processed images and labels. |
+| [17 · Project data and Kaggle browsing](17-managed-project-data.md) | 11, 12 | Copy local or Kaggle datasets into projects and move or restore the workspace with its files. *(17.1, 17.2 and 17.4 built.)* |
+| [18 · Project workflows and visible tabs](18-project-workflows.md) | 02, 03, 12 and 17 for managed files | Choose tabs and steps per project, then organize and export processed images and labels. *(18.4.1–18.4.3 built.)* |
+| [19 · Data safety, full portability and UI polish](19-data-safety-portability-and-polish.md) | 17.2, 17.4, 18 | Move removed datasets to Trash, split client bundles, finish 17.3/17.5 portability and derived sets, and sequence Plans 14, 13 and 15. *(19.1–19.3 built.)* |
+| [20 · Codebase structure and unified API layer](20-codebase-structure-and-api-layer.md) | 19 | Unify client `api/` layer, decompose `ProjectRepository.ts` and `server/src/`, thin oversized React tabs, and add one-command Python test runner. *(20.1–20.4 core built.)* |
+| [21 · Smooth image switching in Label](21-annotation-image-switching.md) | 02, 20 | Keep the current image visible until the next image and its annotations are ready. |
+| [22 · Export workspace](22-export-workspace.md) | 18, 20 | Move export forms to a dedicated project tab with a live folder preview and previous training datasets. |
 
 ## Start here
 

@@ -11,7 +11,7 @@ import {
   WorkspaceError,
 } from '../Workspace.ts'
 import type { WorkspaceHost } from '../WorkspaceHost.ts'
-import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
+import { hasSameOrigin, isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 // GET  /api/workspace          WorkspaceStatus
 // POST /api/workspace/retry    decides again -> WorkspaceStatus
@@ -105,7 +105,7 @@ export function workspaceRoutes(host: WorkspaceHost, run: Runner = defaultRunner
     if (!isOwnPage(req)) throw new WorkspaceError(403, 'Open the app on this computer.')
     if (action === '' && req.method === 'GET') return sendJson(res, 200, host.status())
     if (req.method !== 'POST') throw new WorkspaceError(405, 'Method not allowed.')
-    if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+    if (!hasSameOrigin(req)) {
       throw new WorkspaceError(403, 'Change the workspace from the app.')
     }
     if (action === 'retry') return sendJson(res, 200, host.retry())

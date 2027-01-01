@@ -8,9 +8,10 @@ import { directoryName } from '@scope/shared/directories'
 import type { ExportProposal } from '@scope/shared/agentSchema'
 import type { Recipe } from '@scope/shared/recipe'
 import { projectRequest } from '../../store/projects'
+import { readableSources, useManagedDatasets } from '../../hooks/useManagedDatasets'
 import { btnPrimary, btnSecondary, inputField } from '../../styles'
 import type { Project, ProjectDirectory } from '@scope/shared/types'
-import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
+import { releaseGrant as release, requestProjectImage } from '../../api/images'
 import { chooseDestination, SaveFolder, type Destination } from './SaveFolder'
 import { ExportList } from './ExportList'
 import { FindExports } from './FindExports'
@@ -26,8 +27,9 @@ const json = (body: unknown, signal: AbortSignal): RequestInit =>
 
 type Job = ReturnType<typeof useExportJob<DatasetReply>>
 
-// Shown on a project's Overview: writes the reviewed images and boxes as a dataset.
-export function DatasetExport({ project, proposal, onClose, onStarted }: {
+export function DatasetExport({ enabled, active, project, proposal, onClose, onStarted }: {
+  enabled: boolean
+  active: boolean
   project: Project
   // An agent's proposal the user chose to review: the form opens with its settings.
   proposal?: ExportProposal
@@ -45,29 +47,34 @@ export function DatasetExport({ project, proposal, onClose, onStarted }: {
   const [saved, setSaved] = useState(0)
   function changed() {
     setSaved((value) => value + 1)
-    // The dashboard above reads the same list.
     window.dispatchEvent(new Event('scope-exports-changed'))
   }
   const job = useExportJob<DatasetReply>(project.id, 'dataset', changed)
+  if (!enabled) return <JobStatus job={job} />
   return (
-    <section ref={section} aria-labelledby="dataset-export-heading" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 id="dataset-export-heading" tabIndex={-1} className="text-base font-semibold tracking-tight">Dataset export</h2>
-          <p className="text-sm text-muted">Save your reviewed images and boxes as a dataset.</p>
+    <>
+      <section hidden={!active} ref={section} aria-labelledby="dataset-export-heading" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 id="dataset-export-heading" tabIndex={-1} className="text-base font-semibold tracking-tight">Dataset export</h2>
+            <p className="text-sm text-muted">Save your reviewed images and boxes as a dataset.</p>
+          </div>
+          <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) onClose?.() }} className={btnSecondary}>
+            {open ? 'Close' : 'Export dataset'}
+          </button>
         </div>
-        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (open) onClose?.() }} className={btnSecondary}>
-          {open ? 'Close' : 'Export dataset'}
-        </button>
-      </div>
-      {open && (
-        <ExportForm key={JSON.stringify(project.directories) + (proposal?.id ?? '')} project={project} job={job}
-          proposal={proposal} onStarted={onStarted} />
-      )}
-      <JobStatus job={job} />
-      <ExportList projectId={project.id} version={saved} />
-      <FindExports key={project.id} project={project} onFound={changed} />
-    </section>
+        {open && (
+          <ExportForm key={JSON.stringify(project.directories) + (proposal?.id ?? '')} project={project} job={job}
+            proposal={proposal} onStarted={onStarted} />
+        )}
+      </section>
+      {(active || job.running) && <JobStatus job={job} />}
+      <section aria-labelledby="previous-datasets" className="flex flex-col gap-3 border-t border-line pt-5">
+        <h2 id="previous-datasets" className="text-base font-semibold">Previous training datasets</h2>
+        <ExportList projectId={project.id} version={saved} />
+        <FindExports key={project.id} project={project} onFound={changed} />
+      </section>
+    </>
   )
 }
 
@@ -101,10 +108,12 @@ function ExportForm({ project, job, proposal, onStarted }: {
   onStarted?: () => void
 }) {
   const suggested = proposal?.settings
-  const readable = project.directories.filter((entry) => entry.access !== 'write')
+  const managedDatasets = useManagedDatasets(project.id)
+  const readable = readableSources(project, managedDatasets)
   // Directory id to its grant, for reading.
   const [grants, setGrants] = useState<Record<string, string>>({})
   const [included, setIncluded] = useState<string[]>([])
+  const [saveMode, setSaveMode] = useState<'project' | 'folder'>('project')
   const [destination, setDestination] = useState<Destination>()
   const [choosing, setChoosing] = useState(false)
   const [check, setCheck] = useState<DatasetCheck>()
@@ -123,7 +132,6 @@ function ExportForm({ project, job, proposal, onStarted }: {
   const active = useRef(true)
   const held = useRef(new Set<string>())
 
-  const release = (grant: string) => void fetch(imageUrl('grant', { grant }), { method: 'DELETE', keepalive: true }).catch(() => {})
   useEffect(() => {
     active.current = true
     return () => {
@@ -139,7 +147,7 @@ function ExportForm({ project, job, proposal, onStarted }: {
     let current = true
     void (async () => {
       const { directories } = await requestProjectImage<{ directories: string[] }>('remembered', { project: project.id })
-      for (const directory of readable.filter((entry) => directories.includes(entry.id))) {
+      for (const directory of readable.filter((entry) => directories.includes(entry.id) && !grants[entry.id])) {
         const { grant } = await requestProjectImage<{ grant?: string }>('restore', { project: project.id, directory: directory.id }, { method: 'POST' })
         if (!grant) continue
         if (!current) return release(grant)
@@ -149,7 +157,7 @@ function ExportForm({ project, job, proposal, onStarted }: {
       }
     })().catch(() => { /* Ticking a folder still works, and says what is wrong. */ })
     return () => { current = false }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [managedDatasets.length, project.id, proposal]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let current = true
@@ -231,17 +239,17 @@ function ExportForm({ project, job, proposal, onStarted }: {
     : total !== 100 ? `The split adds up to ${total}%. It must be 100%.`
     : !split.train || !split.val ? 'Training and validation both need a share.'
     : proposed && recipe?.revision !== proposed.revision ? 'The proposed recipe changed or is gone. Choose a recipe, or none.'
-    : !destination ? 'Choose where to save the dataset.'
+    : saveMode === 'folder' && !destination ? 'Choose where to save the dataset.'
     : ''
 
   const running = job.running || job.starting
 
   async function start() {
-    if (!destination) return
+    if (saveMode === 'folder' && !destination) return
     setError('')
     const request: DatasetExportRequest = {
       project: project.id, sources: included.map((directory) => ({ directory, grant: grants[directory] })),
-      destination: { grant: destination.grant }, format,
+      destination: saveMode === 'project' ? { inProject: true } : { grant: destination!.grant }, format,
       split, seed, keepFrames, skipProblems, recipe: recipe ? { id: recipe.id, revision: recipe.revision } : null,
       proposal: proposal?.id,
     }
@@ -253,7 +261,7 @@ function ExportForm({ project, job, proposal, onStarted }: {
   if (!readable.length) {
     return (
       <p className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted">
-        Assign a directory of images under Directories first.
+        Assign a readable folder in <Link to={`/project/${project.id}/settings`} className="text-fg underline">Settings → Edit project</Link> first.
       </p>
     )
   }
@@ -322,9 +330,23 @@ function ExportForm({ project, job, proposal, onStarted }: {
         </Group>
 
         <Group title="Save to" hint="Each export makes a new numbered folder. Earlier exports are never changed.">
-          <SaveFolder project={project} destination={destination} disabled={choosing || running}
-            assignLink={<a href="#project-directories-heading" className="text-fg underline">Assign directories</a>}
-            onChoose={(start) => void chooseFolder(start)} />
+          <div role="radiogroup" aria-label="Where to save dataset" className="flex flex-wrap gap-4 text-sm">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="radio" name="dataset-save-mode" checked={saveMode === 'project'} onChange={() => setSaveMode('project')} className="accent-accent" />
+              Save in project
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input type="radio" name="dataset-save-mode" checked={saveMode === 'folder'} onChange={() => setSaveMode('folder')} className="accent-accent" />
+              Save a copy elsewhere
+            </label>
+          </div>
+          {saveMode === 'project' ? (
+            <p className="text-xs text-muted">Stores this export inside the project’s workspace folder so it moves and backs up with the project.</p>
+          ) : (
+            <SaveFolder project={project} destination={destination} disabled={choosing || running}
+              assignLink={<Link to={`/project/${project.id}/settings`} className="text-fg underline">Settings → Edit project</Link>}
+              onChoose={(start) => void chooseFolder(start)} />
+          )}
           <Check checked={skipProblems} onChange={setSkipProblems}>Leave out images that are missing, changed or unreadable</Check>
         </Group>
       </fieldset>

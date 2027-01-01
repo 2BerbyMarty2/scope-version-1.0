@@ -16,10 +16,9 @@ Extensions include [training resume and deletion](plans/10-training-lifecycle.md
 
 ## Proposed work
 
-- [Project workflows, visible tabs and named outputs](plans/18-project-workflows.md)
-- [Project-owned data, Kaggle browsing and portable backups](plans/17-managed-project-data.md)
-- [Polygons and segmentation](plans/13-polygons-and-segmentation.md)
+- [Codebase structure and unified API layer](plans/20-codebase-structure-and-api-layer.md) (client `api/` layer, `server/src/` decomposition, thinning large React tabs)
 - [Batch inference, video and model evaluation](plans/14-batch-inference-video-and-models.md)
+- [Polygons and segmentation](plans/13-polygons-and-segmentation.md)
 - [Executable graph flows](plans/15-graph-execution.md)
 
 Windows and Linux verification also remains open. No delivery dates are committed.

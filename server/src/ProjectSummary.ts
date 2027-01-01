@@ -1,4 +1,5 @@
 import type { FolderSummary, ProjectSummary } from '@scope/shared/summarySchema'
+import { managedDirectoryId } from '@scope/shared/managedDataSchema'
 import { stillLeadsThere } from './folderGrants.ts'
 import { ProjectError, type ProjectRepository } from './ProjectRepository.ts'
 
@@ -12,6 +13,15 @@ export async function projectSummary(db: ProjectRepository, projectId: string, l
   if (!project) throw new ProjectError(404, 'This project no longer exists.')
   const counts = db.labelCounts(projectId)
   const folders: FolderSummary[] = []
+  // Managed datasets are indexed in SQLite and always countable offline.
+  for (const dataset of db.datasets(projectId)) {
+    folders.push({
+      directoryId: managedDirectoryId(dataset.id),
+      images: dataset.imageCount,
+      reviewed: dataset.reviewedCount,
+      needsCheck: 0,
+    })
+  }
   // One at a time, so a project with many folders doesn't start many programs together.
   for (const directory of project.directories) {
     if (directory.access === 'write') continue

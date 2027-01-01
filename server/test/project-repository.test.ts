@@ -67,6 +67,11 @@ test('annotation records isolate images and reject stale changes', async () => {
     assert.equal(db.annotations(second, source).reviewed, true)
     assert.deepEqual(db.imageReviews(first), [{ id: 1, name: 'leaf.png', revision: 'stable', empty: false, detached: false }])
     assert.deepEqual(db.imageReviews(second), [{ id: 2, name: 'leaf.png', revision: 'stable', empty: true, detached: false }])
+    // Unreviewing a reviewed image clears its review row while keeping project classes; boxes require reviewed: true.
+    assert.throws(() => db.saveAnnotations(second, source, { revision: 3, fingerprint: source.fingerprint, classes, boxes, reviewed: false }), { status: 400 })
+    db.saveAnnotations(second, source, { revision: 3, fingerprint: source.fingerprint, classes, boxes: [], reviewed: false })
+    assert.equal(db.annotations(second, source).reviewed, false)
+    assert.deepEqual(db.imageReviews(second), [])
     const replaced = db.annotations(first, { ...source, fingerprint: 'b'.repeat(64) })
     assert.equal(replaced.sourceChanged, true)
     assert.equal(replaced.reviewed, false)
@@ -241,6 +246,97 @@ test('project workflows and output defaults persist and survive partial edits', 
     assert.equal(db.list().find((p) => p.id === other.id)?.workflow, undefined)
   } finally {
     db.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('version 9 databases migrate to version 10 with a backup and support managed datasets', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'scope-migrate-v10-'))
+  const filename = join(directory, 'projects.sqlite')
+  try {
+    // Build a database at version 9 by creating current schema, dropping v10 tables and setting user_version = 9.
+    const initial = new ProjectRepository(filename)
+    const project = initial.create({ name: 'Pre-v10 project', modelIds: [], directories: [] })
+    initial.close()
+
+    const raw = new DatabaseSync(filename)
+    raw.exec('DROP TABLE import_jobs; DROP TABLE dataset_files; DROP TABLE datasets; PRAGMA user_version = 9;')
+    raw.close()
+
+    const migrated = new ProjectRepository(filename)
+    try {
+      assert.ok(migrated.list().some((entry) => entry.id === project.id))
+      const backups = (await readdir(directory)).filter((entry) => entry.includes('.v9-') && entry.endsWith('.bak'))
+      assert.equal(backups.length, 1)
+
+      const committed = migrated.commitDataset(project.id, {
+        id: 'ds-1', name: 'Leaves', sourceKind: 'local', sourceRef: 'Leaves', sourceVersion: null,
+        license: null, sourceUrl: null, fingerprint: 'f'.repeat(64), fileCount: 2, imageCount: 2, totalBytes: 2048,
+      }, [
+        { relPath: 'train/a.png', kind: 'image', size: 1024, sha256: 'a'.repeat(64) },
+        { relPath: 'val/a.png', kind: 'image', size: 1024, sha256: 'b'.repeat(64) },
+      ])
+      assert.equal(committed.imageCount, 2)
+      assert.equal(migrated.datasetFiles(project.id, 'ds-1').length, 2)
+
+      // Deleting the project cascades to datasets and dataset_files.
+      migrated.remove(project.id)
+      assert.deepEqual(migrated.datasets(project.id), [])
+    } finally {
+      migrated.close()
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('version 10 databases migrate to version 11 with a backup and derived provenance columns', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'scope-migrate-v11-'))
+  const filename = join(directory, 'projects.sqlite')
+  try {
+    const initial = new ProjectRepository(filename)
+    const project = initial.create({ name: 'Pre-v11 project', modelIds: [], directories: [] })
+    initial.close()
+
+    const raw = new DatabaseSync(filename)
+    raw.exec(`
+      DROP TABLE dataset_files;
+      DROP TABLE datasets;
+      CREATE TABLE datasets (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, source_kind TEXT NOT NULL, source_ref TEXT, source_version TEXT,
+        license TEXT, source_url TEXT, fingerprint TEXT NOT NULL,
+        file_count INTEGER NOT NULL, image_count INTEGER NOT NULL, total_bytes INTEGER NOT NULL,
+        status TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE TABLE dataset_files (
+        id TEXT PRIMARY KEY,
+        dataset_id TEXT NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        rel_path TEXT NOT NULL, kind TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+        UNIQUE (dataset_id, rel_path)
+      );
+      PRAGMA user_version = 10;
+    `)
+    raw.close()
+
+    const migrated = new ProjectRepository(filename)
+    try {
+      const backups = (await readdir(directory)).filter((entry) => entry.includes('.v10-') && entry.endsWith('.bak'))
+      assert.equal(backups.length, 1)
+      const derived = migrated.commitDataset(project.id, {
+        id: 'ds-derived', name: 'Cropped', sourceKind: 'derived', sourceRef: 'Leaves', sourceVersion: 'v1',
+        license: null, sourceUrl: null, fingerprint: 'd'.repeat(64), fileCount: 1, imageCount: 1, totalBytes: 512,
+        parentDatasetId: 'ds-parent', recipeId: 'rec-1', recipeName: 'Crop', recipeRevision: 1,
+      }, [{ relPath: 'a.png', kind: 'image', size: 512, sha256: 'e'.repeat(64) }])
+      assert.equal(derived.parentDatasetId, 'ds-parent')
+      assert.equal(derived.recipeId, 'rec-1')
+      assert.equal(derived.recipeRevision, 1)
+    } finally {
+      migrated.close()
+    }
+  } finally {
     await rm(directory, { recursive: true, force: true })
   }
 })

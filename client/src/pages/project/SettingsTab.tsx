@@ -79,7 +79,7 @@ export function SettingsTab() {
         {!draft ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-field p-4">
             <p className="max-w-lg text-sm text-muted">
-              This project uses the classic six-tab layout with dataset export on Overview. Pick a preset above or enable configurable tabs to customize it.
+              This project uses the classic layout with a dedicated Export tab. Pick a preset above or enable configurable tabs to customize it.
             </p>
             <button
               type="button"

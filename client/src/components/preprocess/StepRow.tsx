@@ -1,6 +1,6 @@
+import { findOpDefinition, type ParamValue, type PipelineStep } from '@scope/shared/preprocessSteps'
 import { ChevronDownIcon, CloseIcon } from '../ui/icons'
 import { ParamControl } from './ParamControl'
-import { findOpDefinition, type ParamValue, type PipelineStep } from '@scope/shared/preprocessSteps'
 
 interface StepRowProps {
   step: PipelineStep
@@ -13,64 +13,110 @@ interface StepRowProps {
   onParamChange: (key: string, value: ParamValue) => void
 }
 
-// One step in the pipeline list: its order, an enable toggle (so you can A/B without deleting),
-// and its parameters, rendered generically from the op's ParamSpec list.
+// One node along the connected vertical preprocessing pipeline: numbered badge on the spine,
+// step title, reorder/remove actions, enable switch, and full-width parameter controls below.
 export function StepRow({ step, index, count, onToggle, onRemove, onMoveUp, onMoveDown, onParamChange }: StepRowProps) {
   const def = findOpDefinition(step.op)
   if (!def) return null
 
   return (
-    <li className={`rounded-md border border-line bg-field p-2.5 transition-opacity ${step.enabled ? '' : 'opacity-50'}`}>
-      <div className="flex items-start gap-2">
-        <span className="mt-0.5 w-4 shrink-0 text-center text-xs text-faint">{index + 1}</span>
-        <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
-          <input
-            type="checkbox"
-            checked={step.enabled}
-            onChange={onToggle}
-            className="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-accent"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">{def.label}</span>
-            <span className="block text-xs text-faint">{def.description}</span>
-          </span>
-        </label>
-        <div className="flex shrink-0 items-center gap-0.5">
+    <li className={`relative rounded-lg border bg-canvas/70 px-2.5 py-2 transition-opacity ${
+      step.enabled ? 'border-line' : 'border-line/70 opacity-65'
+    }`}>
+      <span
+        aria-hidden="true"
+        className={`absolute -left-5 top-2.5 grid size-[19px] place-items-center rounded-full text-[10px] font-semibold tabular-nums ${
+          step.enabled
+            ? 'bg-accent text-white'
+            : 'border border-line-hover bg-panel text-faint'
+        }`}
+      >
+        {index + 1}
+      </span>
+
+      <div className="flex items-center justify-between gap-2">
+        <span
+          title={def.description}
+          className={`min-w-0 flex-1 truncate text-xs font-medium ${step.enabled ? 'text-fg' : 'text-muted line-through decoration-faint/60'}`}
+        >
+          {def.label}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="flex items-center gap-0.5 text-faint">
+            <button
+              type="button"
+              aria-label={`Move ${def.label} up`}
+              title="Move up"
+              disabled={index === 0}
+              onClick={onMoveUp}
+              className="grid size-5 cursor-pointer place-items-center rounded transition-colors hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronDownIcon width={12} height={12} className="rotate-180" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Move ${def.label} down`}
+              title="Move down"
+              disabled={index === count - 1}
+              onClick={onMoveDown}
+              className="grid size-5 cursor-pointer place-items-center rounded transition-colors hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronDownIcon width={12} height={12} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Remove ${def.label}`}
+              title="Remove step"
+              onClick={onRemove}
+              className="grid size-5 cursor-pointer place-items-center rounded transition-colors hover:bg-danger/15 hover:text-danger-soft focus-visible:outline-2 focus-visible:outline-accent-soft"
+            >
+              <CloseIcon width={11} height={11} />
+            </button>
+          </div>
+
           <button
             type="button"
-            aria-label={`Move ${def.label} up`}
-            disabled={index === 0}
-            onClick={onMoveUp}
-            className="grid size-6 cursor-pointer place-items-center rounded text-faint transition-colors hover:bg-white/10 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
+            role="switch"
+            aria-checked={step.enabled}
+            aria-label={`Enable ${def.label}`}
+            onClick={onToggle}
+            className={`inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-soft ${
+              step.enabled ? 'justify-end bg-accent' : 'justify-start bg-line'
+            }`}
           >
-            <ChevronDownIcon width={14} height={14} className="rotate-180" />
-          </button>
-          <button
-            type="button"
-            aria-label={`Move ${def.label} down`}
-            disabled={index === count - 1}
-            onClick={onMoveDown}
-            className="grid size-6 cursor-pointer place-items-center rounded text-faint transition-colors hover:bg-white/10 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
-          >
-            <ChevronDownIcon width={14} height={14} />
-          </button>
-          <button
-            type="button"
-            aria-label={`Remove ${def.label}`}
-            onClick={onRemove}
-            className="grid size-6 cursor-pointer place-items-center rounded text-faint transition-colors hover:bg-danger/15 hover:text-danger-soft"
-          >
-            <CloseIcon width={13} height={13} />
+            <span className="size-3 rounded-full bg-white shadow-sm" />
           </button>
         </div>
       </div>
 
       {def.params.length > 0 && (
-        <div className="mt-2 grid grid-cols-2 gap-2 pl-6">
-          {def.params.map((spec) => (
-            <ParamControl key={spec.key} spec={spec} value={step.params[spec.key]} onChange={(value) => onParamChange(spec.key, value)} />
+        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-line/70 pt-2 [&>*:only-child]:col-span-2">
+          {def.params.slice(0, 2).map((spec) => (
+            <ParamControl
+              key={spec.key}
+              spec={spec}
+              value={step.params[spec.key]}
+              onChange={(value) => onParamChange(spec.key, value)}
+            />
           ))}
         </div>
+      )}
+
+      {def.params.length > 2 && (
+        <details className="mt-2 border-t border-line/60 pt-1.5 text-xs">
+          <summary className="cursor-pointer text-[11px] text-muted hover:text-fg">More settings</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2 [&>*:only-child]:col-span-2">
+            {def.params.slice(2).map((spec) => (
+              <ParamControl
+                key={spec.key}
+                spec={spec}
+                value={step.params[spec.key]}
+                onChange={(value) => onParamChange(spec.key, value)}
+              />
+            ))}
+          </div>
+        </details>
       )}
     </li>
   )

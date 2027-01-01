@@ -4,6 +4,8 @@ import { directoryName } from '@scope/shared/directories'
 import type { FolderSummary, ProjectSummary } from '@scope/shared/summarySchema'
 import type { Project } from '@scope/shared/types'
 import { editorTabLabel, isTabVisible } from '@scope/shared/workflowSchema'
+import { parseManagedDatasetId } from '@scope/shared/managedDataSchema'
+import { useManagedDatasets } from '../../hooks/useManagedDatasets'
 import { requestProjectImage } from '../annotate/ProjectImageList'
 import { count } from '../export/labels'
 import { Card, textLink } from './Card'
@@ -31,6 +33,7 @@ export function CountsCard({ project, version }: { project: Project; version: nu
     () => requestProjectImage<ProjectSummary>('summary', { project: project.id }),
     [project.id, directories],
   )
+  const managedDatasets = useManagedDatasets(project.id, version)
   const { data, error, retry } = useLoad(load, version)
   const editor = `/project/${project.id}/annotation`
   const editorVisible = isTabVisible(project, 'editor')
@@ -69,17 +72,21 @@ export function CountsCard({ project, version }: { project: Project; version: nu
           ) : (
             <ul aria-label="Image folders" className="divide-y divide-line rounded-md border border-line">
               {data.folders.map((folder) => {
+                const managedId = parseManagedDatasetId(folder.directoryId)
+                const managed = managedId ? managedDatasets.find((ds) => ds.id === managedId) : undefined
                 const directory = project.directories.find((entry) => entry.id === folder.directoryId)
-                const name = directory ? directoryName(directory.path) : 'Unknown folder'
+                const name = managed ? managed.name : directory ? directoryName(directory.path) : 'Dataset'
                 const left = unreviewed(folder)
-                const link = `${editor}?directory=${encodeURIComponent(folder.directoryId)}`
+                const link = managedId
+                  ? `${editor}?dataset=${encodeURIComponent(managedId)}`
+                  : `${editor}?directory=${encodeURIComponent(folder.directoryId)}`
                 return (
                   <li key={folder.directoryId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
                     <div className="min-w-0 flex-1 basis-52">
                       <p className="truncate text-sm font-medium" title={directory?.path}>{name}</p>
                       <p className="break-words text-xs text-muted">
                         {left === null
-                          ? `Not available. Confirm this folder in ${editorVisible ? editorName : 'Output'} to count its images. If you already have, check that it is still there.`
+                          ? `Not available. Confirm this folder in ${editorVisible ? editorName : 'Export'} to count its images. If you already have, check that it is still there.`
                           : `${count(folder.images!, 'image')} · ${folder.reviewed} reviewed · ${left} unreviewed · ${folder.needsCheck} ${folder.needsCheck === 1 ? 'needs' : 'need'} a check`}
                       </p>
                     </div>

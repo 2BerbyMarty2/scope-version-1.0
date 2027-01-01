@@ -19,11 +19,12 @@ export const workflowPresetIdSchema = z.enum([
 ])
 export type WorkflowPresetId = z.infer<typeof workflowPresetIdSchema>
 
-export const optionalTabIdSchema = z.enum(['editor', 'output', 'training', 'history', 'graph'])
+export const optionalTabIdSchema = z.enum(['data', 'editor', 'output', 'training', 'history', 'graph'])
 export type OptionalTabId = z.infer<typeof optionalTabIdSchema>
 
 export const projectTabIdSchema = z.enum([
   'overview',
+  'data',
   'editor',
   'output',
   'training',
@@ -61,6 +62,7 @@ export const outputToolsSchema = z.object({
 export type OutputTools = z.infer<typeof outputToolsSchema>
 
 export const projectTabsConfigSchema = z.object({
+  data: z.boolean().default(true),
   editor: z.boolean(),
   output: z.boolean(),
   training: z.boolean(),
@@ -92,7 +94,7 @@ export function workflowValidationErrors(workflow: ProjectWorkflow): string[] {
     errors.push('Model suggestions require Bounding boxes and classes.')
   }
   if (tabs.output && !outputTools.organize && !outputTools.processedImages && !outputTools.annotations && !outputTools.trainingSplit) {
-    errors.push('Enable at least one Output tool when the Output tab is visible.')
+    errors.push('Enable at least one export tool when the Export tab is visible.')
   }
   if (new Set(steps).size !== steps.length) {
     errors.push('Workflow steps cannot contain duplicates.')
@@ -123,10 +125,10 @@ export function workflowValidationErrors(workflow: ProjectWorkflow): string[] {
     errors.push('The Label step requires the Editor tab with Bounding boxes enabled.')
   }
   if (steps.includes('organize') && (!tabs.output || !outputTools.organize)) {
-    errors.push('The Organize step requires the Output tab with Rename and organize enabled.')
+    errors.push('The Organize step requires the Export tab with Rename and organize enabled.')
   }
   if (steps.includes('export') && !tabs.output) {
-    errors.push('The Export step requires the Output tab.')
+    errors.push('The Export step requires the Export tab.')
   }
   if (steps.includes('train') && !tabs.training) {
     errors.push('The Train step requires the Training tab.')
@@ -167,11 +169,11 @@ export const WORKFLOW_PRESETS: WorkflowPresetInfo[] = [
     workflow: {
       version: WORKFLOW_VERSION,
       preset: 'organize',
-      tabs: { editor: false, output: true, training: false, history: false, graph: false },
+      tabs: { data: true, editor: false, output: true, training: false, history: false, graph: false },
       editorTools: { boxes: false, preprocess: false, suggestions: false },
       outputTools: { organize: true, processedImages: false, annotations: false, trainingSplit: false },
       steps: ['data', 'organize', 'export'],
-      startTab: 'overview',
+      startTab: 'data',
     },
   },
   {
@@ -181,7 +183,7 @@ export const WORKFLOW_PRESETS: WorkflowPresetInfo[] = [
     workflow: {
       version: WORKFLOW_VERSION,
       preset: 'process',
-      tabs: { editor: true, output: true, training: false, history: false, graph: false },
+      tabs: { data: true, editor: true, output: true, training: false, history: false, graph: false },
       editorTools: { boxes: false, preprocess: true, suggestions: false },
       outputTools: { organize: true, processedImages: true, annotations: false, trainingSplit: false },
       steps: ['data', 'process', 'organize', 'export'],
@@ -195,7 +197,7 @@ export const WORKFLOW_PRESETS: WorkflowPresetInfo[] = [
     workflow: {
       version: WORKFLOW_VERSION,
       preset: 'label',
-      tabs: { editor: true, output: true, training: false, history: false, graph: false },
+      tabs: { data: true, editor: true, output: true, training: false, history: false, graph: false },
       editorTools: { boxes: true, preprocess: false, suggestions: false },
       outputTools: { organize: false, processedImages: false, annotations: true, trainingSplit: false },
       steps: ['data', 'label', 'export'],
@@ -209,7 +211,7 @@ export const WORKFLOW_PRESETS: WorkflowPresetInfo[] = [
     workflow: {
       version: WORKFLOW_VERSION,
       preset: 'process-and-label',
-      tabs: { editor: true, output: true, training: false, history: false, graph: false },
+      tabs: { data: true, editor: true, output: true, training: false, history: false, graph: false },
       editorTools: { boxes: true, preprocess: true, suggestions: false },
       outputTools: { organize: true, processedImages: true, annotations: true, trainingSplit: false },
       steps: ['data', 'process', 'label', 'organize', 'export'],
@@ -223,7 +225,7 @@ export const WORKFLOW_PRESETS: WorkflowPresetInfo[] = [
     workflow: {
       version: WORKFLOW_VERSION,
       preset: 'train',
-      tabs: { editor: true, output: true, training: true, history: true, graph: false },
+      tabs: { data: true, editor: true, output: true, training: true, history: true, graph: false },
       editorTools: { boxes: true, preprocess: true, suggestions: true },
       outputTools: { organize: false, processedImages: false, annotations: false, trainingSplit: true },
       steps: ['data', 'label', 'export', 'train', 'compare'],
@@ -237,7 +239,7 @@ export const WORKFLOW_PRESETS: WorkflowPresetInfo[] = [
     workflow: {
       version: WORKFLOW_VERSION,
       preset: 'all',
-      tabs: { editor: true, output: true, training: true, history: true, graph: true },
+      tabs: { data: true, editor: true, output: true, training: true, history: true, graph: true },
       editorTools: { boxes: true, preprocess: true, suggestions: true },
       outputTools: { organize: true, processedImages: true, annotations: true, trainingSplit: true },
       steps: ['data', 'process', 'label', 'organize', 'export', 'train', 'compare'],
@@ -293,8 +295,9 @@ export const ALL_STEP_IDS: WorkflowStepId[] = [
 ]
 
 export const OPTIONAL_TAB_LABELS: Record<OptionalTabId, string> = {
+  data: 'Data',
   editor: 'Editor',
-  output: 'Output',
+  output: 'Export',
   training: 'Training',
   history: 'History',
   graph: 'Graph',
@@ -312,8 +315,9 @@ export function editorTabLabel(workflow: ProjectWorkflow | undefined): string {
 export function tabLabel(tabId: ProjectTabId, workflow: ProjectWorkflow | undefined): string {
   switch (tabId) {
     case 'overview': return 'Overview'
+    case 'data': return 'Data'
     case 'editor': return editorTabLabel(workflow)
-    case 'output': return 'Output'
+    case 'output': return 'Export'
     case 'training': return 'Training'
     case 'history': return 'History'
     case 'graph': return 'Graph'
@@ -324,6 +328,7 @@ export function tabLabel(tabId: ProjectTabId, workflow: ProjectWorkflow | undefi
 export function tabRouteSegment(tabId: ProjectTabId): string {
   switch (tabId) {
     case 'overview': return ''
+    case 'data': return 'data'
     case 'editor': return 'annotation'
     case 'output': return 'output'
     case 'training': return 'training'
@@ -340,13 +345,14 @@ export interface ProjectTabDestination {
 }
 
 // Single source of truth for visible project tabs across header, routes, Overview and Guide.
+// Data stays on Overview. Classic projects expose the training dataset form in Export.
 export function visibleProjectTabs(project: Pick<Project, 'workflow'>): ProjectTabDestination[] {
   const workflow = project.workflow
   if (!workflow) {
-    // Legacy six-tab layout for existing projects that haven't opted into a workflow.
     return [
       { id: 'overview', path: '', label: 'Overview' },
       { id: 'editor', path: 'annotation', label: 'Annotation & Preprocessing' },
+      { id: 'output', path: 'output', label: 'Export' },
       { id: 'training', path: 'training', label: 'Training' },
       { id: 'graph', path: 'graph', label: 'Graph' },
       { id: 'history', path: 'history', label: 'History' },
@@ -366,14 +372,14 @@ export function visibleProjectTabs(project: Pick<Project, 'workflow'>): ProjectT
 
 export function isTabVisible(project: Pick<Project, 'workflow'>, tabId: ProjectTabId): boolean {
   if (tabId === 'overview' || tabId === 'settings') return true
-  if (!project.workflow) return tabId !== 'output'
+  if (!project.workflow) return true
   return project.workflow.tabs[tabId]
 }
 
 export function projectStartPath(project: Pick<Project, 'id' | 'workflow'>): string {
   const base = `/project/${project.id}`
   const start = project.workflow?.startTab
-  if (!start || start === 'overview' || !isTabVisible(project, start)) return base
+  if (!start || start === 'overview' || start === 'data' || !isTabVisible(project, start)) return base
   const segment = tabRouteSegment(start)
   return segment ? `${base}/${segment}` : base
 }
@@ -401,10 +407,10 @@ export function effectiveOutputTools(workflow: ProjectWorkflow | undefined): Out
 export function stepDestination(project: Pick<Project, 'id' | 'workflow'>, step: WorkflowStepId): string {
   const base = `/project/${project.id}`
   switch (step) {
-    case 'data': return `${base}#project-directories-heading`
+    case 'data': return `${base}#project-data`
     case 'process': return `${base}/annotation?panel=preprocess`
     case 'label': return `${base}/annotation?panel=annotate`
-    case 'organize': return `${base}/output#organize`
+    case 'organize':
     case 'export': return `${base}/output`
     case 'train': return `${base}/training`
     case 'compare': return `${base}/history`
@@ -483,7 +489,7 @@ export function previewToggleTab(workflow: ProjectWorkflow, tabId: OptionalTabId
     }
     if (tabId === 'output' && !next.outputTools.organize && !next.outputTools.processedImages && !next.outputTools.annotations && !next.outputTools.trainingSplit) {
       next.outputTools.annotations = true
-      changes.push('Enables Annotation files so Output has at least one tool.')
+      changes.push('Enables Annotation files so Export has at least one tool.')
     }
   } else {
     const removedSteps: WorkflowStepId[] = []
@@ -499,6 +505,8 @@ export function previewToggleTab(workflow: ProjectWorkflow, tabId: OptionalTabId
       removedSteps.push('train')
     } else if (tabId === 'history' && next.steps.includes('compare')) {
       removedSteps.push('compare')
+    } else if (tabId === 'data' && next.steps.includes('data')) {
+      removedSteps.push('data')
     } else if (tabId === 'graph' && next.steps.includes('graph')) {
       removedSteps.push('graph')
     }
@@ -581,7 +589,7 @@ export function previewToggleOutputTool(
   if (enabled) {
     if (!next.tabs.output) {
       next.tabs.output = true
-      changes.push('Shows the Output tab.')
+      changes.push('Shows the Export tab.')
     }
   } else {
     const anyLeft = next.outputTools.organize || next.outputTools.processedImages || next.outputTools.annotations || next.outputTools.trainingSplit
@@ -589,7 +597,7 @@ export function previewToggleOutputTool(
       return {
         next: workflow,
         changes: [],
-        blocked: 'Keep at least one Output tool enabled, or hide the Output tab instead.',
+        blocked: 'Keep at least one export tool enabled, or hide the Export tab instead.',
       }
     }
     if (tool === 'organize' && next.steps.includes('organize')) {
@@ -636,19 +644,19 @@ export function previewToggleStep(workflow: ProjectWorkflow, step: WorkflowStepI
   } else if (step === 'organize') {
     if (!next.tabs.output) {
       next.tabs.output = true
-      changes.push('Shows the Output tab.')
+      changes.push('Shows the Export tab.')
     }
     if (!next.outputTools.organize) {
       next.outputTools.organize = true
-      changes.push('Enables Rename and organize in Output.')
+      changes.push('Enables Rename and organize in Export.')
     }
   } else if (step === 'export') {
     if (!next.tabs.output) {
       next.tabs.output = true
-      changes.push('Shows the Output tab.')
+      changes.push('Shows the Export tab.')
       if (!next.outputTools.organize && !next.outputTools.processedImages && !next.outputTools.annotations && !next.outputTools.trainingSplit) {
         next.outputTools.annotations = true
-        changes.push('Enables Annotation files in Output.')
+        changes.push('Enables Annotation files in Export.')
       }
     }
   } else if (step === 'train') {
@@ -660,6 +668,11 @@ export function previewToggleStep(workflow: ProjectWorkflow, step: WorkflowStepI
     if (!next.tabs.history) {
       next.tabs.history = true
       changes.push('Shows the History tab.')
+    }
+  } else if (step === 'data') {
+    if (!next.tabs.data) {
+      next.tabs.data = true
+      changes.push('Shows the Data tab.')
     }
   } else if (step === 'graph') {
     if (!next.tabs.graph) {

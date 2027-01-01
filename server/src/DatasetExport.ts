@@ -1,4 +1,7 @@
+import { mkdirSync, realpathSync } from 'node:fs'
+import path from 'node:path'
 import { findOpDefinition, toPipeline } from '@scope/shared/preprocessSteps'
+import { parseManagedDatasetId } from '@scope/shared/managedDataSchema'
 import {
   datasetCheckRequest, datasetExportRequest,
   type DatasetCheck, type DatasetExportRequest, type DatasetProblem, type DatasetProgress, type DatasetReply, type DatasetResult,
@@ -8,7 +11,7 @@ import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
 
-type Folder = { root: string; path: string }
+type Folder = { root: string; path: string; recursive?: boolean }
 type Snapshot = ReturnType<ProjectRepository['dataset']>
 
 const HOUR = 60 * 60_000
@@ -42,17 +45,17 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
       return { directoryId: source.directory, ...folder }
     })
     const snapshot = db.dataset(request.project, folders.map(({ directoryId, path }) => ({ directoryId, directoryPath: path })))
-    return { roots: folders.map((folder) => folder.root), snapshot }
+    return { roots: folders.map((folder) => folder.root), recursive: folders.map((folder) => Boolean(folder.recursive)), snapshot }
   }
 
   async function check(db: ProjectRepository, input: unknown, grant: (id: string) => Folder | undefined, signal?: AbortSignal): Promise<DatasetCheck> {
     const parsed = datasetCheckRequest.safeParse(input)
     if (!parsed.success) throw new ImageRequestError(400, 'Choose the folders to export.')
-    const { roots, snapshot } = resolve(db, parsed.data, grant)
+    const { roots, recursive, snapshot } = resolve(db, parsed.data, grant)
     const { good, invalid } = items(snapshot)
     const reply = await runImageModule(projectRoot, run, ['dataset_export', 'check'], {
       timeout: HOUR, maxBuffer: 29 * 1024 * 1024, signal,
-      input: JSON.stringify({ sources: roots, items: good.map((entry) => entry.item) }),
+      input: JSON.stringify({ sources: roots, recursive, items: good.map((entry) => entry.item) }),
     }) as { states?: unknown; unreviewed?: unknown } | undefined
     const states = reply?.states
     if (!Array.isArray(states) || states.length !== good.length || !Number.isSafeInteger(reply?.unreviewed)) {
@@ -85,12 +88,22 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
     db: ProjectRepository, input: unknown, grant: (id: string) => Folder | undefined,
     // The server passes its save grants here; a script that owns its folders can leave it out.
     saveGrant: (id: string) => Folder | undefined = grant,
+    workspaceRoot?: string,
   ) {
     const parsed = datasetExportRequest.safeParse(input)
     if (!parsed.success) throw new ImageRequestError(400, 'Check the export settings. The split must add up to 100.')
     const request: DatasetExportRequest = parsed.data
-    const { roots, snapshot } = resolve(db, request, grant)
-    const destination = saveGrant(request.destination.grant)
+    const { roots, recursive, snapshot } = resolve(db, request, grant)
+    let destination: Folder | undefined
+    if ('inProject' in request.destination) {
+      if (!workspaceRoot) throw new ImageRequestError(400, 'In-project storage is unavailable.')
+      const dir = path.join(workspaceRoot, 'projects', request.project, 'exports')
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      const real = realpathSync(dir)
+      destination = { root: real, path: real }
+    } else {
+      destination = saveGrant(request.destination.grant)
+    }
     if (!destination) throw new ImageRequestError(403, 'Confirm the export folder again.')
     const { good, invalid } = items(snapshot)
     if (invalid.length && !request.skipProblems) {
@@ -101,12 +114,22 @@ export function datasetExport(projectRoot: string, run: Runner = defaultRunner) 
     if (request.recipe && recipe?.revision !== request.recipe.revision) {
       throw new ImageRequestError(409, 'This recipe changed or was deleted. Choose it again.')
     }
+    if (recipe) {
+      const managed = db.datasets(request.project)
+      for (const src of request.sources) {
+        const dsId = parseManagedDatasetId(src.directory)
+        const ds = dsId ? managed.find((entry) => entry.id === dsId) : undefined
+        if (ds?.recipeId === recipe.id && ds.recipeRevision === recipe.revision) {
+          throw new ImageRequestError(409, `"${ds.name}" already has recipe "${recipe.name}" (v${recipe.revision}) applied. Set Preprocessing to None to avoid applying it twice.`)
+        }
+      }
+    }
 
     return async (onProgress?: (progress: DatasetProgress) => void, signal?: AbortSignal): Promise<DatasetReply> => {
       const reply = await removingStaging(destination.root, '.scope-export-', signal, () => runImageModule(projectRoot, run, ['dataset_export', 'export'], {
         timeout: 12 * HOUR, maxBuffer: 29 * 1024 * 1024, signal,
         input: JSON.stringify({
-          sources: roots, destination: destination.root, items: good.map((entry) => entry.item),
+          sources: roots, recursive, destination: destination.root, items: good.map((entry) => entry.item),
           project: snapshot.project, classes: snapshot.classes.map(({ id, name }) => ({ id, name })),
           annotationRevision: snapshot.revision, recipe: recipe || null, steps: recipe ? toPipeline(recipe.steps) : [],
           split: request.split, seed: request.seed, keepFrames: request.keepFrames, skipProblems: request.skipProblems,

@@ -649,6 +649,41 @@ class PickForProject(WithTempDirectory):
         self.assertEqual(self.run_pick("destination", "", link)[0]["value"], os.path.join(self.tmp, "real"))
 
 
+class ListProjectImages(WithTempDirectory):
+
+    def test_filters_by_check_status_and_filename_query(self):
+        self.write("afternoon/tea_022.jpg", b"a")
+        self.write("afternoon/tea_026.jpg", b"b")
+        self.write("morning/tea_019.jpg", b"c")
+        initial = project_images.run("list", os.path.realpath(self.tmp), "read", "0", listing={"recursive": True})
+        self.assertEqual(initial["status"], "ok")
+        by_name = {item["name"]: item["revision"] for item in initial["value"]["images"]}
+        reviews = [
+            {"name": "afternoon/tea_022.jpg", "revision": by_name["afternoon/tea_022.jpg"], "empty": False},
+            {"name": "afternoon/tea_026.jpg", "revision": "stale:rev", "empty": False},
+        ]
+
+        checked = project_images.run(
+            "list", os.path.realpath(self.tmp), "read", "0",
+            listing={"recursive": True, "reviews": reviews, "filter": "check"},
+        )
+        self.assertEqual(checked["status"], "ok")
+        self.assertEqual([i["name"] for i in checked["value"]["images"]], ["afternoon/tea_026.jpg"])
+        self.assertEqual(checked["value"]["total"], 3)
+        self.assertEqual(checked["value"]["reviewed"], 1)
+        self.assertEqual(checked["value"]["needsCheck"], 1)
+        self.assertEqual(checked["value"]["matching"], 1)
+
+        searched = project_images.run(
+            "list", os.path.realpath(self.tmp), "read", "0",
+            listing={"recursive": True, "reviews": reviews, "filter": "all", "query": "MORNING"},
+        )
+        self.assertEqual(searched["status"], "ok")
+        self.assertEqual([i["name"] for i in searched["value"]["images"]], ["morning/tea_019.jpg"])
+        self.assertEqual(searched["value"]["images"][0]["index"], 2)
+        self.assertEqual(searched["value"]["matching"], 1)
+
+
 class Structure(unittest.TestCase):
 
     def test_no_method_is_defined_in_two_mixins(self):

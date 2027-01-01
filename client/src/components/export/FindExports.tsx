@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { directoryName } from '@scope/shared/directories'
 import { btnSecondary, inputField } from '../../styles'
 import type { Project } from '@scope/shared/types'
-import { imageUrl, requestProjectImage } from '../annotate/ProjectImageList'
+import { releaseGrant, requestProjectImage } from '../../api/images'
 import { count } from './labels'
 
 // Adds datasets exported earlier, or moved since, back to the list of exports.
@@ -45,7 +45,7 @@ export function FindExports({ project, onFound }: { project: Project; onFound: (
     } catch (failure) {
       if (active.current) setError(failure instanceof Error ? failure.message : 'Could not look for datasets.')
     } finally {
-      if (grant) void fetch(imageUrl('grant', { grant }), { method: 'DELETE', keepalive: true }).catch(() => {})
+      if (grant) releaseGrant(grant)
       if (active.current) setStage(undefined)
     }
   }

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ExportJob } from '@scope/shared/datasetSchema'
+import type { ImportJob } from '@scope/shared/managedDataSchema'
 import type { Run } from '@scope/shared/trainingSchema'
 import type { Project } from '@scope/shared/types'
-import { isTabVisible } from '@scope/shared/workflowSchema'
+import { effectiveOutputTools, isTabVisible } from '@scope/shared/workflowSchema'
+import { cancelExportJob, listExportJobs } from '../../api/exports'
+import { projectRequest } from '../../store/projects'
 import { btnSecondary } from '../../styles'
 import { modelName } from '../history/format'
 import { trainingApi } from '../training/api'
@@ -14,23 +17,26 @@ const isExportActive = (job: ExportJob) => job.state === 'running' || job.state 
 const JOB_LABELS: Record<ExportJob['kind'], string> = {
   dataset: 'Dataset export',
   preprocess: 'Folder preprocessing',
-  delivery: 'Output export',
+  delivery: 'File export',
 }
 
 // Keeps active background job progress and cancellation accessible from Overview even when
-// the tab that started the job (Editor, Output or Training) is currently hidden.
+// the tab that started the job (Editor, Export or Training) is currently hidden.
 export function ActiveJobsCard({ project }: { project: Project }) {
   const [exportJobs, setExportJobs] = useState<ExportJob[]>([])
+  const [importJobs, setImportJobs] = useState<ImportJob[]>([])
   const [runs, setRuns] = useState<Run[]>([])
   const [error, setError] = useState('')
 
   const poll = useCallback(async () => {
     try {
-      const [jobsRes, runsList] = await Promise.all([
-        fetch(`/api/exports/jobs?${new URLSearchParams({ project: project.id })}`).then((r) => (r.ok ? r.json() as Promise<ExportJob[]> : [])),
+      const [jobsRes, importsList, runsList] = await Promise.all([
+        listExportJobs(project.id).catch(() => [] as ExportJob[]),
+        projectRequest<ImportJob[]>(`/${encodeURIComponent(project.id)}/datasets/jobs`).catch(() => [] as ImportJob[]),
         trainingApi<Run[]>(project.id).catch(() => [] as Run[]),
       ])
       setExportJobs(jobsRes.filter(isExportActive))
+      setImportJobs(importsList.filter((j) => j.state === 'running' || j.state === 'cancelling'))
       setRuns(runsList.filter(isRunActive))
     } catch {
       // Quietly ignore transient network failures on background polling.
@@ -41,7 +47,7 @@ export function ActiveJobsCard({ project }: { project: Project }) {
     void poll()
   }, [poll])
 
-  const hasActive = exportJobs.length > 0 || runs.length > 0
+  const hasActive = exportJobs.length > 0 || importJobs.length > 0 || runs.length > 0
   useEffect(() => {
     if (!hasActive) return
     const timer = setInterval(() => void poll(), 1000)
@@ -53,11 +59,20 @@ export function ActiveJobsCard({ project }: { project: Project }) {
   async function cancelExport(jobId: string) {
     setError('')
     try {
-      const response = await fetch(`/api/exports/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' })
-      if (!response.ok) throw new Error('Could not cancel the job.')
+      await cancelExportJob(jobId)
       await poll()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not cancel the job.')
+    }
+  }
+
+  async function cancelImport(jobId: string) {
+    setError('')
+    try {
+      await projectRequest(`/${encodeURIComponent(project.id)}/datasets/jobs/${encodeURIComponent(jobId)}/cancel`, 'POST', {})
+      await poll()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not cancel the dataset import.')
     }
   }
 
@@ -71,6 +86,13 @@ export function ActiveJobsCard({ project }: { project: Project }) {
     }
   }
 
+  const tools = effectiveOutputTools(project.workflow)
+  const canOpen = {
+    delivery: tools.organize || tools.processedImages || tools.annotations,
+    dataset: true, // A proposal can start a dataset job even in a files-only workflow.
+    preprocess: false,
+  }
+
   return (
     <section aria-label="Active jobs" className="flex flex-col gap-3 rounded-lg border border-accent/60 bg-panel p-4">
       <div className="flex items-center justify-between gap-2">
@@ -79,6 +101,29 @@ export function ActiveJobsCard({ project }: { project: Project }) {
       </div>
       {error && <p role="alert" className="text-sm text-danger-soft">{error}</p>}
       <div className="flex flex-col gap-3">
+        {importJobs.map((job) => (
+          <div key={job.id} className="flex flex-col gap-2 rounded-md border border-line bg-field p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p role="status" className="text-sm font-medium">
+                Dataset import ({job.name}) — {job.state === 'cancelling' ? 'Cancelling…' : job.phase ?? 'Working…'}
+              </p>
+              <button
+                type="button"
+                disabled={job.state === 'cancelling'}
+                onClick={() => void cancelImport(job.id)}
+                className={`${btnSecondary} px-2.5 py-1 text-xs`}
+              >
+                Cancel
+              </button>
+            </div>
+            <progress
+              aria-label={`Dataset import progress for ${job.name}`}
+              value={job.total ? job.done : undefined}
+              max={job.total || undefined}
+              className="block h-1.5 w-full accent-accent"
+            />
+          </div>
+        ))}
         {exportJobs.map((job) => (
           <div key={job.id} className="flex flex-col gap-2 rounded-md border border-line bg-field p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -86,14 +131,21 @@ export function ActiveJobsCard({ project }: { project: Project }) {
                 {JOB_LABELS[job.kind]} — {job.state === 'cancelling' ? 'Cancelling…' : job.phase === 'write' ? 'Writing files…' : 'Working…'}
                 {job.total > 0 && <span className="ml-2 text-xs font-normal text-muted">({job.done} / {job.total})</span>}
               </p>
-              <button
-                type="button"
-                disabled={job.state === 'cancelling'}
-                onClick={() => void cancelExport(job.id)}
-                className={`${btnSecondary} px-2.5 py-1 text-xs`}
-              >
-                Cancel
-              </button>
+              <div className="flex items-center gap-2">
+                {isTabVisible(project, 'output') && canOpen[job.kind] && (
+                  <Link to={`/project/${project.id}/output?mode=${job.kind}`} className="text-xs text-accent-soft hover:underline">
+                    Open Export
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  disabled={job.state === 'cancelling'}
+                  onClick={() => void cancelExport(job.id)}
+                  className={`${btnSecondary} px-2.5 py-1 text-xs`}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
             <progress
               aria-label={`${JOB_LABELS[job.kind]} progress`}

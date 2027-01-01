@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { bundleImportRequest, MAX_BUNDLE_BYTES } from '@scope/shared/projectBundleSchema'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
-import { isOwnPage, readJson, sendJson, type Routes } from './http.ts'
+import { hasSameOrigin, isOwnPage, readJson, sendJson, type Routes } from './http.ts'
 
 const tooLarge = () => new ProjectError(413, 'Project files are limited to 50 MB.')
 
@@ -32,14 +32,15 @@ async function readBundleRequest(req: IncomingMessage) {
 export function projectRoutes(
   databasePath: string,
   // Why a project can't be deleted right now, if it can't.
-  busy?: (projectId: string) => string | undefined, discardRuns?: (runIds: string[]) => Promise<void>,
+  busy?: (projectId: string) => string | undefined,
+  discardRuns?: (runIds: string[]) => Promise<void>,
+  discardProjectData?: (projectId: string) => void,
 ): Routes {
   let repository: ProjectRepository | undefined
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {
     if (!isOwnPage(req)) throw new ProjectError(403, 'Open the app on this computer to access projects.')
-    if (req.method !== 'GET' && req.headers.origin !== `http://${req.headers.host}` &&
-      req.headers.origin !== `https://${req.headers.host}`) {
+    if (req.method !== 'GET' && !hasSameOrigin(req)) {
       throw new ProjectError(403, 'Make project changes from the app.')
     }
     repository ??= new ProjectRepository(databasePath, { create: false })
@@ -93,6 +94,7 @@ export function projectRoutes(
         db.remove(id)
         // Not waited for: the project is gone either way, and the Trash can be slow.
         void discardRuns?.(runIds)
+        discardProjectData?.(id)
         return sendJson(res, 200, {})
       }
     }

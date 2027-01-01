@@ -1,29 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ExportJob, ExportJobKind } from '@scope/shared/datasetSchema'
+import { ApiError } from '../../api/client'
+import { exportRequest } from '../../api/exports'
 
 // A job that ended this long ago is still shown when the page is opened again.
 const RECENT = 10 * 60_000
 
 const isActive = (job: ExportJob) => job.state === 'running' || job.state === 'cancelling'
 
-class RequestError extends Error {
-  status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
-
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/exports/${path}`, options)
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new RequestError(response.status, 'The local image service is unavailable.')
-  }
-  const body = await response.json()
-  if (!response.ok) throw new RequestError(response.status, body.error ?? 'The request failed.')
-  return body
-}
+const RequestError = ApiError
+const request = exportRequest
 
 const message = (failure: unknown) => failure instanceof Error ? failure.message : 'The request failed.'
 
@@ -83,14 +69,22 @@ export function useExportJob<Result>(projectId: string, kind: ExportJobKind, onC
   async function start(path: 'jobs' | 'folder-runs' | 'deliveries', body: unknown): Promise<number | undefined> {
     setStarting(true)
     setError('')
-    setJob(undefined)
     try {
       show(await request<ExportJob<Result>>(path, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }))
     } catch (failure) {
       setError(message(failure))
-      return failure instanceof RequestError ? failure.status : undefined
+      if (failure instanceof RequestError && failure.status === 409) {
+        // Another tab may have started this job. Preserve the previous result on other conflicts.
+        const list = await request<ExportJob<Result>[]>(`jobs?${new URLSearchParams({ project: projectId })}`).catch(() => [])
+        const runningJob = list.find((entry) => entry.kind === kind && isActive(entry))
+        if (runningJob) {
+          setError('')
+          show(runningJob)
+        }
+      }
+      return failure instanceof RequestError ? failure.status : 0
     } finally {
       setStarting(false)
     }

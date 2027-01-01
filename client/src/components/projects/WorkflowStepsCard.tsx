@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { SavedExport } from '@scope/shared/datasetSchema'
+import type { ManagedDataset } from '@scope/shared/managedDataSchema'
 import type { Recipe } from '@scope/shared/recipe'
 import type { ProjectSummary } from '@scope/shared/summarySchema'
 import type { Run } from '@scope/shared/trainingSchema'
@@ -92,14 +93,16 @@ export function WorkflowStepsCard({ project }: { project: Project }) {
       projectRequest<Recipe[]>(`/${encodeURIComponent(project.id)}/recipes`),
       projectRequest<SavedExport[]>(`/${encodeURIComponent(project.id)}/exports`),
       trainingApi<Run[]>(project.id),
-    ]).then(([summaryRes, recipesRes, exportsRes, runsRes]) => {
+      projectRequest<ManagedDataset[]>(`/${encodeURIComponent(project.id)}/datasets`),
+    ]).then(([summaryRes, recipesRes, exportsRes, runsRes, datasetsRes]) => {
       if (!active) return
       const summary = summaryRes.status === 'fulfilled' ? summaryRes.value : undefined
       const recipes = recipesRes.status === 'fulfilled' ? recipesRes.value : []
       const exports = exportsRes.status === 'fulfilled' ? exportsRes.value : []
       const runs = runsRes.status === 'fulfilled' ? runsRes.value : []
+      const datasets = datasetsRes.status === 'fulfilled' ? datasetsRes.value : []
       setFacts({
-        hasReadableFolder,
+        hasReadableFolder: hasReadableFolder || datasets.length > 0,
         recipeCount: recipes.length,
         reviewedImages: (summary?.labeledImages ?? 0) + (summary?.emptyImages ?? 0),
         exportCount: exports.length,

@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync, rmSync } from 'node:fs'
 import { createServer, type RequestListener, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
@@ -6,19 +6,24 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { WorkspaceStatus } from '@scope/shared/workspaceSchema'
 import type { Config } from './config.ts'
+import { datasetImports } from './DatasetImports.ts'
 import { exportProposals } from './ExportProposals.ts'
 import type { Runner } from './process.ts'
 import { projectImages } from './ProjectImages.ts'
+import { ProjectRepository } from './ProjectRepository.ts'
 import { agentRoutes } from './routes/agent.ts'
 import { backupRoutes } from './routes/backup.ts'
+import { datasetRoutes } from './routes/datasets.ts'
 import { isLocalHost, sendJson, type Routes } from './routes/http.ts'
 import { modelFolderRoutes } from './routes/model-folders.ts'
 import { modelRoutes } from './routes/models.ts'
 import { projectImageRoutes } from './routes/project-images.ts'
 import { projectRoutes } from './routes/projects.ts'
+import { storageManagementRoutes } from './routes/storage.ts'
 import { systemInfo } from './routes/system-info.ts'
 import { trainingRoutes } from './routes/training.ts'
 import { workspaceRoutes } from './routes/workspace.ts'
+import { storageService } from './StorageService.ts'
 import { workspaceHost, type WorkspaceHost } from './WorkspaceHost.ts'
 
 // The server: the API under /api, and the built app (client/dist) when there is one.
@@ -27,16 +32,36 @@ import { workspaceHost, type WorkspaceHost } from './WorkspaceHost.ts'
 // parses, limits or times out their bodies, and they stream as they like. Fastify serves the files.
 
 // The routes that need the workspace's database.
-function storageRoutes(config: Config): Routes[] {
+function storageRoutes(config: Config, getHost: () => WorkspaceHost): Routes[] {
   const training = trainingRoutes(config.root, config.database)
   const proposals = exportProposals()
-  const images = projectImageRoutes(config.root, config.database, projectImages(config.root), proposals)
+  const datasets = datasetImports(config.root, config.workspaceRoot, config.database)
+  const images = projectImageRoutes(config.root, config.database, projectImages(config.root), proposals, config.workspaceRoot)
   // Why a project can't be deleted right now, if it can't.
   const busy = (id: string) => training.busy(id) ? 'This project is training a model. Cancel the run first.'
+    : datasets.busy(id) ? 'This project is importing a dataset. Cancel that first, or wait for it to finish.'
     : images.busy(id) ? 'This project is exporting or preprocessing images. Cancel that first, or wait for it to finish.' : undefined
+  const anyBusy = () => {
+    const repo = new ProjectRepository(config.database, { create: false })
+    try {
+      for (const project of repo.list()) {
+        const reason = busy(project.id)
+        if (reason) return reason
+      }
+      return undefined
+    } finally {
+      repo.close()
+    }
+  }
+  const storage = storageService(getHost(), anyBusy)
+  const discardProjectData = (projectId: string) => {
+    rmSync(path.join(config.workspaceRoot, 'projects', projectId), { recursive: true, force: true })
+  }
   return [
     images,
-    projectRoutes(config.database, busy, training.runs.discardFolders),
+    storageManagementRoutes(getHost(), storage),
+    datasetRoutes(datasets, busy),
+    projectRoutes(config.database, busy, training.runs.discardFolders, discardProjectData),
     backupRoutes(config.root, config.database),
     modelRoutes(config.root, config.database),
     training,
@@ -50,7 +75,8 @@ const needsNoStorage = (pathname: string) => pathname === '/api/model-folders' |
   pathname === '/api/workspace' || pathname.startsWith('/api/workspace/')
 
 export async function buildApp(config: Config, run?: Runner): Promise<{ app: FastifyInstance; listener: RequestListener; host: WorkspaceHost }> {
-  const host = workspaceHost(config, storageRoutes)
+  let host!: WorkspaceHost
+  host = workspaceHost(config, (cfg) => storageRoutes(cfg, () => host))
   const always: Routes[] = [
     workspaceRoutes(host, run),
     modelFolderRoutes(config.modelsDir),

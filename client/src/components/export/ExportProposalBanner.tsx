@@ -1,24 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
-import { z } from 'zod'
-import { exportProposal, type ExportProposal } from '@scope/shared/agentSchema'
+import type { ExportProposal } from '@scope/shared/agentSchema'
 import { FORMAT_LABELS } from '@scope/shared/datasetSchema'
+import { dismissExportProposal, listExportProposals } from '../../api/exports'
 import { btnPrimary, btnSecondary } from '../../styles'
-
-const address = (projectId: string, id = '') =>
-  `/api/exports/proposals${id && `/${encodeURIComponent(id)}`}?${new URLSearchParams({ project: projectId })}`
 
 // The export an agent app suggested for a project, if one is waiting. Looked for now and then, since
 // nothing tells the page when one arrives.
 export function useExportProposal(projectId: string) {
   const [proposal, setProposal] = useState<ExportProposal>()
 
+  const [failedProject, setFailedProject] = useState<string>()
+  const [checkedProject, setCheckedProject] = useState<string>()
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch(address(projectId))
-      if (!response.ok) return
-      const [latest] = z.array(exportProposal).parse(await response.json())
+      const [latest] = await listExportProposals(projectId)
+      setFailedProject(undefined)
+      setCheckedProject(projectId)
       setProposal((now) => now?.id === latest?.id ? now : latest)
-    } catch { /* No server: nothing to show. */ }
+    } catch { setFailedProject(projectId) }
   }, [projectId])
 
   useEffect(() => {
@@ -34,11 +33,13 @@ export function useExportProposal(projectId: string) {
   }, [refresh])
 
   async function dismiss(id: string) {
-    const response = await fetch(address(projectId, id), { method: 'DELETE' }).catch(() => undefined)
-    if (response?.ok) setProposal((now) => now?.id === id ? undefined : now)
+    try {
+      await dismissExportProposal(projectId, id)
+      setProposal((now) => now?.id === id ? undefined : now)
+    } catch { /* Ignore if already gone or offline. */ }
   }
 
-  return { proposal: proposal?.projectId === projectId ? proposal : undefined, refresh, dismiss }
+  return { failed: failedProject === projectId, checked: checkedProject === projectId, proposal: proposal?.projectId === projectId ? proposal : undefined, refresh, dismiss }
 }
 
 export function ExportProposalBanner({ proposal, onReview, onDismiss }: {

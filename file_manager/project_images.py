@@ -43,17 +43,54 @@ def pick(start, title):
     return status.ok(os.path.normpath(picked["value"]))
 
 
-def folder_images(directory):
-    """The images directly inside a directory, sorted by name."""
-    result = files.list(directory, "")
-    if result["status"] != "ok":
-        return result
-    images = [
-        {"name": entry["name"], "revision": entry["revision"]}
-        for entry in result["value"]
-        if entry["kind"] == "file" and entry["extension"] in FORMATS
-        and "\\" not in entry["name"]
-    ]
+def _safe_rel(argument):
+    """True when `argument` is a safe forward-slash relative path inside the folder."""
+    if not argument or "\\" in argument or "\0" in argument or argument.startswith("/"):
+        return False
+    return all(part not in ("", ".", "..") for part in argument.split("/"))
+
+
+def folder_images(directory, recursive=False):
+    """The images inside a directory (flat by default, or nested when recursive=True), sorted by name."""
+    if not recursive:
+        result = files.list(directory, "")
+        if result["status"] != "ok":
+            return result
+        images = [
+            {"name": entry["name"], "revision": entry["revision"]}
+            for entry in result["value"]
+            if entry["kind"] == "file" and entry["extension"] in FORMATS
+            and "\\" not in entry["name"]
+        ]
+        images.sort(key=lambda entry: (entry["name"].casefold(), entry["name"]))
+        return status.ok(images)
+
+    # Managed datasets store nested folders (e.g. train/a.png and val/a.png). Never follow symlinks.
+    root = os.path.realpath(directory.path)
+    if not os.path.isdir(root):
+        return status.missing("The dataset folder is no longer available.")
+    images = []
+    pending = [""]
+    while pending:
+        parent = pending.pop()
+        try:
+            with os.scandir(os.path.join(root, parent)) as entries:
+                for entry in entries:
+                    if entry.name.startswith(".") or "\\" in entry.name:
+                        continue
+                    info = entry.stat(follow_symlinks=False)
+                    if os.path.islink(entry.path):
+                        continue
+                    rel = f"{parent}/{entry.name}" if parent else entry.name
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(rel)
+                    elif entry.is_file(follow_symlinks=False):
+                        ext = os.path.splitext(entry.name)[1].lower().lstrip(".")
+                        if ext in FORMATS:
+                            rev = f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}"
+                            images.append({"name": rel, "revision": rev})
+        except OSError:
+            return status.error("Part of this dataset folder could not be read.")
     images.sort(key=lambda entry: (entry["name"].casefold(), entry["name"]))
     return status.ok(images)
 
@@ -80,11 +117,11 @@ def run(operation, root, access, argument, expected="", listing=None):
         return files.reveal(directory, argument)
 
     if operation == "list":
-        result = folder_images(directory)
+        listing = listing or {}
+        result = folder_images(directory, recursive=bool(listing.get("recursive")))
         if result["status"] != "ok":
             return result
         images = result["value"]
-        listing = listing or {}
         reviews = listing.get("reviews", [])
         by_name = {review["name"]: review for review in reviews if not review.get("detached")}
         # Labels without a file here: saved under an earlier directory assignment, or for a file since
@@ -115,8 +152,17 @@ def run(operation, root, access, argument, expected="", listing=None):
         # previous and next walk.
         for position, entry in enumerate(images):
             entry["index"] = position
-        wanted = {"unreviewed": ("unreviewed", "check"), "reviewed": ("reviewed", "empty")}.get(listing.get("filter"))
-        matching = [entry for entry in images if not wanted or entry["review"] in wanted]
+        wanted = {
+            "unreviewed": ("unreviewed", "check"),
+            "reviewed": ("reviewed", "empty"),
+            "check": ("check",),
+        }.get(listing.get("filter"))
+        query = (listing.get("query") or "").strip().casefold()
+        matching = [
+            entry for entry in images
+            if (not wanted or entry["review"] in wanted)
+            and (not query or query in entry["name"].casefold())
+        ]
         offset = min(int(argument), max(0, (len(matching) - 1) // PAGE_SIZE * PAGE_SIZE))
         index = None
         anchor = listing.get("anchor")
@@ -139,7 +185,7 @@ def run(operation, root, access, argument, expected="", listing=None):
             "moved": moved[:MAX_MOVED],
         })
 
-    if not argument or "/" in argument or "\\" in argument:
+    if not _safe_rel(argument):
         return status.denied("Choose an image in the assigned directory.")
     extension = os.path.splitext(argument)[1].lower().lstrip(".")
     if extension not in FORMATS:

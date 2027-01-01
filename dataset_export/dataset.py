@@ -28,15 +28,16 @@ def _silent(*_):
     pass
 
 
-def _folders(sources):
+def _folders(sources, recursive=None):
     """What is in each source folder now, as {name: revision}, or the first failure."""
     found = []
-    for root in sources:
+    for index, root in enumerate(sources):
         if not os.path.isdir(root):
             return None, status.missing("An assigned directory is no longer available.")
         if os.path.realpath(root) != root:
             return None, status.denied("An assigned directory changed. Confirm it again.")
-        result = project_images.folder_images(Directory(root, "read"))
+        is_recursive = bool(recursive[index]) if recursive and index < len(recursive) else False
+        result = project_images.folder_images(Directory(root, "read"), recursive=is_recursive)
         if result["status"] != "ok":
             return None, result
         found.append({entry["name"]: entry["revision"] for entry in result["value"]})
@@ -51,7 +52,7 @@ def _state(root, item):
 
 def check(request, report=_silent):
     """A quick look: only images whose file changed since the review are read again."""
-    folders, failure = _folders(request["sources"])
+    folders, failure = _folders(request["sources"], request.get("recursive"))
     if failure:
         return failure
     states = []
@@ -208,7 +209,7 @@ def export(request, report=_silent):
         return status.error("This export format is not known.")
     if layout == "voc-detect" and (problem := WRITERS[layout].problem(classes)):
         return status.error(problem)
-    folders, failure = _folders(request["sources"])
+    folders, failure = _folders(request["sources"], request.get("recursive"))
     if failure:
         return failure
 

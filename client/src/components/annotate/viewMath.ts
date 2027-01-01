@@ -52,9 +52,9 @@ export function moveBox(box: Rect, dx: number, dy: number) {
   return { x: clamp(box.x + dx, 0, 1 - box.width), y: clamp(box.y + dy, 0, 1 - box.height) }
 }
 
-// Drags one corner; the opposite corner stays where it is. A side can't become shorter than
+// Drags a corner or edge, keeping the opposite edges fixed. A side can't become shorter than
 // `min`, unless it already was.
-export function resizeBox(box: Rect, handle: 'nw' | 'ne' | 'sw' | 'se', dx: number, dy: number, min: number): Rect {
+export function resizeBox(box: Rect, handle: 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w', dx: number, dy: number, min: number): Rect {
   const side = (start: number, length: number, delta: number, low: boolean) => {
     const least = Math.min(min, length)
     const end = start + length
@@ -65,7 +65,7 @@ export function resizeBox(box: Rect, handle: 'nw' | 'ne' | 'sw' | 'se', dx: numb
     }
     return { start, length: clamp(length + delta, least, 1 - start) }
   }
-  const horizontal = side(box.x, box.width, dx, handle.includes('w'))
-  const vertical = side(box.y, box.height, dy, handle.includes('n'))
+  const horizontal = side(box.x, box.width, handle === 'n' || handle === 's' ? 0 : dx, handle.includes('w'))
+  const vertical = side(box.y, box.height, handle === 'e' || handle === 'w' ? 0 : dy, handle.includes('n'))
   return { x: horizontal.start, y: vertical.start, width: horizontal.length, height: vertical.length }
 }

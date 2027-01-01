@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import {
   workspaceCandidate, workspaceStatus, type WorkspaceCandidate, type WorkspaceStatus,
 } from '@scope/shared/workspaceSchema'
+import { onWorkspaceUnavailable } from '../api/client'
+import { workspaceRequest } from '../api/workspace'
 
 interface WorkspaceState {
   // null until known. Anything the server doesn't answer properly counts as unknown, and the app shows as usual.
@@ -17,14 +19,7 @@ interface WorkspaceState {
   dismiss: () => void
 }
 
-async function request(action = '', body?: unknown): Promise<unknown> {
-  const response = await fetch('/api/workspace' + action, body === undefined ? undefined : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error ?? 'The workspace request failed.')
-  return data
-}
+const request = workspaceRequest
 
 export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
   async function act(action: () => Promise<void>) {
@@ -72,4 +67,8 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => {
     createWorkspace: (place) => act(async () => opened(await request('/create', { place }))),
     dismiss: () => set({ candidate: null, error: '' }),
   }
+})
+
+onWorkspaceUnavailable(() => {
+  void useWorkspaceStore.getState().check()
 })

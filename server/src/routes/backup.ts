@@ -4,7 +4,7 @@ import path from 'node:path'
 import { defaultRunner, type Runner } from '../process.ts'
 import { ImageRequestError, runImageModule } from '../ProjectImages.ts'
 import { ProjectError, ProjectRepository } from '../ProjectRepository.ts'
-import { isOwnPage, sendJson, type Routes } from './http.ts'
+import { hasSameOrigin, isOwnPage, sendJson, type Routes } from './http.ts'
 
 // POST /api/system/backup-db  opens the folder picker, then writes a copy of the database into the
 //                             chosen folder -> {path: string | null} (null when cancelled)
@@ -63,7 +63,7 @@ export function backupRoutes(
     if (new URL(req.url ?? '/', 'http://localhost').pathname !== '/api/system/backup-db') return next()
     if (!isOwnPage(req)) return sendJson(res, 403, { error: 'Open the app on this computer to back up projects.' })
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Only POST is allowed.' })
-    if (req.headers.origin !== `http://${req.headers.host}` && req.headers.origin !== `https://${req.headers.host}`) {
+    if (!hasSameOrigin(req)) {
       return sendJson(res, 403, { error: 'Start a backup from the app.' })
     }
     backUp().then(

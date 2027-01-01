@@ -10,6 +10,7 @@ import {
   previewToggleTab,
   projectStartPath,
   projectWorkflowSchema,
+  stepDestination,
   visibleProjectTabs,
   workflowUsesModels,
 } from '@scope/shared/workflowSchema'
@@ -28,12 +29,28 @@ describe('workflowSchema', () => {
     }
   })
 
-  it('preserves legacy six-tab layout when workflow is omitted', () => {
+  it('shows Export between the editor and Training on classic projects', () => {
     const tabs = visibleProjectTabs({ workflow: undefined })
-    expect(tabs.map((t) => t.id)).toEqual(['overview', 'editor', 'training', 'graph', 'history', 'settings'])
+    expect(tabs.map((t) => t.id)).toEqual(['overview', 'editor', 'output', 'training', 'graph', 'history', 'settings'])
     expect(tabs[1].label).toBe('Annotation & Preprocessing')
-    expect(isTabVisible({ workflow: undefined }, 'output')).toBe(false)
+    expect(isTabVisible({ workflow: undefined }, 'output')).toBe(true)
     expect(projectStartPath({ id: 'p1', workflow: undefined })).toBe('/project/p1')
+  })
+
+  it('routes workflow steps and the saved output start tab to Export', () => {
+    const workflow = presetWorkflow('all')
+    workflow.startTab = 'output'
+    const project = { id: 'p1', workflow }
+    expect(visibleProjectTabs(project)[2]).toEqual({ id: 'output', path: 'output', label: 'Export' })
+    expect(projectStartPath(project)).toBe('/project/p1/output')
+    expect(stepDestination(project, 'organize')).toBe('/project/p1/output')
+    expect(stepDestination(project, 'export')).toBe('/project/p1/output')
+    expect(stepDestination(project, 'data')).toBe('/project/p1#project-data')
+
+    const hidden = previewToggleTab(workflow, 'output', false).next
+    expect(isTabVisible({ workflow: hidden }, 'output')).toBe(false)
+    expect(visibleProjectTabs({ workflow: hidden }).some((tab) => tab.id === 'output')).toBe(false)
+    expect(projectStartPath({ id: 'p1', workflow: hidden })).toBe('/project/p1')
   })
 
   it('computes dynamic editor tab label and start path', () => {
@@ -81,7 +98,7 @@ describe('workflowSchema', () => {
     // Training without Label is valid!
     const trainOnly = {
       ...presetWorkflow('train'),
-      tabs: { editor: false, output: false, training: true, history: true, graph: false },
+      tabs: { data: false, editor: false, output: false, training: true, history: true, graph: false },
       editorTools: { boxes: false, preprocess: false, suggestions: false },
       outputTools: { organize: false, processedImages: false, annotations: false, trainingSplit: false },
       steps: ['train', 'compare'] as const,

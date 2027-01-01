@@ -1,5 +1,5 @@
-import { inputField } from '../../styles'
 import type { ParamSpec, ParamValue } from '@scope/shared/preprocessSteps'
+import { Dropdown } from '../ui/Dropdown'
 
 interface ParamControlProps {
   spec: ParamSpec
@@ -7,12 +7,15 @@ interface ParamControlProps {
   onChange: (value: ParamValue) => void
 }
 
+const compactInput =
+  'min-w-0 w-full rounded-md border border-line bg-field px-2 py-1 text-xs tabular-nums text-fg focus:border-accent-soft focus:outline-none'
+
 // One parameter's input, picked by the spec's kind. Kept generic (rather than one component per
 // op) since ~25 ops share only four real shapes of parameter.
 export function ParamControl({ spec, value, onChange }: ParamControlProps) {
   if (spec.kind === 'boolean') {
     return (
-      <label className="flex items-center gap-2 text-xs text-muted">
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
         <input
           type="checkbox"
           checked={Boolean(value)}
@@ -26,23 +29,24 @@ export function ParamControl({ spec, value, onChange }: ParamControlProps) {
 
   if (spec.kind === 'select') {
     return (
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        {spec.label}
-        <select value={String(value)} onChange={(e) => onChange(e.target.value)} className={`${inputField} py-1`}>
-          {spec.options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex min-w-0 flex-col gap-1 text-[11px] text-muted">
+        <span>{spec.label}</span>
+        <Dropdown
+          options={spec.options}
+          value={String(value)}
+          onChange={onChange}
+          label={spec.label}
+          size="sm"
+          className="w-full"
+        />
+      </div>
     )
   }
 
   if (spec.kind === 'oddNumber') {
     return (
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        {spec.label}
+      <label className="flex min-w-0 flex-col gap-1 text-[11px] text-muted">
+        <span>{spec.label}</span>
         <input
           type="number"
           value={Number(value)}
@@ -55,15 +59,15 @@ export function ParamControl({ spec, value, onChange }: ParamControlProps) {
             const odd = Math.round((raw - 1) / 2) * 2 + 1
             onChange(Math.min(spec.max, Math.max(spec.min, odd)))
           }}
-          className={`${inputField} py-1`}
+          className={compactInput}
         />
       </label>
     )
   }
 
   return (
-    <label className="flex flex-col gap-1 text-xs text-muted">
-      {spec.label}
+    <label className="flex min-w-0 flex-col gap-1 text-[11px] text-muted">
+      <span>{spec.label}</span>
       <input
         type="number"
         value={Number(value)}
@@ -74,7 +78,7 @@ export function ParamControl({ spec, value, onChange }: ParamControlProps) {
           const raw = Number(e.target.value)
           if (!Number.isNaN(raw)) onChange(Math.min(spec.max, Math.max(spec.min, Number.isInteger(spec.step) ? Math.round(raw) : raw)))
         }}
-        className={`${inputField} py-1`}
+        className={compactInput}
       />
     </label>
   )

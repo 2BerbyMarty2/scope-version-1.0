@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { parseManagedDatasetId } from '@scope/shared/managedDataSchema'
 import { findOpDefinition, toPipeline } from '@scope/shared/preprocessSteps'
 import {
   deliveryExportRequest, deliveryPreviewRequest,
@@ -13,7 +14,7 @@ import { ImageRequestError, runImageModule } from './ProjectImages.ts'
 import { defaultRunner, type Runner } from './process.ts'
 import type { ProjectRepository } from './ProjectRepository.ts'
 
-type Folder = { root: string; path: string }
+type Folder = { root: string; path: string; recursive?: boolean }
 type Snapshot = ReturnType<ProjectRepository['dataset']>
 
 export interface StoredZip {
@@ -79,6 +80,7 @@ export function deliveryExport(projectRoot: string, run: Runner = defaultRunner)
     const snapshot = db.dataset(request.project, folders.map(({ directoryId, path: dirPath }) => ({ directoryId, directoryPath: dirPath })))
     return {
       roots: folders.map((folder) => folder.root),
+      recursive: folders.map((folder) => Boolean(folder.recursive)),
       sourceIds: folders.map((folder) => folder.directoryId),
       snapshot,
     }
@@ -93,7 +95,7 @@ export function deliveryExport(projectRoot: string, run: Runner = defaultRunner)
     const parsed = deliveryPreviewRequest.safeParse(input)
     if (!parsed.success) throw new ImageRequestError(400, 'Check the output folders and naming settings.')
     const request = parsed.data
-    const { roots, sourceIds, snapshot } = resolve(db, request, grant)
+    const { roots, recursive, sourceIds, snapshot } = resolve(db, request, grant)
     const recipe = request.recipe && db.recipes(request.project).find((entry) => entry.id === request.recipe!.id)
     if (request.recipe && recipe?.revision !== request.recipe.revision) {
       throw new ImageRequestError(409, 'This recipe changed or was deleted. Choose it again.')
@@ -103,6 +105,7 @@ export function deliveryExport(projectRoot: string, run: Runner = defaultRunner)
       timeout: HOUR, maxBuffer: 29 * 1024 * 1024, signal,
       input: JSON.stringify({
         sources: roots,
+        recursive,
         sourceIds,
         content: request.content,
         items: good,
@@ -128,20 +131,39 @@ export function deliveryExport(projectRoot: string, run: Runner = defaultRunner)
     input: unknown,
     grant: (id: string) => Folder | undefined,
     saveGrant: (id: string) => Folder | undefined = grant,
+    workspaceRoot?: string,
   ) {
     const parsed = deliveryExportRequest.safeParse(input)
     if (!parsed.success) throw new ImageRequestError(400, 'Check the output settings and preview again.')
     const request: DeliveryExportRequest = parsed.data
-    const { roots, sourceIds, snapshot } = resolve(db, request, grant)
+    const { roots, recursive, sourceIds, snapshot } = resolve(db, request, grant)
     const targetKind = request.target.kind
-    const destinationRoot = targetKind === 'folder'
-      ? saveGrant(request.target.grant)?.root
-      : ensureZipDir()
+    let destinationRoot: string | undefined
+    if (targetKind === 'project') {
+      if (!workspaceRoot) throw new ImageRequestError(400, 'In-project storage is unavailable.')
+      const dir = path.join(workspaceRoot, 'projects', request.project, 'processed')
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      destinationRoot = realpathSync(dir)
+    } else if (targetKind === 'folder') {
+      destinationRoot = saveGrant(request.target.grant)?.root
+    } else {
+      destinationRoot = ensureZipDir()
+    }
     if (!destinationRoot) throw new ImageRequestError(403, 'Confirm the destination folder again.')
 
     const recipe = request.recipe && db.recipes(request.project).find((entry) => entry.id === request.recipe!.id)
     if (request.recipe && recipe?.revision !== request.recipe.revision) {
       throw new ImageRequestError(409, 'This recipe changed or was deleted. Choose it again.')
+    }
+    if (recipe) {
+      const managed = db.datasets(request.project)
+      for (const src of request.sources) {
+        const dsId = parseManagedDatasetId(src.directory)
+        const ds = dsId ? managed.find((entry) => entry.id === dsId) : undefined
+        if (ds?.recipeId === recipe.id && ds.recipeRevision === recipe.revision) {
+          throw new ImageRequestError(409, `"${ds.name}" already has recipe "${recipe.name}" (v${recipe.revision}) applied. Choose None for preprocessing to avoid applying it twice.`)
+        }
+      }
     }
     const { good, invalid } = items(snapshot)
     if (request.content !== 'images' && invalid.length && !request.skipProblems) {
@@ -149,14 +171,15 @@ export function deliveryExport(projectRoot: string, run: Runner = defaultRunner)
     }
 
     return async (onProgress?: (progress: DatasetProgress) => void, signal?: AbortSignal): Promise<DeliveryResult> => {
-      const reply = await removingStaging(destinationRoot, '.scope-delivery-', signal, () =>
+      const reply = await removingStaging(destinationRoot!, '.scope-delivery-', signal, () =>
         runImageModule(projectRoot, run, ['dataset_export', 'delivery-export'], {
           timeout: 12 * HOUR, maxBuffer: 29 * 1024 * 1024, signal,
           input: JSON.stringify({
             sources: roots,
+            recursive,
             sourceIds,
             destination: destinationRoot,
-            targetKind,
+            targetKind: targetKind === 'zip' ? 'zip' : 'folder',
             content: request.content,
             items: good,
             project: snapshot.project,
@@ -189,13 +212,13 @@ export function deliveryExport(projectRoot: string, run: Runner = defaultRunner)
       }
 
       if (reply.target === 'zip' && typeof reply.zipFile === 'string') {
-        const filePath = path.join(destinationRoot, path.basename(reply.zipFile))
+        const filePath = path.join(destinationRoot!, path.basename(reply.zipFile))
         const downloadName = reply.downloadName || `${reply.name}.zip`
         const zipId = registerZip({ filePath, downloadName, projectId: request.project, createdAt: Date.now() })
         const { zipFile: _zf, ...rest } = reply
         return { ...rest, zipId, downloadName }
       }
-      return reply
+      return { ...reply, target: targetKind }
     }
   }
 

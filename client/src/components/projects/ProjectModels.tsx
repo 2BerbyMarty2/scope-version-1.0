@@ -17,7 +17,7 @@ export function ProjectModels({ project }: { project: Project }) {
   const unsupported = assigned.filter((m) => m.support.status === 'unsupported').length
 
   return (
-    <section aria-labelledby="project-models-heading" className="flex flex-col gap-3">
+    <section id="project-models" aria-labelledby="project-models-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 id="project-models-heading" className="text-base font-semibold tracking-tight">

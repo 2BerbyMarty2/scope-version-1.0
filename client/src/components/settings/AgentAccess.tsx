@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { agentAccessReply, type AgentAccessReply, type AgentLevel } from '@scope/shared/agentSchema'
+import type { AgentAccessReply, AgentLevel } from '@scope/shared/agentSchema'
+import { fetchAgentAccess, updateAgentAccess } from '../../api/storage'
 import { claudeCodeCommand, claudeDesktopConfig } from '../../data/agentSetup'
 import { btnSecondary } from '../../styles'
 import { CopyButton } from '../os/parts'
@@ -11,17 +12,12 @@ const CHOICES = [
   { level: 'look', label: 'Look only', hint: 'Agent apps can list projects, datasets, models and training runs, count images, and check what an export would hold.' },
   {
     level: 'train', label: 'Look and train',
-    hint: 'Also lets them start, cancel and publish training, without asking in S.C.O.P.E. Whether the agent app asks you first depends on that app. They can propose a dataset export too, which you review and start yourself on the project’s Overview.',
+    hint: 'Also lets them start, cancel and publish training, without asking in S.C.O.P.E. Whether the agent app asks you first depends on that app. They can propose a dataset export too, which you review and start yourself in the project’s Export tab.',
   },
 ] as const
 
-async function request(level?: AgentLevel): Promise<AgentAccessReply> {
-  const response = await fetch('/api/agent-access', level && {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level }),
-  })
-  if (!response.ok) throw new Error(`Agent access answered ${response.status}`)
-  return agentAccessReply.parse(await response.json())
-}
+const request = (level?: AgentLevel): Promise<AgentAccessReply> =>
+  level ? updateAgentAccess(level) : fetchAgentAccess()
 
 export function AgentAccess() {
   // Undefined while loading, null when the server can't be asked.

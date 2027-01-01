@@ -1,11 +1,16 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { parseSteps, type PipelineStep } from '@scope/shared/preprocessSteps'
 import type { Recipe, RecipeRevision, RecipeStep } from '@scope/shared/recipe'
 import { projectRequest } from '../../store/projects'
 import { btnDanger, btnPrimary, btnSecondary, inputField } from '../../styles'
 import { Dialog } from '../ui/Dialog'
-import { parseSteps, type PipelineStep } from '@scope/shared/preprocessSteps'
+import { Dropdown, type DropdownOption } from '../ui/Dropdown'
+import { MoreIcon } from '../ui/icons'
 
 interface RecipeBarProps {
+  children: ReactNode
+  /** Rendered inside the non-scrolling header below the recipe bar (e.g. Original / Preview compare). */
+  headerExtra?: ReactNode
   projectId: string
   steps: PipelineStep[]
   onStepsChange: (steps: PipelineStep[]) => void
@@ -15,16 +20,18 @@ interface RecipeBarProps {
 }
 
 const toRecipeSteps = (steps: PipelineStep[]): RecipeStep[] => steps.map(({ op, enabled, params }) => ({ op, enabled, params }))
-const smallButton = `${btnSecondary} px-2 py-1 text-xs`
+const menuItem =
+  'w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-soft disabled:cursor-default disabled:opacity-40'
 
-export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeChange }: RecipeBarProps) {
+export function RecipeBar({ children, headerExtra, projectId, steps, onStepsChange, recipe, onRecipeChange }: RecipeBarProps) {
   const [recipes, setRecipes] = useState<Recipe[]>()
   const [dialog, setDialog] = useState<'new' | 'rename' | 'delete'>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const selectId = useId()
   const nameId = useId()
-  const versionId = useId()
+  const actionsMenuId = useId()
+  const actionsBtnRef = useRef<HTMLButtonElement>(null)
+  const actionsMenuRef = useRef<HTMLDivElement>(null)
   const base = `/${encodeURIComponent(projectId)}/recipes`
   // Settings are compared in one fixed order, whatever order they were edited or stored in.
   const canonical = (list: unknown) => JSON.stringify(parseSteps(list))
@@ -44,6 +51,22 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
   const earlier = shown !== undefined && latest !== undefined && shown < latest
   // Steps that are in no saved version would be lost by loading others.
   const unsaved = changed && shown === undefined
+
+  useEffect(() => {
+    const menu = actionsMenuRef.current
+    if (!menu) return
+    function place(event: Event) {
+      const button = actionsBtnRef.current
+      if (!button || (event as ToggleEvent).newState !== 'open') return
+      const box = button.getBoundingClientRect()
+      const width = 168
+      menu!.style.width = `${width}px`
+      menu!.style.left = `${Math.max(8, box.right - width)}px`
+      menu!.style.top = `${box.bottom + 6}px`
+    }
+    menu.addEventListener('beforetoggle', place)
+    return () => menu.removeEventListener('beforetoggle', place)
+  }, [recipeId])
 
   useEffect(() => {
     if (!recipeId) return
@@ -104,7 +127,9 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
     onRecipeChange(next)
   }
 
-  function chooseVersion(revision: number) {
+  function chooseVersion(value: string) {
+    const revision = Number(value)
+    if (!Number.isFinite(revision)) return
     const entry = revisions?.find((item) => item.revision === revision)
     if (entry && load(entry.steps)) setPicked(revision)
   }
@@ -130,42 +155,142 @@ export function RecipeBar({ projectId, steps, onStepsChange, recipe, onRecipeCha
       : projectRequest<Recipe>(base, 'POST', { name, steps: toRecipeSteps(steps) }))
   }
 
-  const open = (next: typeof dialog) => { setError(''); setDialog(next) }
+  const open = (next: typeof dialog) => {
+    actionsMenuRef.current?.hidePopover()
+    setError('')
+    setDialog(next)
+  }
+
+  const recipeOptions: DropdownOption[] = [
+    { value: '', label: recipes?.length === 0 ? 'No saved recipes' : 'No saved recipe' },
+    ...(recipes?.map(({ id, name, revision }) => ({
+      value: id,
+      label: name,
+      meta: `v${revision}`,
+    })) ?? []),
+    ...(recipe && !recipes?.some(({ id }) => id === recipe.id) ? [{ value: recipe.id, label: recipe.name, meta: `v${recipe.revision}` }] : []),
+  ]
+
+  const versionOptions: DropdownOption[] = recipe && recipe.revision > 1 ? [
+    ...((shown === undefined || !revisions)
+      ? [{ value: String(shown ?? ''), label: revisions ? 'Unsaved changes' : loadedHistory ? 'Not available' : 'Loading…', disabled: true }]
+      : []),
+    ...(revisions?.map(({ revision, savedAt }) => ({
+      value: String(revision),
+      label: `Version ${revision}${revision === recipe.revision ? ' (latest)' : ''}`,
+      description: new Date(savedAt).toLocaleString(),
+    })) ?? []),
+  ] : []
+
+  const statusText = !recipe
+    ? (steps.length ? 'Unsaved steps' : 'Add steps, then save as a recipe.')
+    : earlier
+      ? `Viewing v${shown} · latest is v${recipe.revision}`
+      : `v${recipe.revision}${changed ? ' · unsaved changes' : ' · saved'}`
 
   return (
-    <div className="space-y-2 border-b border-line pb-3">
-      <label htmlFor={selectId} className="block text-xs font-medium text-muted">Recipe</label>
-      <select id={selectId} className={`${inputField} w-full truncate`} disabled={!recipes || busy} value={recipe?.id ?? ''} onChange={(e) => choose(e.target.value)}>
-        <option value="">{recipes?.length === 0 ? 'No saved recipes' : 'None'}</option>
-        {recipes?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        {recipe && !recipes?.some(({ id }) => id === recipe.id) && <option value={recipe.id}>{recipe.name}</option>}
-      </select>
-      {recipe && recipe.revision > 1 && (
-        <>
-          <label htmlFor={versionId} className="block text-xs font-medium text-muted">Version</label>
-          <select id={versionId} className={`${inputField} w-full truncate`} disabled={!revisions || busy} value={shown ?? ''} onChange={(e) => chooseVersion(Number(e.target.value))}>
-            {(shown === undefined || !revisions) && <option value={shown ?? ''}>{revisions ? 'Unsaved changes' : loadedHistory ? 'Not available' : 'Loading…'}</option>}
-            {revisions?.map(({ revision, savedAt }) => (
-              <option key={revision} value={revision}>
-                {`Version ${revision}${revision === recipe.revision ? ' (latest)' : ''} · ${new Date(savedAt).toLocaleString()}`}
-              </option>
-            ))}
-          </select>
-          {loadedHistory?.error && <p role="alert" className="text-sm text-danger-soft">{loadedHistory.error}</p>}
-        </>
-      )}
-      <p role="status" className="text-xs text-muted">
-        {!recipe ? (steps.length ? 'These steps are not saved.' : 'Add steps, then save them as a recipe.')
-          : earlier ? `Viewing version ${shown}. The latest is version ${recipe.revision}.`
-            : `Version ${recipe.revision}${changed ? ' · unsaved changes' : ' · saved'}`}
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        {recipe && <button type="button" className={smallButton} disabled={busy || !changed || !steps.length} onClick={() => void save()}>{earlier ? 'Save as latest version' : 'Save'}</button>}
-        <button type="button" className={smallButton} disabled={busy || !steps.length} onClick={() => open('new')}>Save as new</button>
-        {recipe && <button type="button" className={smallButton} disabled={busy} onClick={() => open('rename')}>Rename</button>}
-        {recipe && <button type="button" className={smallButton} disabled={busy} onClick={() => open('delete')}>Delete</button>}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Non-scrolling top header: Recipe row + optional Version + Compare strip */}
+      <div className="shrink-0 space-y-2 border-b border-line p-3">
+        <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1">
+            <Dropdown
+              options={recipeOptions}
+              value={recipe?.id ?? ''}
+              onChange={choose}
+              label="Recipe"
+              disabled={!recipes || busy}
+              size="sm"
+              className="w-full"
+            />
+          </div>
+
+          {recipe ? (
+            <>
+              <button
+                type="button"
+                disabled={busy || !changed || !steps.length}
+                onClick={() => void save()}
+                title={earlier ? 'Save as latest version' : 'Save changes'}
+                className="shrink-0 cursor-pointer rounded-md border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-accent-soft disabled:cursor-default disabled:opacity-40"
+              >
+                {earlier ? 'Save latest' : 'Save'}
+              </button>
+              <button
+                ref={actionsBtnRef}
+                type="button"
+                popoverTarget={actionsMenuId}
+                aria-label="Recipe actions"
+                title="Recipe actions"
+                disabled={busy}
+                className="grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-md border border-line bg-field text-muted transition-colors hover:bg-line hover:text-fg focus-visible:outline-2 focus-visible:outline-accent-soft disabled:opacity-40"
+              >
+                <MoreIcon width={14} height={14} />
+              </button>
+              <div
+                ref={actionsMenuRef}
+                id={actionsMenuId}
+                popover="auto"
+                className="fixed m-0 rounded-lg border border-line bg-canvas p-1 text-fg shadow-2xl"
+              >
+                <button type="button" disabled={busy || !steps.length} className={menuItem} onClick={() => open('new')}>
+                  Save as new…
+                </button>
+                <button type="button" disabled={busy} className={menuItem} onClick={() => open('rename')}>
+                  Rename…
+                </button>
+                <button type="button" disabled={busy} className={`${menuItem} text-danger-soft hover:bg-danger/15`} onClick={() => open('delete')}>
+                  Delete recipe…
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={busy || !steps.length}
+              onClick={() => open('new')}
+              className="shrink-0 cursor-pointer rounded-md border border-line bg-field px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-accent-soft disabled:cursor-default disabled:opacity-40"
+            >
+              Save new
+            </button>
+          )}
+        </div>
+
+        {recipe && recipe.revision > 1 && (
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 text-[11px] text-faint">Version</span>
+            <div className="min-w-0 flex-1">
+              <Dropdown
+                options={versionOptions}
+                value={String(shown ?? '')}
+                onChange={chooseVersion}
+                label="Recipe version"
+                disabled={!revisions || busy}
+                size="sm"
+                className="w-full"
+              />
+            </div>
+          </div>
+        )}
+
+        {loadedHistory?.error && <p role="alert" className="text-xs text-danger-soft">{loadedHistory.error}</p>}
+        {error && !dialog && <p role="alert" className="text-xs text-danger-soft">{error}</p>}
+
+        {headerExtra ? (
+          headerExtra
+        ) : (
+          <p role="status" className="text-[11px] text-faint">{statusText}</p>
+        )}
+
+        {headerExtra && (changed || earlier) && (
+          <p role="status" className="text-[11px] text-faint">{statusText}</p>
+        )}
       </div>
-      {error && !dialog && <p role="alert" className="text-sm text-danger-soft">{error}</p>}
+
+      {/* Middle scrollable pipeline spine */}
+      <div className="min-h-24 max-h-[55vh] flex-1 overflow-y-auto px-3 py-3 lg:max-h-none lg:[scrollbar-width:thin]">
+        {children}
+      </div>
 
       <Dialog open={dialog === 'new' || dialog === 'rename'} onClose={() => setDialog(undefined)} title={dialog === 'rename' ? 'Rename recipe' : 'Save as a recipe'}>
         <form onSubmit={submitName} className="mt-4 flex flex-col gap-3">

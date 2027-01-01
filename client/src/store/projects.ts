@@ -1,7 +1,9 @@
 import { create } from 'zustand'
-import { useWorkspaceStore } from './workspace'
 import type { ProjectInput } from '@scope/shared/projectSchema'
 import type { Project } from '@scope/shared/types'
+import { projectRequest } from '../api/projects'
+
+export { projectRequest }
 
 interface ProjectsState {
   projects: Project[]
@@ -12,22 +14,6 @@ interface ProjectsState {
   updateProject: (id: string, changes: Partial<ProjectInput>) => Promise<boolean>
   deleteProject: (id: string) => Promise<boolean>
   importProjects: (records: Project[]) => Promise<{ imported: number; skipped: string[] } | undefined>
-}
-
-export async function projectRequest<T>(path = '', method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch('/api/projects' + path, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('Project storage is unavailable. Run S.C.O.P.E. with its local server.')
-  }
-  const data = await response.json()
-  // The workspace went away: the app shows what can be done about it.
-  if (response.status === 503 && data.code === 'workspace') void useWorkspaceStore.getState().check()
-  if (!response.ok) throw new Error(data.error ?? 'The project request failed.')
-  return data
 }
 
 export function browserProjects(): Project[] {

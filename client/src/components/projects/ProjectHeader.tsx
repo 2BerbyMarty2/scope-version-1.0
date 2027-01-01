@@ -4,6 +4,8 @@ import type { Project } from '@scope/shared/types'
 import { visibleProjectTabs, type ProjectTabId } from '@scope/shared/workflowSchema'
 import {
   AnnotationIcon,
+  ChevronDownIcon,
+  DatabaseIcon,
   GraphIcon,
   HistoryIcon,
   LogoMark,
@@ -15,6 +17,7 @@ import {
 
 const TAB_ICONS: Record<ProjectTabId, ComponentType<SVGProps<SVGSVGElement>>> = {
   overview: OverviewIcon,
+  data: DatabaseIcon,
   editor: AnnotationIcon,
   output: OutputIcon,
   training: TrainingIcon,
@@ -30,39 +33,41 @@ const focus =
 // projects on the left and the visible tabs, centered when there is room (xl). Below lg
 // the tabs are icons only; their names stay as screen-reader text and tooltips.
 export function ProjectHeader({ project }: { project: Project }) {
-  const initial = Array.from(project.name.trim())[0]?.toUpperCase() ?? '?'
   const tabs = visibleProjectTabs(project)
 
   return (
     <header className="sticky top-0 z-20 flex h-14 items-stretch gap-3 border-b border-line bg-panel px-3 sm:gap-5 sm:px-5 xl:grid xl:grid-cols-[1fr_auto_1fr]">
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Link to="/" aria-label="S.C.O.P.E. home" title="S.C.O.P.E." className={`shrink-0 rounded-md p-1 ${focus}`}>
-          <LogoMark />
-        </Link>
+      <div className="flex min-w-0 items-center gap-2">
         <Link
           to="/"
-          className={`ml-1.5 hidden shrink-0 rounded-md px-1.5 py-1 text-sm text-muted transition-colors hover:bg-white/5 hover:text-fg md:block ${focus}`}
+          aria-label="S.C.O.P.E. home"
+          title="Back to Projects"
+          className={`flex shrink-0 items-center gap-2 rounded-md p-1.5 transition-colors hover:bg-white/5 ${focus}`}
+        >
+          <LogoMark />
+        </Link>
+        <span aria-hidden="true" className="hidden h-4 w-px shrink-0 bg-line md:block" />
+        <Link
+          to="/"
+          className={`hidden shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-white/5 hover:text-fg md:block ${focus}`}
         >
           Projects
         </Link>
-        <span aria-hidden="true" className="hidden text-sm text-faint md:block">
-          /
-        </span>
-        <span
-          aria-hidden="true"
-          className="ml-1 grid size-5 shrink-0 place-items-center rounded bg-accent/25 text-[11px] font-semibold text-accent-soft"
-        >
-          {initial}
-        </span>
+        <ChevronDownIcon
+          width={14}
+          height={14}
+          className="hidden shrink-0 -rotate-90 text-faint md:block"
+        />
         <h1
-          className="sr-only truncate text-sm font-semibold tracking-tight sm:not-sr-only sm:max-w-56"
+          className="sr-only truncate text-sm font-medium tracking-tight text-fg sm:not-sr-only sm:max-w-56"
           title={project.name}
         >
           {project.name}
         </h1>
       </div>
 
-      <nav aria-label="Project sections" className="flex min-w-0 overflow-x-auto">
+      {/* Keep absolutely positioned screen-reader labels inside the scrolling tab bar. */}
+      <nav aria-label="Project sections" className="relative flex min-w-0 overflow-x-auto">
         {tabs.map(({ id, path, label }) => {
           const Icon = TAB_ICONS[id]
           return (

@@ -1,16 +1,18 @@
 {
   "name": "scope",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "dev": "node client/scripts/dev.mjs",
     "demo": "node client/scripts/demo.mjs",
+    "seed:samples": "node server/scripts/seed-sample-data.ts",
     "build": "corepack pnpm --filter scope-client build",
     "typecheck": "corepack pnpm --filter scope-client typecheck",
     "start": "node server/src/index.ts",
     "test": "node --test server/test/*.test.ts && corepack pnpm --filter scope-client test",
+    "test:py": ".venv/bin/python -m unittest discover -s vision/tests -t . && .venv/bin/python -m unittest discover -s file_manager/tests -t . && .venv/bin/python -m unittest discover -s dataset_export/tests -t . && .venv/bin/python -m unittest discover -s computer_diagnostics/tests -t .",
     "lint": "biome lint"
   },
   "devDependencies": {

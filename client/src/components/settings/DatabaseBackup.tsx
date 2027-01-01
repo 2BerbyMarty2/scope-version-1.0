@@ -1,15 +1,6 @@
 import { useState } from 'react'
+import { backUpDatabase } from '../../api/storage'
 import { btnSecondary } from '../../styles'
-
-async function backUp(): Promise<string | null> {
-  const response = await fetch('/api/system/backup-db', { method: 'POST' })
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('Backups need S.C.O.P.E.’s local server.')
-  }
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error ?? 'The backup failed.')
-  return data.path
-}
 
 export function DatabaseBackup() {
   const [busy, setBusy] = useState(false)
@@ -21,7 +12,7 @@ export function DatabaseBackup() {
     setMessage('')
     setError('')
     try {
-      const path = await backUp()
+      const path = await backUpDatabase()
       setMessage(path ? `Saved ${path}` : 'No folder was chosen, so nothing was saved.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The backup failed.')

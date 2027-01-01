@@ -1,6 +1,6 @@
 # Architecture
 
-S.C.O.P.E. v2 runs locally. A [Fastify server](../server/src/app.ts) on this computer serves the `/api` routes and the built React client; in development [Vite](../client/vite.config.ts) serves the client and proxies `/api` to it. The server is its own process (see [server](../server/README.md)); `pnpm dev` starts it together with Vite.
+S.C.O.P.E. v2 runs locally. A [Fastify server](../server/src/app.ts) on this computer serves the `/api` routes (see [API Documentation](api/README.md) and [Client Data Fetching](api/client-data-fetching.md)) and the built React client; in development [Vite](../client/vite.config.ts) serves the client and proxies `/api` to it. The server is its own process (see [server](../server/README.md)); `pnpm dev` starts it together with Vite.
 
 The request, reply and saved-file shapes both sides use live in `shared/src/`, the `@scope/shared` package. `client/src` and `server/src` import from it and never from each other. It holds no React, browser or Node code. One `corepack pnpm install` in the root covers all three.
 
@@ -20,7 +20,7 @@ React routes
   ├─ Annotation → component draft → local API → SQLite
   │                                          └─ ProjectImages → file_manager → image folders
   ├─ Preprocess → steps in component state (saved as recipes in SQLite) → local API → ImagePreview → vision
-  ├─ Overview and Preprocess → ExportJobs → dataset_export or vision.project_batch
+  ├─ Export and Preprocess → ExportJobs → dataset_export or vision.project_batch
   ├─ Training and History → TrainingRuns → vision.train_worker → run folders
   ├─ Graph → component draft → local API → SQLite
   ├─ Models ← catalog JSON + local API model folder scan
@@ -31,7 +31,7 @@ React routes
 
 ### Projects and editors
 
-[App.tsx](../client/src/App.tsx) defines the routes. The project shell at `/project/:projectId` provides the selected project to the Overview, Annotation, Training, Graph, History and Settings tabs.
+[App.tsx](../client/src/App.tsx) defines the routes. The project shell at `/project/:projectId` provides the selected project to the Overview, Annotation, Export, Training, Graph, History and Settings tabs. Export keeps the workflow key `output` and route `/project/:projectId/output`. The optional `mode` query selects `delivery` or `dataset`.
 
 The [project repository](../server/src/ProjectRepository.ts) seeds two sample projects when initializing SQLite. It stores project metadata, assignments and an optional default image directory. Changing or removing a directory clears its default if it loses read access. The [project store](../client/src/store/projects.ts) loads these records through the local API. Older browser records can be reviewed and imported from Projects.
 

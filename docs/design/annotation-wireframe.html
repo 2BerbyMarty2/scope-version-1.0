@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S.C.O.P.E. Annotation wireframe</title>
+<style>
+* { box-sizing: border-box; }
+:root { color-scheme: dark; --canvas:#151618; --panel:#202224; --field:#2a2d30; --line:#3b3e40; --text:#edf0ee; --muted:#b4bcb7; --accent:#a3e2ab; }
+body { margin:0; background:var(--canvas); color:var(--text); font:14px/1.5 system-ui,sans-serif; }
+h1,h2,p { margin:0; } h1 { font-size:16px; } h2 { font-size:14px; margin-bottom:8px; }
+button { font:inherit; color:inherit; background:var(--field); border:1px solid var(--line); border-radius:6px; padding:.35rem .65rem; cursor:pointer; }
+button:focus-visible,a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+button[aria-pressed="true"],.selected { border-color:var(--accent); color:var(--accent); }
+.muted,small { color:var(--muted); }
+header, .bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+header a { color:var(--accent); } .actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+main { display:flex; min-height:0; height:calc(100dvh - 54px); }
+aside { flex:0 0 208px; padding:14px; background:var(--panel); overflow:auto; border-right:1px solid var(--line); }
+#tools { flex-basis:272px; border-right:0; border-left:1px solid var(--line); }
+[hidden] { display:none !important; }
+.stage { flex:1; min-width:0; display:flex; flex-direction:column; }
+.stage .bar { padding:8px 12px; }
+.frame { flex:1; min-height:240px; display:grid; place-items:center; overflow:hidden; padding:18px; }
+.sample { width:min(100%,680px); aspect-ratio:4/3; max-height:100%; position:relative; border:1px solid #626962; background:linear-gradient(145deg,#535e54,#363e38); display:grid; place-items:center; }
+.box { position:absolute; top:25%; left:26%; width:35%; height:43%; border:2px solid var(--accent); }
+.box span { position:absolute; bottom:100%; background:var(--accent); color:#142219; padding:0 5px; white-space:nowrap; }
+.sample.preview { background:linear-gradient(145deg,#4c5350,#292d2c); }
+.sample.preview .box { left:31%; width:42%; }
+footer.bar { border-bottom:0; border-top:1px solid var(--line); }
+.primary { background:var(--accent); color:#142219; border-color:var(--accent); font-weight:600; }
+.list { display:grid; gap:6px; margin-top:12px; }
+.list button { display:flex; text-align:left; flex-direction:column; }
+section + section, details { margin-top:18px; }
+hr { border:0; border-top:1px solid var(--line); margin:12px 0; }
+@media (max-width:900px) {
+  main { flex-direction:column; height:auto; }
+  aside,#tools { flex:auto; border:0; border-top:1px solid var(--line); max-height:44vh; }
+  .stage { order:-1; }
+  .sample { width:min(100%,45vh); }
+  .frame { min-height:0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div><small>S.C.O.P.E. / Tea leaf detection</small><h1>Annotation</h1></div>
+  <div class="actions"><a href="annotation.md">Design notes</a><button id="toggle-images" aria-controls="images">Images</button><button id="toggle-tools" aria-controls="tools">Tools</button></div>
+</header>
+<main>
+  <aside id="images" aria-labelledby="images-title">
+    <h2 id="images-title">Images</h2>
+    <p>Tea leaves</p><small>1 of 3 reviewed</small>
+    <hr>
+    <div class="actions" aria-label="Filter images" id="filters"><button data-filter="all" aria-pressed="true">All</button><button data-filter="todo">Unreviewed</button><button data-filter="done">Reviewed</button></div>
+    <div class="list" id="files"></div>
+  </aside>
+  <div class="stage">
+    <div class="bar"><div><strong id="filename"></strong><p><small>1280 × 960</small></p></div><div class="actions muted"><span>Undo</span><span>Redo</span><span>Fit</span></div></div>
+    <div class="frame"><div class="sample" id="sample" role="img" aria-label="Placeholder image showing an annotation box"><small>Sample image</small><div id="box" class="box" hidden><span>Leaf</span></div></div></div>
+    <footer class="bar">
+      <div class="actions"><button id="prev">Previous</button><button id="next">Next</button><small id="position"></small></div>
+      <div class="actions"><span class="muted" id="status" role="status"></span><span class="primary" id="review-action" style="padding:.35rem .65rem;border-radius:6px"></span></div>
+    </footer>
+  </div>
+  <aside id="tools" aria-label="Editor tools">
+    <div class="actions"><button id="label" aria-controls="label-tools" aria-pressed="true">Label</button><button id="process" aria-controls="process-tools" aria-pressed="false">Preprocess</button></div>
+    <hr>
+    <div id="label-tools">
+      <section><h2>Classes</h2><p class="selected">1 · Leaf <small> · Active</small></p><p>2 · Stem</p></section>
+      <section><h2>Boxes on this image</h2><p id="box-list" class="muted"></p></section>
+      <details><summary>Model suggestions</summary><p class="muted">Choose an assigned detection model in the editor.</p></details>
+    </div>
+    <div id="process-tools" hidden>
+      <section><h2>Recipe</h2><p>Crop to center · v2</p><small>Center crop · 80%</small></section>
+      <section><h2>Compare</h2><div class="actions"><button id="original" aria-pressed="true">Original</button><button id="preview" aria-pressed="false">Preview</button></div></section>
+    </div>
+  </aside>
+</main>
+<script>
+const byId = (id) => document.getElementById(id)
+const files = [
+  { name: 'leaf_0001.jpg', reviewed: true, boxes: 1 },
+  { name: 'leaf_0002.jpg', reviewed: false, boxes: 0 },
+  { name: 'leaf_0003.jpg', reviewed: false, boxes: 0 },
+]
+const narrow = matchMedia('(max-width: 900px)')
+let active = 0
+let filter = 'all'
+let mode = 'label'
+let preview = false
+
+function render() {
+  const file = files[active]
+  byId('filename').textContent = file.name
+  byId('position').textContent = (active + 1) + ' / ' + files.length
+  byId('status').textContent = file.reviewed ? 'Saved · reviewed' : 'Awaiting review'
+  byId('review-action').textContent = file.boxes ? 'Save & next' : 'Review empty'
+  byId('review-action').hidden = mode !== 'label' || file.reviewed
+  byId('prev').disabled = active === 0
+  byId('next').disabled = active === files.length - 1
+  byId('box').hidden = !file.boxes
+  byId('box-list').textContent = file.boxes ? 'Leaf · Box 1' : 'No boxes on this image'
+  byId('sample').classList.toggle('preview', mode === 'process' && preview)
+  byId('label-tools').hidden = mode !== 'label'
+  byId('process-tools').hidden = mode !== 'process'
+  for (const id of ['label','process']) byId(id).setAttribute('aria-pressed', String(id === mode))
+  byId('original').setAttribute('aria-pressed', String(!preview))
+  byId('preview').setAttribute('aria-pressed', String(preview))
+  byId('files').replaceChildren()
+  files.forEach((item, index) => {
+    if (filter !== 'all' && item.reviewed !== (filter === 'done')) return
+    const row = document.createElement('button')
+    const state = document.createElement('small')
+    row.textContent = item.name
+    state.textContent = item.reviewed ? 'Reviewed' : 'Unreviewed'
+    row.append(state)
+    row.setAttribute('aria-pressed', String(index === active))
+    row.onclick = () => { active = index; render(); byId('files').querySelector('[aria-pressed="true"]')?.focus() }
+    byId('files').append(row)
+  })
+  for (const button of byId('filters').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.filter === filter))
+  }
+}
+function showPanel(id, show) {
+  byId(id).hidden = !show
+  byId('toggle-' + id).setAttribute('aria-expanded', String(show))
+}
+function resetPanels() {
+  for (const id of ['images','tools']) showPanel(id, !narrow.matches)
+}
+for (const id of ['images','tools']) {
+  byId('toggle-' + id).onclick = () => {
+    const opening = byId(id).hidden
+    if (opening && narrow.matches) showPanel(id === 'images' ? 'tools' : 'images', false)
+    showPanel(id, opening)
+    if (opening && narrow.matches) byId(id).scrollIntoView({ block:'nearest' })
+  }
+}
+for (const id of ['label','process']) byId(id).onclick = () => { mode = id; render() }
+byId('prev').onclick = () => { if (active > 0) { active--; render(); if (byId('prev').disabled) byId('next').focus() } }
+byId('next').onclick = () => { if (active < files.length - 1) { active++; render(); if (byId('next').disabled) byId('prev').focus() } }
+byId('preview').onclick = () => { preview = true; render() }
+byId('original').onclick = () => { preview = false; render() }
+for (const button of byId('filters').querySelectorAll('button')) {
+  button.onclick = () => { filter = button.dataset.filter; render() }
+}
+narrow.addEventListener('change', resetPanels)
+resetPanels()
+render()
+</script>
+</body>
+</html>

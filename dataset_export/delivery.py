@@ -202,7 +202,7 @@ def delivery_preview(request, report=_silent):
     padding = int(request.get("padding", 4))
     classes = request.get("classes") or []
 
-    folders, failure = _folders(sources)
+    folders, failure = _folders(sources, request.get("recursive"))
     if failure:
         return failure
 
@@ -326,8 +326,9 @@ def delivery_preview(request, report=_silent):
     for idx, entry in enumerate(good):
         root = sources[entry["source"]]
         name = entry["name"]
-        folder = entry["folder"]
-        orig_stem = os.path.splitext(name)[0]
+        nested_dir = os.path.dirname(name)
+        folder = f"{entry['folder']}_{nested_dir.replace('/', '_')}" if nested_dir else entry["folder"]
+        orig_stem = os.path.splitext(os.path.basename(name))[0]
         subdir = _sanitize_folder(folder) if layout == "by-folder" else ""
         seq = start_index + idx
         stem = orig_stem if pattern_error else _expand_pattern(pattern, orig_stem, folder, seq, padding)
@@ -521,7 +522,7 @@ def delivery_export(request, report=_silent):
     if not expected_items:
         return status.error("There are no images selected to export.")
 
-    folders, failure = _folders(sources)
+    folders, failure = _folders(sources, request.get("recursive"))
     if failure:
         return failure
 
